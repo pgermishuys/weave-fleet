@@ -36,6 +36,12 @@ namespace WeaveFleet.Api.Endpoints;
 
 public static class SessionEndpoints
 {
+    /// <summary>
+    /// How long a slash command's request waits for the harness to take it. Every harness takes one well inside this;
+    /// OpenCode 1 answers only when the command's turn ends, so it gets 202 after this and its turn goes on.
+    /// </summary>
+    internal static readonly TimeSpan CommandAnswerWait = TimeSpan.FromSeconds(60);
+
     public static IEndpointRouteBuilder MapSessionEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api/sessions").WithTags("Sessions");
@@ -902,11 +908,20 @@ public static class SessionEndpoints
             if (validationError is not null)
                 return Results.BadRequest(new ErrorResponse(validationError));
 
-            // Fire-and-forget: dispatch the command without awaiting the LLM turn.
-            // Use CancellationToken.None so client disconnects don't cancel the command.
-            _ = sessionPrompting.CommandSessionAsync(id, options, CancellationToken.None);
-
-            return Results.Accepted();
+            // Answered once the harness has the command, not when its turn ends, so a refusal (a harness that won't start,
+            // a busy one, a timeout before it had it) reaches the composer as a refused prompt's does. A client that goes
+            // away doesn't stop it. A harness whose command call lasts the whole turn (OpenCode 1) gets 202 after a while.
+            var sending = sessionPrompting.CommandSessionAsync(id, options, CancellationToken.None);
+            try
+            {
+                var result = await sending.WaitAsync(CommandAnswerWait, ct);
+                return result.Match(_ => Results.Accepted(), err => err.ToSessionApiResult());
+            }
+            catch (Exception) when (!sending.IsFaulted && !sending.IsCanceled)
+            {
+                // Still sending after the wait, or the client went away: it goes on without them.
+                return Results.Accepted();
+            }
         })
         .WithName("SendSessionCommand");
 

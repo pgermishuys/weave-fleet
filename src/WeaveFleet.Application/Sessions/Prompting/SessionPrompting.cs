@@ -309,35 +309,9 @@ public sealed partial class SessionPrompting(
 
             return new PromptSessionResult(EventId: null, effectiveCorrelationId, generatedMessageId);
         }
-        catch (HarnessBusyException ex)
-        {
-            // The harness can't take a prompt in the middle of its turn: a caller that can wait queues it.
-            return new FleetError(BusyErrorCode, ex.Message);
-        }
-        catch (Exception ex) when (HarnessStartFailures.Describe(ex, harnessRegistry.GetByType(sessionResult.Value.HarnessType)?.DisplayName) is { } startFailed)
-        {
-            // The harness's program is gone or won't run (removed, or partway through an update): say which harness and
-            // where to put it back, not "An unexpected error occurred."
-            LogHarnessProgramWontStart(ex, id, sessionResult.Value.HarnessType);
-            return startFailed;
-        }
-        catch (InvalidOperationException ex)
-        {
-            LogPromptFailed(ex, id);
-            return new FleetError("Session.PromptFailed", ex.Message);
-        }
-        catch (Exception ex) when (IsTimeout(ex))
-        {
-            // A step before the harness had the prompt timed out (its server didn't start, a folder or model read stalled):
-            // the prompt never went. Said so, the user gets their text back to send again, instead of a message shown as
-            // sent that nothing answers and a refresh drops.
-            LogPromptTimedOut(ex, id);
-            return new FleetError("Session.PromptFailed", "The harness didn't answer in time, so the message wasn't sent. Try again.");
-        }
         catch (Exception ex)
         {
-            LogPromptUnexpectedFailure(ex, id);
-            return FleetError.Unexpected;
+            return SendFailure(ex, id, sessionResult.Value.HarnessType);
         }
         finally
         {
@@ -502,10 +476,19 @@ public sealed partial class SessionPrompting(
         {
             harnessMessageId = await instanceResult.Value.SendCommandAsync(options, CancellationToken.None);
         }
-        catch
+        catch (PromptUnconfirmedException ex)
         {
+            // The harness has it but Fleet stopped waiting for its answer, as for a prompt: it may still run, so it stays,
+            // and the composer isn't handed "/name" back to send a second time.
+            LogPromptUnconfirmed(ex, id);
+            harnessMessageId = options.MessageId;
+        }
+        catch (Exception ex)
+        {
+            // Not sent: taken back from the conversation, with the error a refused prompt gets, so the composer says why
+            // and puts the command back.
             await TakeBackUserMessageAsync(id, userMsg.Id).ConfigureAwait(false);
-            throw;
+            return SendFailure(ex, id, sessionResult.Value.HarnessType);
         }
 
         // The harness's message holds what it made of the command (OpenCode's whole template). Remembering the command
@@ -632,6 +615,37 @@ public sealed partial class SessionPrompting(
         catch (Exception ex)
         {
             LogTakeBackFailed(ex, sessionId);
+        }
+    }
+
+    /// <summary>
+    /// What the user reads when a prompt or command wasn't sent because the harness didn't take it, so the composer can
+    /// say why and put the text back. One set of words for both: the user typed either into the same box.
+    /// </summary>
+    private FleetError SendFailure(Exception ex, string id, string harnessType)
+    {
+        switch (ex)
+        {
+            case HarnessBusyException:
+                // The harness can't take a prompt in the middle of its turn: a caller that can wait queues it.
+                return new FleetError(BusyErrorCode, ex.Message);
+            case var _ when HarnessStartFailures.Describe(ex, harnessRegistry.GetByType(harnessType)?.DisplayName) is { } startFailed:
+                // The harness's program is gone or won't run (removed, or partway through an update): say which harness and
+                // where to put it back, not "An unexpected error occurred."
+                LogHarnessProgramWontStart(ex, id, harnessType);
+                return startFailed;
+            case InvalidOperationException:
+                LogPromptFailed(ex, id);
+                return new FleetError("Session.PromptFailed", ex.Message);
+            case var _ when IsTimeout(ex):
+                // A step before the harness had the prompt timed out (its server didn't start, a folder or model read stalled):
+                // the prompt never went. Said so, the user gets their text back to send again, instead of a message shown as
+                // sent that nothing answers and a refresh drops.
+                LogPromptTimedOut(ex, id);
+                return new FleetError("Session.PromptFailed", "The harness didn't answer in time, so the message wasn't sent. Try again.");
+            default:
+                LogPromptUnexpectedFailure(ex, id);
+                return FleetError.Unexpected;
         }
     }
 

@@ -536,7 +536,17 @@ internal sealed partial class OpenCode2HarnessSession : IHarnessSession, IOpenCo
         _commandMessage = message;
         try
         {
-            await server.Client.RunCommandAsync(ResumeToken, options.Command, options.Arguments ?? string.Empty, ct).ConfigureAwait(false);
+            try
+            {
+                await server.Client.RunCommandAsync(ResumeToken, options.Command, options.Arguments ?? string.Empty, ct).ConfigureAwait(false);
+            }
+            catch (HttpRequestException ex) when (IsUnknownCommand(ex))
+            {
+                // Said in the user's words, not "An unexpected error occurred.": a typo, or a plugin's command that has
+                // since gone.
+                throw new InvalidOperationException($"OpenCode 2 has no /{options.Command} command.", ex);
+            }
+
             return await message.Task.WaitAsync(CommandMessageWait, ct).ConfigureAwait(false);
         }
         catch (TimeoutException)
@@ -550,6 +560,11 @@ internal sealed partial class OpenCode2HarnessSession : IHarnessSession, IOpenCo
             _commandLock.Release();
         }
     }
+
+    /// <summary>V2's answer to a command it doesn't have: 404, "Command not found: name".</summary>
+    private static bool IsUnknownCommand(HttpRequestException ex)
+        => ex.StatusCode == System.Net.HttpStatusCode.NotFound
+            && ex.Message.Contains("Command not found", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Runs a command the user typed in the session's folder, under the message id Fleet gave it. V2 runs one during a
