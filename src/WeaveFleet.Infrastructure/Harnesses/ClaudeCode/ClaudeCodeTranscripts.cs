@@ -40,7 +40,7 @@ public sealed partial class ClaudeCodeTranscripts(ILogger<ClaudeCodeTranscripts>
                 lines.Add(line);
             return ClaudeTranscriptReader.Read(lines);
         }
-        catch (IOException ex)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             LogUnreadable(ex, sessionId);
             return null;
