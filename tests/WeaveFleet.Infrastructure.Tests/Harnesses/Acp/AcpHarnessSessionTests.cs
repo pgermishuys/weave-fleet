@@ -448,6 +448,20 @@ public sealed class AcpHarnessSessionTests
     }
 
     [Fact]
+    public async Task the_agent_dying_while_the_session_is_idle_marks_the_process_gone_so_the_next_prompt_wakes_a_new_one()
+    {
+        await using var agent = new FakeAcpAgent();
+        await using var session = NewSession(agent);
+        session.ProcessGone.ShouldBeFalse();
+
+        agent.Die();
+        await Task.Delay(300);
+
+        session.Status.ShouldBe(HarnessSessionStatus.Error);
+        session.ProcessGone.ShouldBeTrue();
+    }
+
+    [Fact]
     public async Task loading_a_session_rebuilds_the_conversation_without_replaying_events()
     {
         await using var agent = new FakeAcpAgent();
