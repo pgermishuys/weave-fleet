@@ -97,18 +97,48 @@ public sealed class RefusedPromptTakeBackTests : IAsyncDisposable
         _builder.EventBroadcaster.Broadcasts.ShouldNotContain(b => b.Type == EventTypes.MessageRemoved);
     }
 
-    [Fact]
-    public async Task a_command_the_harness_refused_is_taken_back()
+    [Theory]
+    [MemberData(nameof(Refusals))]
+    public async Task a_command_the_harness_refused_is_taken_back_and_says_why(string refusal)
     {
-        _harness.SendCommandBehavior = (_, _) => Task.FromException(new InvalidOperationException("No such command."));
+        _harness.SendCommandBehavior = (_, _) => Task.FromException(Refusal(refusal));
 
-        await Should.ThrowAsync<InvalidOperationException>(() =>
-            _builder.Prompting.CommandSessionAsync("s1", new CommandOptions { Command = "review" }, CancellationToken.None));
+        var result = await _builder.Prompting.CommandSessionAsync("s1", new CommandOptions { Command = "review" }, CancellationToken.None);
 
+        // The same error a refused prompt gets, so the composer can say so and put "/review" back.
+        var prompt = await PromptRefusedWith(refusal);
+        result.IsFailure.ShouldBeTrue();
+        result.Error.Code.ShouldBe(prompt.Code);
+        result.Error.Description.ShouldBe(prompt.Description);
         var removed = _builder.EventBroadcaster.Broadcasts.Where(b => b.Type == EventTypes.MessageRemoved).ToList();
-        removed.Count.ShouldBe(1);
-        removed[0].Payload.GetProperty("messageID").GetString().ShouldBe(ShownMessageId());
+        removed.Count.ShouldBe(2);
+        removed[0].Payload.GetProperty("messageID").GetString().ShouldBe(ShownMessageIds()[0]);
     }
+
+    [Fact]
+    public async Task a_command_the_harness_has_but_did_not_answer_for_stays()
+    {
+        _harness.SendCommandBehavior = (_, _) =>
+            Task.FromException(new PromptUnconfirmedException("No answer yet.", new TimeoutException()));
+
+        var result = await _builder.Prompting.CommandSessionAsync("s1", new CommandOptions { Command = "review" }, CancellationToken.None);
+
+        result.IsSuccess.ShouldBeTrue();
+        _builder.EventBroadcaster.Broadcasts.ShouldNotContain(b => b.Type == EventTypes.MessageRemoved);
+    }
+
+    private async Task<Domain.Common.FleetError> PromptRefusedWith(string refusal)
+    {
+        _harness.SendPromptBehavior = (_, _, _) => Task.FromException(Refusal(refusal));
+        var result = await _builder.Prompting.PromptSessionWithReceiptAsync(
+            "s1", "Can you tidy up the changelog wording?", options: null, userMessageId: null, correlationId: null, CancellationToken.None);
+        return result.Error;
+    }
+
+    private List<string> ShownMessageIds() => _builder.EventBroadcaster.Broadcasts
+        .Where(b => b.Topic == "session:s1" && b.Type == EventTypes.MessageUpdated)
+        .Select(b => b.Payload.GetProperty("info").GetProperty("id").GetString()!)
+        .ToList();
 
     private string ShownMessageId()
     {

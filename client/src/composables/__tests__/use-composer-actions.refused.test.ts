@@ -67,4 +67,22 @@ describe("useComposerActions when the server refuses a send", () => {
 
     expect(draft.draft.text).toBe("a new thought\n\nwritten while offline");
   });
+
+  it("puts a slash command the harness refused back in the box and says why, as for a prompt", async () => {
+    const sessionId = "session-command-refused";
+    const draft = useDraftState(sessionId, { agentId: "", modelId: "" });
+    draft.setText("/review the changelog");
+    const why = "Fleet couldn't start Claude Code: it isn't installed, or isn't where Fleet found it. Reinstall it from Settings → Harnesses, then try again.";
+    mockApi.POST.mockResolvedValueOnce({ error: { error: why }, response: new Response(null, { status: 409 }) });
+
+    const actions = useComposerActions(sessionId);
+    const route = actions.submit({});
+    expect(route.kind).toBe("command");
+    expect(draft.draft.text).toBe("");
+    await settle();
+
+    expect(mockApi.POST.mock.calls[0]?.[0]).toBe("/api/sessions/{id}/command");
+    expect(draft.draft.text).toBe("/review the changelog");
+    expect(actions.error.value).toBe(why);
+  });
 });

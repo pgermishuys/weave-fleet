@@ -697,6 +697,29 @@ public sealed class OpenCode2AgentsTests
     }
 
     [Fact]
+    public async Task A_command_V2_does_not_have_says_so_in_words()
+    {
+        // A typo, or a command from a plugin that has since gone.
+        var api = new StubHandler(request => request.RequestUri!.AbsolutePath switch
+        {
+            var path when path.EndsWith("/command", StringComparison.Ordinal) => new HttpResponseMessage(HttpStatusCode.NotFound)
+            {
+                Content = new StringContent("""{"_tag":"CommandNotFound","message":"Command not found: reveiw"}"""),
+            },
+            "/api/agent" => Json(AgentsJson),
+            "/api/model/default" => Json(DefaultModelJson),
+            _ => new HttpResponseMessage(HttpStatusCode.NoContent),
+        });
+        await using var server = Server(api);
+        await using var session = NewSession(server);
+
+        var refused = await Should.ThrowAsync<InvalidOperationException>(() =>
+            session.SendCommandAsync(new CommandOptions { Command = "reveiw", Arguments = "the changelog" }, CancellationToken.None));
+
+        refused.Message.ShouldBe("OpenCode 2 has no /reveiw command.");
+    }
+
+    [Fact]
     public async Task A_command_without_arguments_sends_empty_text()
     {
         // V2 requires the text.
