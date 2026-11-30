@@ -99,6 +99,26 @@ public sealed class SmartLinkWatcherCiTests
         cr.CompletedAt.ShouldBe("2024-01-01T00:05:00Z");
     }
 
+    [Fact]
+    public void A_failing_commit_status_fails_the_aggregate_even_when_every_check_run_passes()
+    {
+        var statuses = new JsonObject { ["statuses"] = new JsonArray { new JsonObject { ["context"] = "ci/external", ["state"] = "error" } } };
+
+        var result = GitHubEndpointMappings.BuildCiStatusResponse("abc123", BuildCheckRunsNode(("build", "completed", "success")), statuses);
+
+        result.CiStatus.ShouldBe("failure");
+        result.CheckRuns.Select(c => c.Name).ShouldBe(["build", "ci/external"]);
+    }
+
+    [Fact]
+    public void A_pending_commit_status_makes_the_aggregate_pending_and_a_passing_one_counts_as_success()
+    {
+        JsonObject Statuses(string state) => new() { ["statuses"] = new JsonArray { new JsonObject { ["context"] = "ci/external", ["state"] = state } } };
+
+        GitHubEndpointMappings.BuildCiStatusResponse("abc123", null, Statuses("pending")).CiStatus.ShouldBe("pending");
+        GitHubEndpointMappings.BuildCiStatusResponse("abc123", null, Statuses("success")).CiStatus.ShouldBe("success");
+    }
+
     private static JsonObject BuildCheckRunsNode(params (string name, string status, string? conclusion)[] runs)
     {
         var arr = new JsonArray();

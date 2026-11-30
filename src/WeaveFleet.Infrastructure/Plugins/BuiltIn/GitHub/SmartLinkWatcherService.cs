@@ -596,11 +596,16 @@ internal sealed partial class SmartLinkWatcherService(
         CancellationToken ct)
     {
         var response = await cycle.GetAsync(
-            token, $"repos/{reference.Owner}/{reference.Repo}/commits/{sha}/check-runs", ct).ConfigureAwait(false);
+            token, GitHubEndpointMappings.CheckRunsPath(reference.Owner, reference.Repo, sha), ct).ConfigureAwait(false);
         if (HandleRateLimit(link.UserId, response) || response.Body is null)
             return;
 
-        var ci = GitHubEndpointMappings.BuildCiStatusResponse(sha, response.Body);
+        var statusResponse = await cycle.GetAsync(
+            token, GitHubEndpointMappings.CommitStatusPath(reference.Owner, reference.Repo, sha), ct).ConfigureAwait(false);
+        if (HandleRateLimit(link.UserId, statusResponse))
+            return;
+
+        var ci = GitHubEndpointMappings.BuildCiStatusResponse(sha, response.Body, statusResponse.Body);
         metadata["ci"] = CiToJson(ci);
 
         if (string.Equals(ci.CiStatus, "failure", StringComparison.OrdinalIgnoreCase))

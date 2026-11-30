@@ -32,7 +32,8 @@ public sealed class SmartLinkWatcherCycleTests : IDisposable
     private const string BranchY = "/repos/acme/rocket/pulls?head=acme%3Afeature%2Fy&state=all&per_page=5";
     private const string BranchRelease = "/repos/acme/rocket/pulls?head=acme%3Arelease&state=all&per_page=5";
     private const string PullRequest7 = "/repos/acme/rocket/pulls/7";
-    private const string CheckRuns = "/repos/acme/rocket/commits/abc123/check-runs";
+    private const string CheckRuns = "/repos/acme/rocket/commits/abc123/check-runs?per_page=100";
+    private const string CommitStatus = "/repos/acme/rocket/commits/abc123/status?per_page=100";
 
     private readonly RealGitRepository _git = new();
     private readonly StubClock _clock = new(DateTimeOffset.Parse("2026-09-14T09:00:00Z", CultureInfo.InvariantCulture));
@@ -231,6 +232,33 @@ public sealed class SmartLinkWatcherCycleTests : IDisposable
         _links.All.Where(l => l.SessionId == "s1").Select(l => l.ResourceId).ShouldBe(["acme/rocket#9"]);
     }
 
+    [Fact]
+    public async Task A_pull_request_whose_only_failing_check_is_a_legacy_commit_status_reads_as_failing()
+    {
+        _gitHub.Statuses = [new JsonObject { ["context"] = "ci/external", ["state"] = "failure", ["target_url"] = "https://ci.example.test/1" }];
+        _links.Seed(Link("s1", 7));
+
+        await _watcher.RunCycleAsync(CancellationToken.None);
+
+        CiStatusOf(_links.All.Single()).ShouldBe("failure");
+    }
+
+    [Fact]
+    public async Task A_check_run_past_the_first_thirty_still_counts()
+    {
+        // 35 passing runs except #31; GitHub sends 30 a page unless per_page=100 is asked for.
+        _gitHub.CheckRunCount = 35;
+        _gitHub.FailingCheckRun = 31;
+        _links.Seed(Link("s1", 7));
+
+        await _watcher.RunCycleAsync(CancellationToken.None);
+
+        CiStatusOf(_links.All.Single()).ShouldBe("failure");
+    }
+
+    private static string? CiStatusOf(SmartLink link)
+        => JsonNode.Parse(link.MetadataJson!)!["ci"]!["ciStatus"]!.GetValue<string>();
+
     private void OnBranch(string sessionId, string branch)
         => _links.BranchTargets.Add(new SmartLinkBranchTarget(sessionId, UserId, branch, _git.Path, null));
 
@@ -271,9 +299,34 @@ public sealed class SmartLinkWatcherCycleTests : IDisposable
 
         public GraphQlLimit GraphQl { get; set; }
 
+        public JsonObject[] Statuses { get; set; } = [];
+
+        public int CheckRunCount { get; set; }
+
+        public int FailingCheckRun { get; set; }
+
         public DateTimeOffset GraphQlResetAt { get; set; }
 
         public int Count(string pathAndQuery) => _counts.GetValueOrDefault(pathAndQuery);
+
+        private JsonObject CheckRunsBody(string pathAndQuery)
+        {
+            var runs = new JsonArray();
+            var page = pathAndQuery.Contains("per_page=100", StringComparison.Ordinal) ? 100 : 30;
+            for (var i = 1; i <= Math.Min(CheckRunCount, page); i++)
+            {
+                runs.Add((JsonNode)new JsonObject
+                {
+                    ["id"] = i,
+                    ["name"] = $"job {i}",
+                    ["status"] = "completed",
+                    ["conclusion"] = i == FailingCheckRun ? "failure" : "success",
+                    ["html_url"] = "https://github.com",
+                });
+            }
+
+            return new JsonObject { ["total_count"] = CheckRunCount, ["check_runs"] = runs };
+        }
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
@@ -318,7 +371,8 @@ public sealed class SmartLinkWatcherCycleTests : IDisposable
                     ["head"] = new JsonObject { ["sha"] = "abc123", ["ref"] = "feature/x" },
                     ["base"] = new JsonObject { ["ref"] = "main" },
                 },
-                CheckRuns => new JsonObject { ["check_runs"] = new JsonArray() },
+                CheckRuns => CheckRunsBody(pathAndQuery),
+                CommitStatus => new JsonObject { ["state"] = "failure", ["statuses"] = new JsonArray(Statuses.Select(x => (JsonNode)x.DeepClone()).ToArray()) },
                 "/graphql" => new JsonObject
                 {
                     ["data"] = new JsonObject
