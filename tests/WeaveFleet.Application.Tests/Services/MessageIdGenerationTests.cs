@@ -191,21 +191,13 @@ public sealed class MessageIdGenerationTests : IAsyncDisposable
 
 
     [Fact]
-    public async Task prompt_session_async_treats_a_send_that_timed_out_as_unconfirmed_not_failed()
+    public async Task a_send_the_harness_took_but_didnt_answer_in_time_is_unconfirmed_not_failed()
     {
         // A slow harness (Pi's 30 s request wait, OpenCode 2's HTTP timeout) can accept the prompt after Fleet gave up
         // waiting: a failure here would show a false error and send the queued item a second time.
-        _builder.SessionRepository.Seed(new Session
-        {
-            Id = "s1",
-            InstanceId = "inst-1",
-            Title = "Test",
-            Status = "active",
-            Directory = "/tmp",
-            CreatedAt = "2026-01-01",
-            RetentionStatus = "active"
-        });
-        _defaultSession.SendPromptBehavior = (_, _, _) => Task.FromException(new TimeoutException("Timed out waiting for the response."));
+        SeedSession();
+        _defaultSession.SendPromptBehavior = (_, _, _) => Task.FromException(
+            new PromptUnconfirmedException("OpenCode 2 didn't answer the prompt in time.", new TimeoutException()));
         _tracker.Register("inst-1", _defaultSession);
         var sut = BuildSutWithTracker();
 
@@ -215,27 +207,26 @@ public sealed class MessageIdGenerationTests : IAsyncDisposable
         _defaultSession.SendPromptCalls.Count.ShouldBe(1);
     }
 
-    [Fact]
-    public async Task prompt_session_async_treats_an_http_timeout_as_unconfirmed_not_failed()
+    [Theory]
+    [InlineData("timeout")]
+    [InlineData("http-timeout")]
+    public async Task a_send_that_timed_out_before_the_harness_had_the_prompt_fails(string kind)
     {
-        _builder.SessionRepository.Seed(new Session
-        {
-            Id = "s1",
-            InstanceId = "inst-1",
-            Title = "Test",
-            Status = "active",
-            Directory = "/tmp",
-            CreatedAt = "2026-01-01",
-            RetentionStatus = "active"
-        });
-        _defaultSession.SendPromptBehavior = (_, _, _) => Task.FromException(
-            new TaskCanceledException("The request was canceled due to the configured HttpClient.Timeout.", new TimeoutException()));
+        // OpenCode 2 stalled while Fleet read the folder's default model, before the prompt went: it never will, so
+        // reporting it sent loses it (shown until a refresh, then gone, and the typed text cleared).
+        SeedSession();
+        Exception timeout = kind == "timeout"
+            ? new TimeoutException("Timed out waiting for the response.")
+            : new TaskCanceledException("The request was canceled due to the configured HttpClient.Timeout.", new TimeoutException());
+        _defaultSession.SendPromptBehavior = (_, _, _) => Task.FromException(timeout);
         _tracker.Register("inst-1", _defaultSession);
         var sut = BuildSutWithTracker();
 
-        var result = await sut.PromptSessionAsync("s1", "hello");
+        var result = await sut.PromptSessionWithReceiptAsync("s1", "hello", options: null, userMessageId: null, correlationId: null, CancellationToken.None);
 
-        result.IsSuccess.ShouldBeTrue();
+        result.IsFailure.ShouldBeTrue();
+        result.Error.Code.ShouldBe("Session.PromptFailed");
+        result.Error.Description.ShouldBe("The harness didn't answer in time, so the message wasn't sent. Try again.");
     }
 
     [Fact]

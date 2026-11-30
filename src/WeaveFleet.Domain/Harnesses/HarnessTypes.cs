@@ -677,6 +677,13 @@ public sealed class HarnessStartException(string message, Exception? inner = nul
 /// <summary>The harness won't run a shell command now: its turn is running. <see cref="Exception.Message"/> says so.</summary>
 public sealed class HarnessBusyException(string message) : Exception(message);
 
+/// <summary>
+/// The harness was handed the prompt, but didn't answer before Fleet stopped waiting: it may still take it, so the send
+/// is neither a failure nor sent again. Thrown only by the request that carries the prompt itself; a timeout in a step
+/// before it (a model switch, a folder read, a note) means the prompt never went, and is a failure.
+/// </summary>
+public sealed class PromptUnconfirmedException(string message, Exception inner) : Exception(message, inner);
+
 /// <summary>Options for executing a slash command on an agent.</summary>
 public sealed record CommandOptions
 {

@@ -160,8 +160,17 @@ internal sealed partial class OpenCode2HarnessSession : IHarnessSession, IOpenCo
         var delivery = Delivery(options?.Delivery);
         if (notes.Count > 0 && delivery == OpenCode2Deliveries.Queue && !await IsRunningAsync(server, ct).ConfigureAwait(false))
             delivery = null;
-        await server.Client.PromptAsync(ResumeToken, text, options?.MessageId, PromptFiles(options?.Attachments), delivery, ct, skills)
-            .ConfigureAwait(false);
+        try
+        {
+            await server.Client.PromptAsync(ResumeToken, text, options?.MessageId, PromptFiles(options?.Attachments), delivery, ct, skills)
+                .ConfigureAwait(false);
+        }
+        catch (TaskCanceledException ex) when (ex.InnerException is TimeoutException && !ct.IsCancellationRequested)
+        {
+            // V2 takes a prompt whose request Fleet gave up waiting on: it's on its way, not lost. A step above that timed
+            // out is another matter: the prompt never went, and that timeout fails the send.
+            throw new PromptUnconfirmedException("OpenCode 2 didn't answer the prompt in time.", ex);
+        }
     }
 
     /// <summary>Whether V2 is running a turn for this session; when it can't say, the prompt is treated as meeting one and queues.</summary>

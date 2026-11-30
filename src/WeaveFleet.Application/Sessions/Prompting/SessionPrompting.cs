@@ -256,11 +256,11 @@ public sealed partial class SessionPrompting(
             {
                 await instanceResult.Value.SendPromptAsync(wireText, promptOptionsWithMessageId, sendCt);
             }
-            catch (Exception ex) when (IsSendTimeout(ex, sendCt))
+            catch (PromptUnconfirmedException ex)
             {
-                // Fleet stopped waiting; the harness may still take the prompt. A failure here would show an error row for
-                // a message that arrives, and put a queued prompt back to be sent a second time. The turn's own events say
-                // whether it started.
+                // The harness has the prompt but Fleet stopped waiting for its answer; it may still take it. A failure here
+                // would show an error row for a message that arrives, and put a queued prompt back to be sent a second
+                // time. The turn's own events say whether it started. A timeout anywhere else means it never went (below).
                 LogPromptUnconfirmed(ex, id);
             }
 
@@ -313,6 +313,14 @@ public sealed partial class SessionPrompting(
         {
             LogPromptFailed(ex, id);
             return new FleetError("Session.PromptFailed", ex.Message);
+        }
+        catch (Exception ex) when (IsTimeout(ex))
+        {
+            // A step before the harness had the prompt timed out (its server didn't start, a folder or model read stalled):
+            // the prompt never went. Said so, the user gets their text back to send again, instead of a message shown as
+            // sent that nothing answers and a refresh drops.
+            LogPromptTimedOut(ex, id);
+            return new FleetError("Session.PromptFailed", "The harness didn't answer in time, so the message wasn't sent. Try again.");
         }
         catch (Exception ex)
         {
@@ -622,13 +630,16 @@ public sealed partial class SessionPrompting(
             : withChoices;
     }
 
-    private static bool IsSendTimeout(Exception ex, CancellationToken ct)
-        => !ct.IsCancellationRequested
-            && (ex is TimeoutException || ex is TaskCanceledException { InnerException: TimeoutException });
+    private static bool IsTimeout(Exception ex)
+        => ex is TimeoutException || ex is TaskCanceledException { InnerException: TimeoutException };
 
     [LoggerMessage(Level = LogLevel.Warning,
         Message = "Sending a prompt to session {SessionId} timed out; the harness may still take it")]
     private partial void LogPromptUnconfirmed(Exception ex, string sessionId);
+
+    [LoggerMessage(Level = LogLevel.Warning,
+        Message = "The harness of session {SessionId} timed out before it had the prompt; the prompt wasn't sent")]
+    private partial void LogPromptTimedOut(Exception ex, string sessionId);
 
     [LoggerMessage(Level = LogLevel.Warning,
         Message = "Failed to send prompt to session {SessionId}")]
