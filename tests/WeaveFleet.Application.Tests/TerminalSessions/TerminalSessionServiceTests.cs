@@ -180,6 +180,26 @@ public sealed class TerminalSessionServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task A_transcript_that_couldnt_be_read_is_read_again_by_the_next_heartbeat_though_the_file_has_not_changed()
+    {
+        TurnOn();
+        var file = Path.Combine(_repository.ParentPath, "transcript.jsonl");
+        await File.WriteAllTextAsync(file, "x");
+        _transcripts.File = file;
+        await Report("started");
+        await Report("heartbeat");
+        _messages.All.Count.ShouldBe(2);
+
+        _transcripts.Current = Transcript(Turn("u1", "user", "Where do the crates go?", 1), Turn("a1", "assistant", "To the shed.", 2), Turn("u2", "user", "And the ladders?", 3));
+        await File.WriteAllTextAsync(file, "xy");
+        _transcripts.FailNextRead = true; // The file was locked for a moment.
+        await Report("heartbeat");
+        await Report("heartbeat"); // Unlocked, the same size and time.
+
+        _messages.All.Count.ShouldBe(3);
+    }
+
+    [Fact]
     public async Task A_heartbeat_for_a_session_Fleet_never_heard_of_adds_it()
     {
         TurnOn();
@@ -380,9 +400,21 @@ public sealed class TerminalSessionServiceTests : IDisposable
         public TerminalTranscript? Current { get; set; }
 
         public Task<TerminalTranscript?> ReadAsync(string sessionId, string folder, string? path, CancellationToken ct)
-            => Task.FromResult(Current);
+        {
+            if (FailNextRead)
+            {
+                FailNextRead = false;
+                return Task.FromResult<TerminalTranscript?>(null); // As ClaudeCodeTranscripts does for a locked file.
+            }
 
-        public string? FileOf(string sessionId, string folder, string? path) => null;
+            return Task.FromResult(Current);
+        }
+
+        public string? File { get; set; }
+
+        public bool FailNextRead { get; set; }
+
+        public string? FileOf(string sessionId, string folder, string? path) => File;
 
         public IReadOnlyList<TerminalEvent> EventsOf(string fleetSessionId, HarnessMessage message)
             => [new TerminalEvent("message.updated", "{}"), new TerminalEvent("message.part.updated", "{}")];
