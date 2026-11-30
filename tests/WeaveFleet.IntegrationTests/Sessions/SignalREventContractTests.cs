@@ -140,10 +140,10 @@ public sealed class SignalREventContractTests : IAsyncLifetime, IDisposable
             $"Session ID: {sessionId}",
             $"Topic: {topic}",
             $"Hub state: {_hub.State}",
-            $"Received events count: {_receivedEvents.Count}",
+            $"Received events count: {ReceivedCount()}",
             $"Closed events: {string.Join("; ", _closedEvents)}",
             $"Error events: {string.Join("; ", _errorEvents)}",
-            $"Raw events: {string.Join("; ", _rawEvents)}",
+            $"Raw events: {string.Join("; ", RawEvents())}",
         });
 
         received.ShouldNotBeNull(diag);
@@ -502,7 +502,7 @@ public sealed class SignalREventContractTests : IAsyncLifetime, IDisposable
             if (events.Count >= count)
                 return events;
             if (DateTime.UtcNow >= deadline)
-                throw new ShouldAssertException($"{events.Count} of {count} session.pages events. Received: {string.Join("; ", _rawEvents)}");
+                throw new ShouldAssertException($"{events.Count} of {count} session.pages events. Received: {string.Join("; ", RawEvents())}");
             await _eventReceived.WaitAsync(TimeSpan.FromMilliseconds(200));
         }
     }
@@ -749,7 +749,7 @@ public sealed class SignalREventContractTests : IAsyncLifetime, IDisposable
         var broadcaster = _server.Services.GetRequiredService<IEventBroadcaster>();
 
         // Clear any events received during subscription (snapshot, etc.)
-        var initialCount = _receivedEvents.Count;
+        var initialCount = ReceivedCount();
 
         // Act: rapidly broadcast busy then idle
         var busyPayload = JsonSerializer.SerializeToElement(new { activityStatus = "busy" });
@@ -775,12 +775,12 @@ public sealed class SignalREventContractTests : IAsyncLifetime, IDisposable
 
         // Assert: wait for both events to arrive
         var deadline = DateTime.UtcNow.AddSeconds(5);
-        while (_receivedEvents.Count < initialCount + 2 && DateTime.UtcNow < deadline)
+        while (ReceivedCount() < initialCount + 2 && DateTime.UtcNow < deadline)
         {
             await Task.Delay(50);
         }
 
-        var newEvents = _receivedEvents.Skip(initialCount).ToList();
+        var newEvents = Received().Skip(initialCount).ToList();
         newEvents.Count.ShouldBe(2, $"Expected 2 events but received {newEvents.Count}. Events: {string.Join(", ", newEvents.Select(e => $"[{e.EventId}:{e.Data.GetProperty("type").GetString()}]"))}");
 
         var first = newEvents[0];
@@ -1149,7 +1149,7 @@ public sealed class SignalREventContractTests : IAsyncLifetime, IDisposable
         var deadline = DateTime.UtcNow.AddSeconds(5);
         while (DateTime.UtcNow < deadline)
         {
-            canvasEvents = _receivedEvents.ToArray()
+            canvasEvents = Received()
                 .Where(e => e.Data.GetProperty("type").GetString()?.StartsWith("canvas.", StringComparison.Ordinal) == true)
                 .ToList();
             if (canvasEvents.Count >= 4)
@@ -1157,7 +1157,7 @@ public sealed class SignalREventContractTests : IAsyncLifetime, IDisposable
             await _eventReceived.WaitAsync(TimeSpan.FromMilliseconds(100));
         }
 
-        canvasEvents.Count.ShouldBe(4, $"Raw events: {string.Join("; ", _rawEvents)}");
+        canvasEvents.Count.ShouldBe(4, $"Raw events: {string.Join("; ", RawEvents())}");
         canvasEvents.ShouldAllBe(e => e.Topic == $"session:{sessionId}");
         canvasEvents[1].Data.GetRawText().ShouldBe(
             $$$"""{"type":"canvas.focused","eventId":null,"properties":{"sessionId":"{{{sessionId}}}","canvasId":"{{{canvasId}}}"}}""");
@@ -1194,7 +1194,7 @@ public sealed class SignalREventContractTests : IAsyncLifetime, IDisposable
         var deadline = DateTime.UtcNow.AddSeconds(10);
         while (DateTime.UtcNow < deadline)
         {
-            progressEvents = _receivedEvents.ToArray()
+            progressEvents = Received()
                 .Where(e => e.Data.GetProperty("type").GetString() is "session_progress" or "progress.updated")
                 .ToList();
             if (progressEvents.Count >= 2)
@@ -1202,7 +1202,7 @@ public sealed class SignalREventContractTests : IAsyncLifetime, IDisposable
             await _eventReceived.WaitAsync(TimeSpan.FromMilliseconds(100));
         }
 
-        progressEvents.Count.ShouldBe(2, $"Raw events: {string.Join("; ", _rawEvents)}");
+        progressEvents.Count.ShouldBe(2, $"Raw events: {string.Join("; ", RawEvents())}");
         var row = progressEvents.Single(e => e.Topic == "sessions");
         row.Data.GetRawText().ShouldBe(
             $$$"""{"type":"session_progress","eventId":null,"properties":{"sessionId":"{{{sessionId}}}","kind":"todos","done":1,"total":2,"current":"Drop the indexes"}}""");
@@ -1235,7 +1235,7 @@ public sealed class SignalREventContractTests : IAsyncLifetime, IDisposable
         var deadline = DateTime.UtcNow.AddSeconds(10);
         while (DateTime.UtcNow < deadline)
         {
-            appEvents = _receivedEvents.ToArray()
+            appEvents = Received()
                 .Where(e => e.Data.GetProperty("type").GetString() == "app.updated")
                 .ToList();
             if (appEvents.Any(e => e.Data.GetProperty("properties").GetProperty("reason").GetString() == "exited"))
@@ -1243,7 +1243,7 @@ public sealed class SignalREventContractTests : IAsyncLifetime, IDisposable
             await _eventReceived.WaitAsync(TimeSpan.FromMilliseconds(100));
         }
 
-        appEvents.Count.ShouldBe(2, $"Raw events: {string.Join("; ", _rawEvents)}");
+        appEvents.Count.ShouldBe(2, $"Raw events: {string.Join("; ", RawEvents())}");
         appEvents.ShouldAllBe(e => e.Topic == $"session:{sessionId}");
         appEvents[0].Data.GetProperty("properties").GetProperty("reason").GetString().ShouldBe("started");
         appEvents[1].Data.GetRawText().ShouldBe(
@@ -1283,7 +1283,7 @@ public sealed class SignalREventContractTests : IAsyncLifetime, IDisposable
         var broadcaster = _server.Services.GetRequiredService<IEventBroadcaster>();
 
         // Clear any events received during subscription
-        var initialCount = _receivedEvents.Count;
+        var initialCount = ReceivedCount();
 
         // Act: broadcast a delegation.updated event to the parent session with childSessionId
         var delegationPayload = JsonSerializer.SerializeToElement(new
@@ -1303,7 +1303,7 @@ public sealed class SignalREventContractTests : IAsyncLifetime, IDisposable
 
         // Wait for the delegation event to be processed
         var deadline = DateTime.UtcNow.AddSeconds(5);
-        while (_receivedEvents.Count < initialCount + 1 && DateTime.UtcNow < deadline)
+        while (ReceivedCount() < initialCount + 1 && DateTime.UtcNow < deadline)
         {
             await Task.Delay(50);
         }
@@ -1335,12 +1335,12 @@ public sealed class SignalREventContractTests : IAsyncLifetime, IDisposable
 
         // Assert: the client should receive the child session event
         deadline = DateTime.UtcNow.AddSeconds(5);
-        while (_receivedEvents.Count < initialCount + 2 && DateTime.UtcNow < deadline)
+        while (ReceivedCount() < initialCount + 2 && DateTime.UtcNow < deadline)
         {
             await Task.Delay(50);
         }
 
-        var newEvents = _receivedEvents.Skip(initialCount).ToList();
+        var newEvents = Received().Skip(initialCount).ToList();
         newEvents.Count.ShouldBe(2, 
             $"Expected 2 events (delegation + child message) but received {newEvents.Count}. " +
             $"Events: {string.Join(", ", newEvents.Select(e => $"[{e.EventId}:{e.Data.GetProperty("type").GetString()}@{e.Topic}]"))}");
@@ -1379,7 +1379,7 @@ public sealed class SignalREventContractTests : IAsyncLifetime, IDisposable
         var broadcaster = _server.Services.GetRequiredService<IEventBroadcaster>();
 
         // Clear any events received during subscription
-        var initialCount = _receivedEvents.Count;
+        var initialCount = ReceivedCount();
 
         // Broadcast delegation.updated to trigger auto-subscription to child
         var delegationPayload = JsonSerializer.SerializeToElement(new
@@ -1399,7 +1399,7 @@ public sealed class SignalREventContractTests : IAsyncLifetime, IDisposable
 
         // Wait for delegation event to be processed
         var deadline = DateTime.UtcNow.AddSeconds(5);
-        while (_receivedEvents.Count < initialCount + 1 && DateTime.UtcNow < deadline)
+        while (ReceivedCount() < initialCount + 1 && DateTime.UtcNow < deadline)
         {
             await Task.Delay(50);
         }
@@ -1430,12 +1430,12 @@ public sealed class SignalREventContractTests : IAsyncLifetime, IDisposable
             ct: CancellationToken.None);
 
         deadline = DateTime.UtcNow.AddSeconds(5);
-        while (_receivedEvents.Count < initialCount + 2 && DateTime.UtcNow < deadline)
+        while (ReceivedCount() < initialCount + 2 && DateTime.UtcNow < deadline)
         {
             await Task.Delay(50);
         }
 
-        _receivedEvents.Skip(initialCount).Count().ShouldBe(2, "Should receive delegation + child message before unsubscribe");
+        Received().Skip(initialCount).Count().ShouldBe(2, "Should receive delegation + child message before unsubscribe");
 
         // Act: unsubscribe from parent
         await _hub.InvokeAsync("UnsubscribeFromSessionAsync", parentSessionId);
@@ -1444,7 +1444,7 @@ public sealed class SignalREventContractTests : IAsyncLifetime, IDisposable
         await Task.Delay(200);
 
         // Clear received events to isolate post-unsubscribe behavior
-        var countBeforeTest = _receivedEvents.Count;
+        var countBeforeTest = ReceivedCount();
 
         // Broadcast another event to child topic
         var childMessagePayload2 = JsonSerializer.SerializeToElement(new
@@ -1474,7 +1474,7 @@ public sealed class SignalREventContractTests : IAsyncLifetime, IDisposable
         // Assert: the child event should NOT be received (use a short timeout)
         await Task.Delay(1000);
 
-        var eventsAfterUnsubscribe = _receivedEvents.Skip(countBeforeTest).ToList();
+        var eventsAfterUnsubscribe = Received().Skip(countBeforeTest).ToList();
         eventsAfterUnsubscribe.Count.ShouldBe(0, 
             $"Expected no events after unsubscribing from parent, but received {eventsAfterUnsubscribe.Count}. " +
             $"Events: {string.Join(", ", eventsAfterUnsubscribe.Select(e => $"[{e.EventId}:{e.Data.GetProperty("type").GetString()}@{e.Topic}]"))}");
@@ -1755,8 +1755,7 @@ public sealed class SignalREventContractTests : IAsyncLifetime, IDisposable
             await _eventReceived.WaitAsync(TimeSpan.FromMilliseconds(200));
         }
 
-        lock (_receivedEvents)
-            throw new ShouldAssertException($"No {type} on {topic}. Received: {string.Join("; ", _rawEvents)}");
+        throw new ShouldAssertException($"No {type} on {topic}. Received: {string.Join("; ", RawEvents())}");
     }
 
     /// <summary>The events received so far, copied: the client adds to the list on its own thread.</summary>
@@ -1766,11 +1765,23 @@ public sealed class SignalREventContractTests : IAsyncLifetime, IDisposable
             return [.. _receivedEvents];
     }
 
+    private int ReceivedCount()
+    {
+        lock (_receivedEvents)
+            return _receivedEvents.Count;
+    }
+
+    private string[] RawEvents()
+    {
+        lock (_receivedEvents)
+            return [.. _rawEvents];
+    }
+
     private async Task<ReceivedEvent?> WaitForEventAsync(TimeSpan timeout)
     {
         if (await _eventReceived.WaitAsync(timeout))
         {
-            return _receivedEvents[^1];
+            return Received()[^1];
         }
 
         return null;

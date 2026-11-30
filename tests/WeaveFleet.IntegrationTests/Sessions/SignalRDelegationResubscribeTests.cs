@@ -41,7 +41,8 @@ public sealed class SignalRDelegationResubscribeTests : IAsyncLifetime, IDisposa
 
         _hub.On<string, long, JsonElement>("Event", (topic, eventId, data) =>
         {
-            _receivedEvents.Add(new ReceivedEvent(topic, eventId, data));
+            lock (_receivedEvents)
+                _receivedEvents.Add(new ReceivedEvent(topic, eventId, data));
             _eventReceived.Release();
         });
 
@@ -261,15 +262,15 @@ public sealed class SignalRDelegationResubscribeTests : IAsyncLifetime, IDisposa
             ct: CancellationToken.None);
 
         // Wait for delegation event to be processed
-        var initialCount = _receivedEvents.Count;
+        var initialCount = ReceivedCount();
         var deadline = DateTime.UtcNow.AddSeconds(5);
-        while (_receivedEvents.Count < initialCount + 1 && DateTime.UtcNow < deadline)
+        while (ReceivedCount() < initialCount + 1 && DateTime.UtcNow < deadline)
         {
             await Task.Delay(50);
         }
 
         // Clear received events
-        _receivedEvents.Clear();
+        ClearReceived();
 
         // Verify child events are received BEFORE navigation
         var childMessagePayload1 = JsonSerializer.SerializeToElement(new
@@ -298,13 +299,13 @@ public sealed class SignalRDelegationResubscribeTests : IAsyncLifetime, IDisposa
 
         // Wait for child event to arrive
         deadline = DateTime.UtcNow.AddSeconds(5);
-        while (_receivedEvents.Count < 1 && DateTime.UtcNow < deadline)
+        while (ReceivedCount() < 1 && DateTime.UtcNow < deadline)
         {
             await Task.Delay(50);
         }
 
-        _receivedEvents.Count.ShouldBeGreaterThan(0, "Child event should be received before navigation");
-        var receivedBefore = _receivedEvents[^1];
+        ReceivedCount().ShouldBeGreaterThan(0, "Child event should be received before navigation");
+        var receivedBefore = LastReceived();
         receivedBefore.Topic.ShouldBe(childTopic);
 
         // Act: navigate away and back
@@ -324,7 +325,7 @@ public sealed class SignalRDelegationResubscribeTests : IAsyncLifetime, IDisposa
         await WaitForBroadcasterSubscriberAsync();
 
         // Clear received events to isolate post-resubscribe behavior
-        _receivedEvents.Clear();
+        ClearReceived();
 
         // Broadcast an event on child session C's topic
         var childMessagePayload2 = JsonSerializer.SerializeToElement(new
@@ -354,16 +355,16 @@ public sealed class SignalRDelegationResubscribeTests : IAsyncLifetime, IDisposa
         // Assert: event from child session C IS received
         // THIS SHOULD FAIL because SubscribeToSessionAsync doesn't restore child topic subscriptions
         deadline = DateTime.UtcNow.AddSeconds(5);
-        while (_receivedEvents.Count < 1 && DateTime.UtcNow < deadline)
+        while (ReceivedCount() < 1 && DateTime.UtcNow < deadline)
         {
             await Task.Delay(50);
         }
 
-        _receivedEvents.Count.ShouldBeGreaterThan(0,
+        ReceivedCount().ShouldBeGreaterThan(0,
             "Child session event should be received after re-subscribing to parent. " +
             "This test SHOULD FAIL (RED phase) because SubscribeToSessionAsync does not restore " +
             "child topic subscriptions from existing delegations.");
-        var receivedAfter = _receivedEvents[^1];
+        var receivedAfter = LastReceived();
         receivedAfter.Topic.ShouldBe(childTopic,
             "Event should be from child session topic");
         receivedAfter.Data.GetProperty("type").GetString().ShouldBe("message.updated");
@@ -405,14 +406,32 @@ public sealed class SignalRDelegationResubscribeTests : IAsyncLifetime, IDisposa
         throw new InvalidOperationException($"Could not extract session ID from response: {body}");
     }
 
+    private int ReceivedCount()
+    {
+        lock (_receivedEvents)
+            return _receivedEvents.Count;
+    }
+
+    private ReceivedEvent LastReceived()
+    {
+        lock (_receivedEvents)
+            return _receivedEvents[^1];
+    }
+
+    private void ClearReceived()
+    {
+        lock (_receivedEvents)
+            _receivedEvents.Clear();
+    }
+
     private async Task<ReceivedEvent?> WaitForEventAsync(TimeSpan timeout)
     {
         if (await _eventReceived.WaitAsync(timeout))
         {
             // Check if we actually have events (defensive check)
-            if (_receivedEvents.Count > 0)
+            if (ReceivedCount() > 0)
             {
-                return _receivedEvents[^1];
+                return LastReceived();
             }
         }
 
