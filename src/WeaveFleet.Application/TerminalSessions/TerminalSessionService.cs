@@ -72,6 +72,9 @@ public sealed partial class TerminalSessionService(
                 if (presence.IsOpen(claudeSessionId) && !IsUnchanged(claudeSessionId, folder, report.TranscriptPath))
                 {
                     var latest = await transcripts.ReadAsync(claudeSessionId, folder, report.TranscriptPath, ct).ConfigureAwait(false);
+                    // A read that failed (a locked file) says nothing about the transcript: look again next time, not only once it changes.
+                    if (latest is null)
+                        presence.Forget(claudeSessionId);
                     await ImportAsync(existing, latest, live: true, ct).ConfigureAwait(false);
                 }
 
