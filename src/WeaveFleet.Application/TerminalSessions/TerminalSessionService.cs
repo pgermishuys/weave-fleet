@@ -84,6 +84,15 @@ public sealed partial class TerminalSessionService(
             if (report.Event == TerminalSessions.Changed)
                 return new TerminalSessionAnswer("unknown-session", null);
 
+            // Open and reporting in, yet not in Fleet: the user deleted it. It comes back when the terminal is opened
+            // again, not with the next heartbeat or its end. (After a restart nothing is open yet, so it's new.)
+            if (existing is null && report.Event is TerminalSessions.Heartbeat or TerminalSessions.Ended && presence.IsOpen(claudeSessionId))
+            {
+                if (report.Event == TerminalSessions.Ended)
+                    presence.Remove(claudeSessionId);
+                return new TerminalSessionAnswer("removed", null);
+            }
+
             var transcript = await transcripts.ReadAsync(claudeSessionId, folder, report.TranscriptPath, ct).ConfigureAwait(false);
             if (transcript is { Unknown.Count: > 0 })
                 LogUnknownEntries(string.Join(", ", transcript.Unknown));

@@ -200,6 +200,31 @@ public sealed class TerminalSessionServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task A_session_deleted_in_Fleet_while_its_terminal_is_open_stays_deleted_through_the_next_heartbeats()
+    {
+        TurnOn();
+        await Report("started");
+        await _sessions.DeleteAsync(_sessions.All.Single().Id);
+
+        var answer = await Report("heartbeat");
+
+        answer.Status.ShouldNotBe("added");
+        _sessions.All.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task A_session_deleted_in_Fleet_comes_back_when_its_terminal_is_closed_and_opened_again()
+    {
+        TurnOn();
+        await Report("started");
+        await _sessions.DeleteAsync(_sessions.All.Single().Id);
+        await Report("heartbeat");
+        await Report("ended");
+
+        (await Report("started")).Status.ShouldBe("added");
+    }
+
+    [Fact]
     public async Task A_heartbeat_for_a_session_Fleet_never_heard_of_adds_it()
     {
         TurnOn();
