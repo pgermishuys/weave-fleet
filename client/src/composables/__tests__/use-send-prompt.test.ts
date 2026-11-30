@@ -599,3 +599,58 @@ describe("reconcileSentPrompts text-match fallback", () => {
     expect(useSentPrompts(sessionId).sentPrompts.value).toHaveLength(1)
   })
 })
+
+describe("reconcileSentPrompts a message that is only a picture", () => {
+  const picture = { mime: "image/png", data: "iVBORw0KGgo=", filename: "image.png" }
+
+  function sendPictureOnly(sessionId: string, correlationSeed: string): void {
+    mockApi.POST.mockReturnValueOnce(new Promise(() => {}))
+    vi.spyOn(crypto, "randomUUID")
+      .mockReturnValueOnce("optimistic-id" as `${string}-${string}-${string}-${string}-${string}`)
+      .mockReturnValueOnce(correlationSeed as `${string}-${string}-${string}-${string}-${string}`)
+    useSendPrompt(sessionId).sendPrompt([picture])
+  }
+
+  function deliveredPicture(sessionId: string, messageId: string, parts: AccumulatedMessage["parts"]): AccumulatedMessage {
+    return { messageId, sessionId, role: "user", parts }
+  }
+
+  const emptyText = { type: "text", text: "" } as AccumulatedMessage["parts"][number]
+  const file = { type: "file", mime: "image/png", url: "data:image/png;base64,iVBORw0KGgo=", filename: "image.png" } as AccumulatedMessage["parts"][number]
+
+  it("gives way to the history's copy, so the picture shows once", () => {
+    const sessionId = "picture-only-delivered"
+    reconcileSentPrompts(sessionId, [])
+    sendPictureOnly(sessionId, "pic-a")
+    const { sentPrompts, hasPendingPrompts } = useSentPrompts(sessionId)
+    expect(sentPrompts.value).toHaveLength(1)
+
+    reconcileSentPrompts(sessionId, [deliveredPicture(sessionId, "msg_server", [emptyText, file])])
+
+    expect(sentPrompts.value).toHaveLength(0)
+    expect(hasPendingPrompts.value).toBe(false)
+  })
+
+  it("waits while the history's copy has no picture yet", () => {
+    const sessionId = "picture-only-parts-pending"
+    reconcileSentPrompts(sessionId, [])
+    sendPictureOnly(sessionId, "pic-b")
+
+    reconcileSentPrompts(sessionId, [deliveredPicture(sessionId, "msg_server", [emptyText])])
+
+    expect(useSentPrompts(sessionId).sentPrompts.value).toHaveLength(1)
+  })
+
+  it("is not taken for a picture the session already had", () => {
+    const sessionId = "picture-only-history"
+    const earlier = deliveredPicture(sessionId, "msg_earlier", [emptyText, file])
+    reconcileSentPrompts(sessionId, [earlier])
+    sendPictureOnly(sessionId, "pic-c")
+
+    reconcileSentPrompts(sessionId, [earlier])
+    expect(useSentPrompts(sessionId).sentPrompts.value).toHaveLength(1)
+
+    reconcileSentPrompts(sessionId, [earlier, deliveredPicture(sessionId, "msg_new", [emptyText, file])])
+    expect(useSentPrompts(sessionId).sentPrompts.value).toHaveLength(0)
+  })
+})
