@@ -8,6 +8,9 @@ public sealed class ClaudeCodeTranscriptsTests : IDisposable
 {
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "transcripts-" + Guid.NewGuid().ToString("N"));
 
+    // A folder, not a script: it is made searchable again so the test can delete it.
+    private const UnixFileMode OwnersFolder = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
+
     public ClaudeCodeTranscriptsTests() => Directory.CreateDirectory(_folder);
 
     public void Dispose()
@@ -55,7 +58,7 @@ public sealed class ClaudeCodeTranscriptsTests : IDisposable
         }
         finally
         {
-            File.SetUnixFileMode(projects, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            File.SetUnixFileMode(projects, OwnersFolder);
         }
     }
 }
