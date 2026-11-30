@@ -177,6 +177,25 @@ export function getPromptTrackingState(): {
   };
 }
 
+/**
+ * What a delivered user message matches a sent prompt by: its text, or "" for a message that is only pictures (a
+ * pasted screenshot sent with nothing typed), which a prompt with an empty body matches. Undefined while the message
+ * has neither yet: its parts can come after it, and a sent prompt must not give way to an empty bubble.
+ */
+function deliveredPromptKey(message: AccumulatedMessage): string | undefined {
+  // A message with @ sessions came back with Fleet's block for the agent after what was typed.
+  const text = tidyPrompt(stripSessionReferences(message.parts
+    .filter((part): part is Extract<AccumulatedMessage["parts"][number], { type: "text" }> => part.type === "text")
+    .map((part) => part.text)
+    .join("\n\n")));
+
+  if (text) {
+    return text;
+  }
+
+  return message.parts.some((part) => part.type === "file" && part.mime.startsWith("image/")) ? "" : undefined;
+}
+
 function buildDeliveredPromptCounts(messages: readonly AccumulatedMessage[]): Map<string, number> {
   const deliveredPromptCounts = new Map<string, number>();
 
@@ -185,17 +204,12 @@ function buildDeliveredPromptCounts(messages: readonly AccumulatedMessage[]): Ma
       continue;
     }
 
-    // A message with @ sessions came back with Fleet's block for the agent after what was typed.
-    const text = tidyPrompt(stripSessionReferences(message.parts
-      .filter((part): part is Extract<AccumulatedMessage["parts"][number], { type: "text" }> => part.type === "text")
-      .map((part) => part.text)
-      .join("\n\n")));
-
-    if (!text) {
+    const key = deliveredPromptKey(message);
+    if (key === undefined) {
       continue;
     }
 
-    deliveredPromptCounts.set(text, (deliveredPromptCounts.get(text) ?? 0) + 1);
+    deliveredPromptCounts.set(key, (deliveredPromptCounts.get(key) ?? 0) + 1);
   }
 
   return deliveredPromptCounts;
@@ -253,15 +267,12 @@ export function reconcileSentPrompts(sessionId: string, messages: readonly Accum
       continue;
     }
 
-    // Only count user messages that have actual text content as "delivered".
+    // Only count user messages that have their text or pictures as "delivered".
     // Messages that arrived via message.updated but haven't received their
     // message.part.updated yet have empty parts and must NOT be counted —
     // otherwise the optimistic prompt is removed before the delivered
-    // message has text, causing a blank bubble.
-    const hasText = message.parts.some(
-      (part) => part.type === "text" && part.text.trim().length > 0,
-    );
-    if (hasText) {
+    // message has anything, causing a blank bubble.
+    if (deliveredPromptKey(message) !== undefined) {
       unmatchedDeliveredPromptCount += 1;
     }
   }
