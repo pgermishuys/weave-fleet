@@ -177,8 +177,19 @@ internal sealed class PiHarnessSession : IHarnessSession
         LogSendPrompt(_logger, InstanceId, null);
         // Before it goes: Pi can start the run before it answers the request.
         _mapper.Prompting(options?.MessageId);
-        var response = await _client.SendRequestAsync(new PiPromptCommand { Id = NewRequestId(), Message = text }, ct)
-            .ConfigureAwait(false);
+        PiResponseEvent response;
+        try
+        {
+            response = await _client.SendRequestAsync(new PiPromptCommand { Id = NewRequestId(), Message = text }, ct)
+                .ConfigureAwait(false);
+        }
+        catch (TimeoutException ex)
+        {
+            // Pi has the prompt and can start the run after Fleet stopped waiting for its answer. A model switch above that
+            // timed out is another matter: the prompt never went, and that timeout fails the send.
+            throw new PromptUnconfirmedException("Pi didn't answer the prompt in time.", ex);
+        }
+
         if (!response.Success)
             _mapper.Prompting(null);
         EnsureSuccess(response);
