@@ -238,6 +238,12 @@ export interface MessageLifecyclePayload {
   parts: MessageEventPart[];
 }
 
+/** A message the server showed and took back: a prompt the harness refused before it had it. */
+export interface MessageRemovedPayload {
+  sessionID: string;
+  messageID: string;
+}
+
 export interface UserPromptCommittedPayload extends MessageLifecyclePayload {
   correlationId?: string | null;
 }
@@ -407,6 +413,11 @@ export interface MessageCreated extends EventCursorMetadata {
 export interface MessageUpdated extends EventCursorMetadata {
   type: "message.updated";
   payload: MessageLifecyclePayload;
+}
+
+export interface MessageRemoved extends EventCursorMetadata {
+  type: "message.removed";
+  payload: MessageRemovedPayload;
 }
 
 export interface UserPromptCommitted extends EventCursorMetadata {
@@ -961,6 +972,7 @@ export type DomainEvent =
   | TurnFailed
   | MessageCreated
   | MessageUpdated
+  | MessageRemoved
   | UserPromptCommitted
   | MessagePartUpdated
   | MessagePartDeltaStreamed

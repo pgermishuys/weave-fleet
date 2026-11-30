@@ -175,6 +175,8 @@ public sealed partial class SessionPrompting(
         ct.ThrowIfCancellationRequested();
         var sendCt = CancellationToken.None;
 
+        // The message shown below that the harness doesn't have yet: a send that fails before it does takes it back.
+        string? shownNotSent = null;
         try
         {
             // Generate ascending message ID for the user prompt.
@@ -199,6 +201,7 @@ public sealed partial class SessionPrompting(
             };
 
             await BroadcastUserMessageAsync(id, userMsg, effectiveCorrelationId, sendCt).ConfigureAwait(false);
+            shownNotSent = generatedMessageId;
 
             // Ensure the event subscription is established before sending the prompt.
             // This prevents early events from being lost during activation/resume.
@@ -264,6 +267,8 @@ public sealed partial class SessionPrompting(
                 LogPromptUnconfirmed(ex, id);
             }
 
+            shownNotSent = null;
+
             if (lostWork.Count > 0)
                 await delegationService.MarkLostWorkReportedAsync(lostWork).ConfigureAwait(false);
 
@@ -326,6 +331,11 @@ public sealed partial class SessionPrompting(
         {
             LogPromptUnexpectedFailure(ex, id);
             return FleetError.Unexpected;
+        }
+        finally
+        {
+            if (shownNotSent is not null)
+                await TakeBackUserMessageAsync(id, shownNotSent).ConfigureAwait(false);
         }
     }
 
@@ -480,7 +490,16 @@ public sealed partial class SessionPrompting(
         ct.ThrowIfCancellationRequested();
         await BroadcastUserMessageAsync(id, userMsg, CancellationToken.None).ConfigureAwait(false);
 
-        var harnessMessageId = await instanceResult.Value.SendCommandAsync(options, CancellationToken.None);
+        string? harnessMessageId;
+        try
+        {
+            harnessMessageId = await instanceResult.Value.SendCommandAsync(options, CancellationToken.None);
+        }
+        catch
+        {
+            await TakeBackUserMessageAsync(id, userMsg.Id).ConfigureAwait(false);
+            throw;
+        }
 
         // The harness's message holds what it made of the command (OpenCode's whole template). Remembering the command
         // under that message's id lets the conversation show "/name arguments" there too, after a reload. A command the
@@ -581,6 +600,34 @@ public sealed partial class SessionPrompting(
             ct).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// Takes back a message shown when it came in whose send then failed before the harness had it: from every open
+    /// conversation (<c>message.removed</c>), and from what Fleet keeps, where a harness that saves the prompt before
+    /// sending it (Claude Code) put it under the same id. Otherwise it stays beside the error, and a resend shows it twice.
+    /// </summary>
+    private async Task TakeBackUserMessageAsync(string sessionId, string messageId)
+    {
+        try
+        {
+            if (messageRepository is not null)
+                await messageRepository.DeleteByIdAsync(messageId, sessionId).ConfigureAwait(false);
+
+            var payload = JsonSerializer.SerializeToElement(
+                new RemovedMessage(sessionId, messageId),
+                ApplicationJsonContext.Default.RemovedMessage);
+            await eventBroadcaster.BroadcastAsync(
+                $"session:{sessionId}",
+                EventTypes.MessageRemoved,
+                payload,
+                userContext.UserId,
+                CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            LogTakeBackFailed(ex, sessionId);
+        }
+    }
+
     private static bool HasModel(string? providerId, string? modelId)
         => !string.IsNullOrWhiteSpace(providerId) && !string.IsNullOrWhiteSpace(modelId);
 
@@ -648,4 +695,8 @@ public sealed partial class SessionPrompting(
     [LoggerMessage(Level = LogLevel.Error,
         Message = "Unexpected failure sending prompt to session {SessionId}")]
     private partial void LogPromptUnexpectedFailure(Exception ex, string sessionId);
+
+    [LoggerMessage(Level = LogLevel.Warning,
+        Message = "Couldn't take back the refused prompt's message in session {SessionId}")]
+    private partial void LogTakeBackFailed(Exception ex, string sessionId);
 }

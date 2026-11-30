@@ -284,6 +284,31 @@ describe("domain-event-reducer steered prompts", () => {
   })
 })
 
+describe("domain-event-reducer prompts the server refused", () => {
+  it("takes back a prompt it showed when the harness refuses it, so a resend shows it once", () => {
+    const earlier = createMessageLifecyclePayload({ id: "msg_0001", role: "user", createdAt: 1000, text: "warm up the folder" })
+    const refused = createMessageLifecyclePayload({ id: "msg_0002", role: "user", createdAt: 2000, text: "Can you tidy up the changelog wording?" })
+    const resent = createMessageLifecyclePayload({ id: "msg_0003", role: "user", createdAt: 3000, text: "Can you tidy up the changelog wording?" })
+
+    const state = applyEvents(createSessionStreamState(createSnapshot({ messages: [earlier] })), [
+      { type: "message.updated", payload: refused },
+      { type: "message.removed", payload: { sessionID: "session-1", messageID: "msg_0002" } },
+      { type: "message.updated", payload: resent },
+    ])
+
+    expect(state.messages.map((m) => m.messageId)).toEqual(["msg_0001", "msg_0003"])
+  })
+
+  it("leaves the conversation as it is when the message taken back isn't in it", () => {
+    const shown = createMessageLifecyclePayload({ id: "msg_0001", role: "user", createdAt: 1000, text: "hello" })
+    const before = createSessionStreamState(createSnapshot({ messages: [shown] }))
+
+    const after = applyDomainEvent(before, { type: "message.removed", payload: { sessionID: "session-1", messageID: "msg_9999" } })
+
+    expect(after).toBe(before)
+  })
+})
+
 describe("domain-event-reducer", () => {
   it("keeps_user_prompt_before_assistant_response_when_lifecycle_events_have_equal_timestamps", () => {
     const userPrompt = createMessageLifecyclePayload({

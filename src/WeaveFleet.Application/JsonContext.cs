@@ -31,6 +31,9 @@ internal sealed record CommittedUserPromptMessage(
     List<JsonElement> Parts,
     string CorrelationId);
 
+/// <summary>A message Fleet showed and took back (a prompt the harness refused): <c>message.removed</c>.</summary>
+internal sealed record RemovedMessage(string SessionID, string MessageID);
+
 internal sealed record CommittedTextPart(
     string Id,
     string MessageID,
@@ -134,6 +137,7 @@ internal sealed record QuickChatSourceInput;
 [JsonSerializable(typeof(WeaveFleet.Application.Usage.UsageLimitsSnapshot))]
 [JsonSerializable(typeof(List<HarnessUsage>))]
 [JsonSerializable(typeof(CommittedUserPromptMessage))]
+[JsonSerializable(typeof(RemovedMessage))]
 [JsonSerializable(typeof(CommittedTextPart))]
 [JsonSerializable(typeof(CommittedFilePart))]
 [JsonSerializable(typeof(CommittedReasoningPart))]

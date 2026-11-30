@@ -83,6 +83,12 @@ export function applyDomainEvent(state: SessionStreamState, event: DomainEvent):
         messages: applyMessageLifecycle(state.messages, event.payload),
       }
 
+    // A prompt the harness refused before it had it: shown when it came in, so taken back, or a resend shows it twice.
+    case "message.removed": {
+      const messages = state.messages.filter((m) => m.messageId !== event.payload.messageID)
+      return messages.length === state.messages.length ? state : { ...state, messages }
+    }
+
     case "user.prompt.committed":
       confirmSentPrompt(event.payload.info.sessionID, {
         correlationId: event.payload.correlationId ?? undefined,
