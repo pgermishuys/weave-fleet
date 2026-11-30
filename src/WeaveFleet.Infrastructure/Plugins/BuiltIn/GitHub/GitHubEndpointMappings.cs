@@ -321,8 +321,9 @@ internal static class GitHubEndpointMappings
                 return;
             }
 
-            var checkRunsNode = await proxy.FetchAsync(token, $"repos/{owner}/{repo}/commits/{sha}/check-runs", ct: ct).ConfigureAwait(false);
-            var ciStatusResponse = BuildCiStatusResponse(sha, checkRunsNode);
+            var checkRunsNode = await proxy.FetchAsync(token, CheckRunsPath(owner, repo, sha), ct: ct).ConfigureAwait(false);
+            var statusNode = await proxy.FetchAsync(token, CommitStatusPath(owner, repo, sha), ct: ct).ConfigureAwait(false);
+            var ciStatusResponse = BuildCiStatusResponse(sha, checkRunsNode, statusNode);
             await Results.Ok(ciStatusResponse).ExecuteAsync(httpContext).ConfigureAwait(false);
         })
         .WithName("GitHubGetPRStatus");
@@ -753,7 +754,15 @@ internal static class GitHubEndpointMappings
         return null;
     }
 
-    internal static GitHubCiStatusResponse BuildCiStatusResponse(string headSha, JsonNode? checkRunsNode)
+    // GitHub answers 30 check runs a page unless asked for more (100 is its maximum).
+    internal static string CheckRunsPath(string owner, string repo, string sha) =>
+        $"repos/{owner}/{repo}/commits/{sha}/check-runs?per_page=100";
+
+    // Legacy commit statuses (an external CI that posts a status, not a check run) live here.
+    internal static string CommitStatusPath(string owner, string repo, string sha) =>
+        $"repos/{owner}/{repo}/commits/{sha}/status?per_page=100";
+
+    internal static GitHubCiStatusResponse BuildCiStatusResponse(string headSha, JsonNode? checkRunsNode, JsonNode? statusNode = null)
     {
         var checkRunsArray = checkRunsNode?["check_runs"] as JsonArray ?? [];
 
@@ -768,10 +777,34 @@ internal static class GitHubEndpointMappings
                 cr["app"]?["slug"]?.GetValue<string?>() ?? cr["app"]?["name"]?.GetValue<string?>(),
                 cr["started_at"]?.GetValue<string?>(),
                 cr["completed_at"]?.GetValue<string?>()))
+            .Concat((statusNode?["statuses"] as JsonArray ?? []).OfType<JsonObject>().Select(StatusToCheckRun))
             .ToArray();
 
         var ciStatus = ComputeAggregateCiStatus(checkRuns);
         return new GitHubCiStatusResponse(headSha, ciStatus, checkRuns);
+    }
+
+    /// <summary>A legacy commit status read as a check run: pending is running; error and failure are failures.</summary>
+    private static GitHubCheckRunDto StatusToCheckRun(JsonObject status)
+    {
+        var state = status["state"]?.GetValue<string>() ?? string.Empty;
+        var pending = string.Equals(state, "pending", StringComparison.OrdinalIgnoreCase);
+        var conclusion = state.ToUpperInvariant() switch
+        {
+            "SUCCESS" => "success",
+            "FAILURE" or "ERROR" => "failure",
+            _ => null,
+        };
+
+        return new GitHubCheckRunDto(
+            0,
+            status["context"]?.GetValue<string>() ?? string.Empty,
+            pending ? "in_progress" : "completed",
+            conclusion,
+            status["target_url"]?.GetValue<string?>() ?? string.Empty,
+            null,
+            status["created_at"]?.GetValue<string?>(),
+            pending ? null : status["updated_at"]?.GetValue<string?>());
     }
 
     private static string ComputeAggregateCiStatus(GitHubCheckRunDto[] checkRuns)
