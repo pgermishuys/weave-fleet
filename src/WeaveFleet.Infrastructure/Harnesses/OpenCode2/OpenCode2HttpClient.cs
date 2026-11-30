@@ -302,7 +302,10 @@ internal sealed partial class OpenCode2HttpClient(HttpClient http, HttpClient ev
         await EnsureSuccessAsync(response, action, ct).ConfigureAwait(false);
     }
 
-    /// <summary>Answers a permission request: <paramref name="decision"/> is <c>once</c>, <c>always</c> or <c>reject</c>.</summary>
+    /// <summary>
+    /// Answers a permission request: <paramref name="decision"/> is <c>once</c>, <c>always</c> or <c>reject</c>. A 404
+    /// means V2 no longer holds the ask (the turn was interrupted, or its server restarted): a <see cref="KeyNotFoundException"/>.
+    /// </summary>
     public async Task ReplyToPermissionAsync(string sessionId, string requestId, string decision, CancellationToken ct, string? message = null)
     {
         using var response = await http.PostAsJsonAsync(
@@ -310,6 +313,8 @@ internal sealed partial class OpenCode2HttpClient(HttpClient http, HttpClient ev
             new OpenCode2PermissionReply { Decision = decision, Message = message },
             OpenCode2JsonContext.Default.OpenCode2PermissionReply,
             ct).ConfigureAwait(false);
+        if (response.StatusCode == HttpStatusCode.NotFound)
+            throw new KeyNotFoundException($"OpenCode 2 isn't waiting on permission request '{requestId}' any more.");
         await EnsureSuccessAsync(response, "answer the permission request", ct).ConfigureAwait(false);
     }
 
