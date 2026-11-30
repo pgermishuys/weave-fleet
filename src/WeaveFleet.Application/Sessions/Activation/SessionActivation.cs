@@ -243,6 +243,13 @@ public sealed partial class SessionActivation(
             LogFolderGone(session.Id, directory);
             return new FleetError("Session.FolderGone", $"This session's folder isn't there any more: {directory}. The conversation is kept.");
         }
+        catch (Exception ex) when (HarnessStartFailures.Describe(ex, harnessRegistry.GetByType(session.HarnessType)?.DisplayName) is { } startFailed)
+        {
+            // Nor is a harness whose program is gone or won't run (removed, or partway through an update): the session
+            // stays asleep, not in error, so once the harness is back its next message wakes it.
+            LogHarnessProgramWontStart(ex, session.Id, session.HarnessType);
+            return startFailed;
+        }
         catch (Exception ex)
         {
             LogAutomaticActivationFailed(ex, session.Id, session.HarnessType);
@@ -463,6 +470,9 @@ public sealed partial class SessionActivation(
     [LoggerMessage(Level = LogLevel.Error,
         Message = "Failed to automatically activate session {SessionId} for harness {HarnessType}")]
     private partial void LogAutomaticActivationFailed(Exception ex, string sessionId, string harnessType);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Session {SessionId} wasn't woken: Fleet couldn't start the {HarnessType} harness's program")]
+    private partial void LogHarnessProgramWontStart(Exception ex, string sessionId, string? harnessType);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Session {SessionId} wasn't woken: its folder {Directory} is gone")]
     private partial void LogFolderGone(string sessionId, string directory);

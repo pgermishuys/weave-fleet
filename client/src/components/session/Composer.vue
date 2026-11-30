@@ -19,6 +19,7 @@ import QueuedMessages from "@/components/session/QueuedMessages.vue";
 import BackgroundStrip from "@/components/session/BackgroundStrip.vue";
 import ModComposerBand from "@/components/mods/ModComposerBand.vue";
 import { Button } from "@/components/ui/button";
+import { ErrorNote } from "@/components/ui/error-note";
 import { useAgents } from "@/composables/use-agents";
 import { useAbortSession } from "@/composables/use-session-actions";
 import { canInterruptSession, composerStatus, harnessCapabilities } from "@/composables/use-composer-actions";
@@ -1061,14 +1062,12 @@ function handleKeydown(event: KeyboardEvent): void {
     class="composer"
     aria-label="Message composer"
   >
-    <div
+    <ErrorNote
       v-if="sendError || pasteError"
       data-testid="send-prompt-error"
       class="composer-error"
-      role="alert"
-    >
-      {{ sendError || pasteError }}
-    </div>
+      :message="sendError || pasteError"
+    />
 
     <BackgroundStrip :session-id="sessionId" />
 
@@ -1423,13 +1422,6 @@ function handleKeydown(event: KeyboardEvent): void {
 .composer-error {
   max-width: 760px;
   margin: 0 auto 10px;
-  border: 1px solid color-mix(in srgb, var(--error) 30%, transparent);
-  border-radius: var(--radius-card);
-  padding: 10px 12px;
-  background: color-mix(in srgb, var(--error) 10%, transparent);
-  color: var(--error-text);
-  font-size: 12px;
-  line-height: 1.5;
 }
 
 .composer-input {

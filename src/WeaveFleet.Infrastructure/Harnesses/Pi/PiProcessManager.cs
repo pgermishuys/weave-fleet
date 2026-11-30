@@ -176,7 +176,19 @@ internal sealed class PiProcessManager : IPiProcessManager
         };
 
         _started = true;
-        _process.Start();
+        try
+        {
+            _process.Start();
+        }
+        catch
+        {
+            // Never started (pi gone or not runnable): nothing to stop. Kept, asking whether it had exited would throw
+            // while cleaning up, in place of why it didn't start.
+            _process.Dispose();
+            _process = null;
+            throw;
+        }
+
         _jobObjectHandle = ProcessGroupHelper.AssignToProcessGroup(_process, _logger);
         _process.BeginErrorReadLine();
 

@@ -314,6 +314,13 @@ public sealed partial class SessionPrompting(
             // The harness can't take a prompt in the middle of its turn: a caller that can wait queues it.
             return new FleetError(BusyErrorCode, ex.Message);
         }
+        catch (Exception ex) when (HarnessStartFailures.Describe(ex, harnessRegistry.GetByType(sessionResult.Value.HarnessType)?.DisplayName) is { } startFailed)
+        {
+            // The harness's program is gone or won't run (removed, or partway through an update): say which harness and
+            // where to put it back, not "An unexpected error occurred."
+            LogHarnessProgramWontStart(ex, id, sessionResult.Value.HarnessType);
+            return startFailed;
+        }
         catch (InvalidOperationException ex)
         {
             LogPromptFailed(ex, id);
@@ -691,6 +698,10 @@ public sealed partial class SessionPrompting(
     [LoggerMessage(Level = LogLevel.Warning,
         Message = "Failed to send prompt to session {SessionId}")]
     private partial void LogPromptFailed(Exception ex, string sessionId);
+
+    [LoggerMessage(Level = LogLevel.Warning,
+        Message = "Session {SessionId}'s prompt wasn't sent: Fleet couldn't start the {HarnessType} harness's program")]
+    private partial void LogHarnessProgramWontStart(Exception ex, string sessionId, string? harnessType);
 
     [LoggerMessage(Level = LogLevel.Error,
         Message = "Unexpected failure sending prompt to session {SessionId}")]

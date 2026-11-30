@@ -744,7 +744,7 @@ public sealed partial class OpenCode2HarnessRuntime : IHarnessRuntime, IAsyncDis
         CancellationToken ct)
     {
         var executable = setup.ExecutablePath
-            ?? throw new InvalidOperationException("OpenCode 2 isn't installed. Set it up in Settings → Harnesses.");
+            ?? throw new HarnessProgramMissingException("OpenCode 2 isn't installed. Set it up in Settings → Harnesses.");
 
         // The server would run on the user's own OpenCode data, so make sure it's the API this harness speaks.
         var probe = await HarnessProbe.RunAsync(executable, ["--version"], ct).ConfigureAwait(false);

@@ -5,6 +5,7 @@ import { useNavigate, useSearch } from "@tanstack/vue-router";
 import { ArrowUp, CircleAlert, CircleDot, GitPullRequest, Paperclip, X } from "lucide-vue-next";
 import { storeToRefs } from "pinia";
 import { Button } from "@/components/ui/button";
+import { ErrorNote } from "@/components/ui/error-note";
 import AgentSelector from "@/components/session/AgentSelector.vue";
 import AutocompletePopup from "@/components/session/AutocompletePopup.vue";
 import ComposerFrame from "@/components/session/ComposerFrame.vue";
@@ -1002,14 +1003,12 @@ onUnmounted(() => {
       class="new-session__composer"
       aria-label="First message"
     >
-      <div
+      <ErrorNote
         v-if="errorMessage"
         class="new-session__error"
         data-testid="new-session-error"
-        role="alert"
-      >
-        {{ errorMessage }}
-      </div>
+        :message="errorMessage"
+      />
 
       <!-- Without a ready harness the first message would fail; say why before it's typed. -->
       <div
@@ -1454,13 +1453,6 @@ onUnmounted(() => {
 
 .new-session__error {
   margin-bottom: 10px;
-  border: 1px solid color-mix(in srgb, var(--error) 30%, transparent);
-  border-radius: var(--radius-card);
-  padding: 10px 12px;
-  background: color-mix(in srgb, var(--error) 10%, transparent);
-  color: var(--error-text);
-  font-size: 12px;
-  line-height: 1.5;
 }
 
 .new-session__no-harness {
