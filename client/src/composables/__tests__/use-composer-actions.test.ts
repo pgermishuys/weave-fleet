@@ -66,6 +66,12 @@ describe("routeDraft", () => {
     expect(routeDraft("/review src", { ...busy, steer: true })).toMatchObject({ kind: "command", queue: true });
   });
 
+  it("sends text that starts with a path as a prompt: its first word isn't a command name", () => {
+    expect(routeDraft("/tmp/notes are stale", idle)).toEqual({ kind: "prompt", queue: false, steer: false });
+    expect(routeDraft("/home/me/app/src/index.ts fails to build", busy)).toMatchObject({ kind: "prompt", queue: true });
+    expect(routeDraft("/plugin:deploy staging", idle)).toEqual({ kind: "command", command: "plugin:deploy", args: "staging", queue: false });
+  });
+
   it("ignores an empty draft", () => {
     expect(routeDraft("   ", idle)).toEqual({ kind: "empty" });
   });

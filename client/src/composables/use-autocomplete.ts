@@ -12,6 +12,7 @@ import {
   type ReferableSession,
 } from "@/lib/session-references";
 import { useMachineTarget } from "@/lib/machine-target";
+import { isCommandName } from "@/lib/slash-command-utils";
 import { rememberSessionSkills, sessionSkillNames, sessionSkills, skillNamesIn, skillTrigger } from "@/lib/skill-mentions";
 
 /** The popup's listbox, which the composer's textarea names in `aria-controls` while it's open. */
@@ -234,7 +235,8 @@ export function useAutocomplete({
 
     if (value.value.startsWith("/") && cursorPosition.value >= 1 && toValue(sessionId)) {
       const afterSlash = value.value.slice(1, cursorPosition.value);
-      if (!afterSlash.includes(" ")) {
+      // A path ("/tmp/notes") is never a command: no list, so Enter sends it as a message.
+      if (!afterSlash.includes(" ") && (afterSlash === "" || isCommandName(afterSlash))) {
         return { type: "slash", startIndex: 0 };
       }
 

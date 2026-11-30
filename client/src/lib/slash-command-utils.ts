@@ -41,10 +41,22 @@ export function parseSlashCommand(text: string): ParsedSlashCommand | null {
     args = withoutSlash.slice(spaceIndex + 1).trim();
   }
 
-  // A bare "/" with nothing after it is not a valid command
-  if (!command) return null;
+  // A first word that can't be a command name ("/tmp/notes are stale", "/src/index.ts fails") is a message, not a
+  // command. The rule is the server's (CommandOptions.Validate), so nothing that reaches /command is refused for its name.
+  if (!isCommandName(command)) return null;
 
   return { command, args };
+}
+
+/** The longest command name the server takes. */
+const MAX_COMMAND_NAME_LENGTH = 64;
+
+/** Letters, digits, hyphens, underscores and colons ("review", "plugin:deploy"), as `CommandOptions.Validate` allows. */
+const COMMAND_NAME = /^[\p{L}\p{Nd}_:-]+$/u;
+
+/** Whether `name` is something a harness could have as a command, as against a path or any other word. */
+export function isCommandName(name: string): boolean {
+  return name.length > 0 && name.length <= MAX_COMMAND_NAME_LENGTH && COMMAND_NAME.test(name);
 }
 
 /**
