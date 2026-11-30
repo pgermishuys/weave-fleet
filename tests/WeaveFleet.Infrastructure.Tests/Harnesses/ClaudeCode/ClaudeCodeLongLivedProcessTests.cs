@@ -486,6 +486,38 @@ public sealed class ClaudeCodeLongLivedProcessTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task A_claude_too_old_for_effort_says_what_it_refused()
+    {
+        if (OperatingSystem.IsWindows())
+            return;
+
+        // Claude Code before 2.1.38 has no --effort: commander exits with "unknown option".
+        var old = Path.Combine(_directory, "claude-old");
+        TestExecutable.Write(old, """
+            #!/bin/sh
+            for a in "$@"; do
+              if [ "$a" = "--effort" ]; then echo "error: unknown option '--effort'" >&2; exit 1; fi
+            done
+            """.Replace("\r", ""));
+        Start(binary: old);
+
+        string? said = null;
+        try
+        {
+            await _session!.SendPromptAsync("hello", new PromptOptions { ModelId = "sonnet", Effort = "high" }, CancellationToken.None);
+        }
+        catch (InvalidOperationException failure)
+        {
+            said = failure.Message;
+        }
+
+        if (said is null)
+            await WaitForAsync(() => AssistantText().Any(text => text.Contains("unknown option '--effort'", StringComparison.Ordinal)));
+        else
+            said.ShouldContain("unknown option '--effort'");
+    }
+
+    [Fact]
     public async Task A_process_that_dies_between_turns_is_replaced_by_the_next_prompt()
     {
         if (OperatingSystem.IsWindows())
