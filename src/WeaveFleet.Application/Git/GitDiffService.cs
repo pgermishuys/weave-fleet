@@ -68,6 +68,17 @@ public sealed partial class GitDiffService
         return new GitBaselineCapture(refName, repoRoot);
     }
 
+    /// <summary>Removes a baseline no session kept: the session it was taken for failed to start.</summary>
+    public async Task DeleteBaselineAsync(GitBaselineCapture baseline, CancellationToken ct)
+    {
+        var result = await RunGitAsync(baseline.RepoRoot, ["update-ref", "-d", baseline.RefName], ct).ConfigureAwait(false);
+        if (!result.IsSuccess)
+            LogBaselineDeleteFailed(baseline.RefName, baseline.RepoRoot, result.ExitCode, result.StandardError.Trim());
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Couldn't remove {RefName} in {RepoRoot}: git update-ref -d exited {ExitCode}. {Error}")]
+    private partial void LogBaselineDeleteFailed(string refName, string repoRoot, int exitCode, string error);
+
     private GitBaselineCapture? BaselineFailed(string repoRoot, string step, GitCommandResult result)
     {
         LogBaselineFailed(repoRoot, step, result.ExitCode, result.StandardError.Trim());

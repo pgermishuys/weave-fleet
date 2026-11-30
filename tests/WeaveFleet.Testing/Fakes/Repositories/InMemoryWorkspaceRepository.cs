@@ -50,6 +50,12 @@ public sealed class InMemoryWorkspaceRepository : IWorkspaceRepository
         return Task.CompletedTask;
     }
 
+    public Task DeleteAsync(string id)
+    {
+        _store.Remove(id);
+        return Task.CompletedTask;
+    }
+
     public Task ClearCleanedAsync(string id)
     {
         if (_store.TryGetValue(id, out var workspace))

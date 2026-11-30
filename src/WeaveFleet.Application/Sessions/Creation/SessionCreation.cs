@@ -195,7 +195,7 @@ public sealed partial class SessionCreation(
         }
 
         // 1. Create workspace
-        var workspaceResult = await workspaceService.CreateWorkspaceAsync(
+        var workspaceResult = await workspaceService.CreateNewWorkspaceAsync(
             workspaceIntent.Directory,
             workspaceIntent.IsolationStrategy,
             workspaceIntent.Branch,
@@ -208,10 +208,25 @@ public sealed partial class SessionCreation(
         if (workspaceResult.IsFailure)
             return workspaceResult.Error;
 
-        var workspace = workspaceResult.Value;
+        var newWorkspace = workspaceResult.Value;
+        var workspace = newWorkspace.Workspace;
         var canonicalWorkspaceDirectory = WorkspaceRootService.CanonicalizePath(workspace.Directory);
         var sessionId = Guid.NewGuid().ToString();
-        var gitBaseline = await _gitDiffService.CaptureBaselineAsync(canonicalWorkspaceDirectory, sessionId, ct);
+
+        // Until the session is saved, what was made for it is taken back on any way out: a harness that won't start, an
+        // error, a cancelled create. Without this a failed create left its worktree or clone and new branch behind.
+        GitBaselineCapture? gitBaseline = null;
+        await using var takeBack = new TakeBackUnlessKept(async () =>
+        {
+            if (gitBaseline is not null)
+            {
+                try { await _gitDiffService.DeleteBaselineAsync(gitBaseline, CancellationToken.None).ConfigureAwait(false); }
+                catch (Exception ex) { LogBaselineTakeBackFailed(ex, gitBaseline.RefName); }
+            }
+            await workspaceService.DiscardNewWorkspaceAsync(newWorkspace).ConfigureAwait(false);
+        });
+
+        gitBaseline = await _gitDiffService.CaptureBaselineAsync(canonicalWorkspaceDirectory, sessionId, ct);
 
         // A harness that can take the first message after it starts gets it as an ordinary prompt
         // once the session exists (step 5), so it is saved and delivered like any other message.
@@ -314,6 +329,7 @@ public sealed partial class SessionCreation(
             try
             {
                 await sessionRepository.InsertAsync(session);
+                takeBack.Keep();
             }
             catch
             {
@@ -370,6 +386,7 @@ public sealed partial class SessionCreation(
                         ]
                     },
                     ct);
+                takeBack.Keep();
             }
             catch
             {
@@ -888,6 +905,23 @@ public sealed partial class SessionCreation(
             CreatedAt = createdAt,
             AvailableAt = createdAt
         };
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Couldn't remove the baseline {RefName} of a session that didn't start")]
+    private partial void LogBaselineTakeBackFailed(Exception ex, string refName);
+
+    /// <summary>Runs its take-back when disposed, unless <see cref="Keep"/> was called first.</summary>
+    private sealed class TakeBackUnlessKept(Func<Task> takeBack) : IAsyncDisposable
+    {
+        private bool _kept;
+
+        public void Keep() => _kept = true;
+
+        public async ValueTask DisposeAsync()
+        {
+            if (!_kept)
+                await takeBack().ConfigureAwait(false);
+        }
     }
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Failed to spawn harness {HarnessType}")]

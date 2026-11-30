@@ -300,6 +300,51 @@ public sealed class WorkspaceServiceWorktreeTests
         defaults.ShouldBe(new DefaultWorktreeBase(null, null));
     }
 
+    [Fact]
+    public async Task DiscardingANewWorktree_RemovesItsFolderAndNewBranch()
+    {
+        using var repository = new RealGitRepository();
+        var created = await _service.CreateNewWorkspaceAsync(repository.Path, "worktree", "fleet/fix-login", provenance: null);
+        created.IsSuccess.ShouldBeTrue(ErrorOf(created));
+        created.Value.MadeBranchAt.ShouldBe(repository.CommitOf("main"));
+
+        await _service.DiscardNewWorkspaceAsync(created.Value);
+
+        Directory.Exists(created.Value.Workspace.Directory).ShouldBeFalse();
+        Should.Throw<InvalidOperationException>(() => repository.Git("rev-parse", "--verify", "refs/heads/fleet/fix-login"));
+    }
+
+    [Fact]
+    public async Task DiscardingANewWorktree_KeepsItsBranchOnceItHasMoved()
+    {
+        using var repository = new RealGitRepository();
+        var created = await _service.CreateNewWorkspaceAsync(repository.Path, "worktree", "fleet/fix-login", provenance: null);
+        created.IsSuccess.ShouldBeTrue(ErrorOf(created));
+        repository.Git("-C", created.Value.Workspace.Directory, "commit", "--allow-empty", "-m", "work worth keeping");
+        var moved = repository.CommitOf("fleet/fix-login");
+
+        await _service.DiscardNewWorkspaceAsync(created.Value);
+
+        Directory.Exists(created.Value.Workspace.Directory).ShouldBeFalse();
+        repository.CommitOf("fleet/fix-login").ShouldBe(moved);
+    }
+
+    [Fact]
+    public async Task DiscardingAWorktreeOnAnExistingBranch_KeepsTheBranch()
+    {
+        using var repository = new RealGitRepository();
+        repository.Git("branch", "feature/picked");
+        var picked = repository.CommitOf("feature/picked");
+        var created = await _service.CreateNewWorkspaceAsync(repository.Path, "worktree", "feature/picked", provenance: null);
+        created.IsSuccess.ShouldBeTrue(ErrorOf(created));
+        created.Value.MadeBranchAt.ShouldBeNull();
+
+        await _service.DiscardNewWorkspaceAsync(created.Value);
+
+        Directory.Exists(created.Value.Workspace.Directory).ShouldBeFalse();
+        repository.CommitOf("feature/picked").ShouldBe(picked);
+    }
+
     private static string CommitIn(RealGitRepository repository, string worktreeDirectory) =>
         repository.Git("-C", worktreeDirectory, "rev-parse", "HEAD").Trim();
 
