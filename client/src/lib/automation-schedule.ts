@@ -168,6 +168,23 @@ export function localDate(d: Date): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
+/**
+ * A repeating schedule whose time the clocks skip (02:30 on the day they go forward) runs at the end of the gap, as the
+ * server's cron does; `Date` would say an hour after the time asked for. Anything else is left as it is.
+ */
+function settled(d: Date, [h, m]: Hm): Date {
+  const wanted = h * 60 + m;
+  const minutes = (x: Date) => x.getHours() * 60 + x.getMinutes();
+  if (minutes(d) === wanted) return d;
+  const earlier = new Date(d);
+  for (let i = 0; i < 120; i++) {
+    const before = new Date(earlier.getTime() - 60_000);
+    if (before.getDate() !== earlier.getDate() || minutes(before) < wanted) break;
+    earlier.setTime(before.getTime());
+  }
+  return earlier;
+}
+
 /** When it runs next after `from`, on this clock; null for cron (the server knows) and events. */
 export function nextRun(when: When, from: Date = new Date()): Date | null {
   switch (when.kind) {
@@ -191,7 +208,7 @@ export function nextRun(when: When, from: Date = new Date()): Date | null {
       for (let i = 0; i < 8; i++) {
         const d = at(from, when.t);
         d.setDate(d.getDate() + i);
-        if (when.days.includes(d.getDay()) && d > from) return d;
+        if (when.days.includes(d.getDay()) && d > from) return settled(d, when.t);
       }
       return null;
     }
@@ -210,7 +227,7 @@ export function nextRun(when: When, from: Date = new Date()): Date | null {
     case "monthly": {
       const d = new Date(from.getFullYear(), from.getMonth(), when.dom, when.t[0], when.t[1]);
       if (d <= from) d.setMonth(d.getMonth() + 1);
-      return d;
+      return settled(d, when.t);
     }
     default:
       return null;

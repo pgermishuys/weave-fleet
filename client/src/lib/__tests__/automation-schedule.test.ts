@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   autoName,
   cronOf,
@@ -91,6 +91,37 @@ describe("nextRun", () => {
     expect(nextRun({ kind: "once", day: 1, t: [9, 0] }, NOW)).toEqual(new Date(2026, 8, 21, 9, 0));
     expect(nextRun({ kind: "once", rel: "tomorrow", t: [15, 0] }, NOW)).toEqual(new Date(2026, 8, 16, 15, 0));
     expect(nextRun({ kind: "once", date: "2026-10-02", t: [8, 30] }, NOW)).toEqual(new Date(2026, 9, 2, 8, 30));
+  });
+});
+
+describe("nextRun on the day the clocks go forward", () => {
+  // Europe/Amsterdam skips 02:00-03:00 on Sunday 28 March 2027. The server runs a recurring 02:30 as soon as the gap
+  // ends (03:00); a one-off 02:30 an hour later (03:30).
+  const previousZone = process.env.TZ;
+  beforeAll(() => {
+    process.env.TZ = "Europe/Amsterdam";
+  });
+  afterAll(() => {
+    if (previousZone === undefined) delete process.env.TZ;
+    else process.env.TZ = previousZone;
+  });
+
+  const SATURDAY = new Date("2027-03-27T12:00:00Z");
+
+  it("labels a weekly 02:30 with the 03:00 the server runs it at", () => {
+    const next = nextRun({ kind: "weekly", days: [0], t: [2, 30] }, SATURDAY)!;
+    expect(next.toISOString()).toBe("2027-03-28T01:00:00.000Z");
+  });
+
+  it("labels a monthly 02:30 with the 03:00 the server runs it at", () => {
+    const next = nextRun({ kind: "monthly", dom: 28, t: [2, 30] }, SATURDAY)!;
+    expect(next.toISOString()).toBe("2027-03-28T01:00:00.000Z");
+  });
+
+  it("keeps a one-off at the 03:30 the server runs it at, and a time outside the gap as it is", () => {
+    expect(nextRun({ kind: "once", date: "2027-03-28", t: [2, 30] }, SATURDAY)!.toISOString()).toBe("2027-03-28T01:30:00.000Z");
+    expect(nextRun({ kind: "weekly", days: [0], t: [3, 30] }, SATURDAY)!.toISOString()).toBe("2027-03-28T01:30:00.000Z");
+    expect(nextRun({ kind: "weekly", days: [0], t: [1, 30] }, SATURDAY)!.toISOString()).toBe("2027-03-28T00:30:00.000Z");
   });
 });
 
