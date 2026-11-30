@@ -52,6 +52,23 @@ public sealed class OpenCode2PermissionTests
     }
 
     [Fact]
+    public async Task An_ask_V2_no_longer_holds_is_settled_when_its_answer_finds_nothing_so_the_card_comes_down()
+    {
+        // The turn was interrupted: V2 dropped the ask without a reply event, and answers 404 to the user's answer.
+        var (_, server, session) = Start(permissionReply: HttpStatusCode.NotFound);
+        await using var _ = server;
+        await using var __ = session;
+        await session.ApplyPermissionsAsync(new PermissionPolicy(PermissionLevels.Ask), CancellationToken.None);
+        session.OnEvent(Asked("per_1", "shell", "git push origin main"));
+        await ReadAvailableAsync(session);
+
+        await session.ReplyToPermissionAsync("per_1", PermissionReplies.Once, null, CancellationToken.None);
+
+        (await ReadAvailableAsync(session)).ShouldContain(e => e.Type == EventTypes.PermissionReplied);
+        await Should.ThrowAsync<KeyNotFoundException>(() => session.ReplyToPermissionAsync("per_1", PermissionReplies.Once, null, CancellationToken.None));
+    }
+
+    [Fact]
     public async Task An_ask_for_an_mcp_tool_shows_its_name_and_its_input_not_the_wildcard_resource()
     {
         var (_, server, session) = Start();
@@ -355,7 +372,7 @@ public sealed class OpenCode2PermissionTests
     private static HttpResponseMessage Json(string body)
         => new(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
 
-    private static (StubHandler Api, OpenCode2Server Server, OpenCode2HarnessSession Session) Start(bool hidesStepTool = false)
+    private static (StubHandler Api, OpenCode2Server Server, OpenCode2HarnessSession Session) Start(bool hidesStepTool = false, HttpStatusCode permissionReply = HttpStatusCode.NoContent)
     {
         var permissions = hidesStepTool
             ? $$"""[{"action":"*","resource":"*","effect":"allow"},{"action":"{{WeaveFleet.Application.Workflows.FleetWorkflows.StepTool}}","resource":"*","effect":"deny"}]"""
@@ -365,7 +382,7 @@ public sealed class OpenCode2PermissionTests
             {
                 Content = new StringContent($$$"""{"data":{"id":"{{{Session}}}","permissions":{{{permissions}}}}}""", Encoding.UTF8, "application/json"),
             }
-            : new HttpResponseMessage(HttpStatusCode.NoContent));
+            : new HttpResponseMessage(request.RequestUri!.AbsolutePath.Contains("/permission/", StringComparison.Ordinal) ? permissionReply : HttpStatusCode.NoContent));
         var server = new OpenCode2Server("local-user", OpenCode2Fixtures.ClientServing("", api), "token", process: null, NullLogger.Instance);
         var session = new OpenCode2HarnessSession(
             "opencode2-1",

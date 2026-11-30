@@ -1261,12 +1261,22 @@ internal sealed partial class OpenCode2HarnessSession : IHarnessSession, IOpenCo
 
         var rejected = reply == PermissionReplies.Reject;
         var server = await AttachedServerAsync(ct).ConfigureAwait(false);
-        await server.Client.ReplyToPermissionAsync(
-            entry.HarnessSessionId,
-            requestId,
-            rejected ? PermissionReplies.Reject : PermissionReplies.Once,
-            ct,
-            rejected && !string.IsNullOrWhiteSpace(message) ? message : null).ConfigureAwait(false);
+        try
+        {
+            await server.Client.ReplyToPermissionAsync(
+                entry.HarnessSessionId,
+                requestId,
+                rejected ? PermissionReplies.Reject : PermissionReplies.Once,
+                ct,
+                rejected && !string.IsNullOrWhiteSpace(message) ? message : null).ConfigureAwait(false);
+        }
+        catch (KeyNotFoundException)
+        {
+            // V2 dropped the ask without a reply event (the turn was interrupted): nothing waits, so the card comes down.
+            SettlePermission(requestId, PermissionReplies.Gone);
+            return;
+        }
+
         SettlePermission(requestId, reply);
     }
 
