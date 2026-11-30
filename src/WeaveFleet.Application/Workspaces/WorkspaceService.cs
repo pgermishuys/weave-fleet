@@ -56,10 +56,28 @@ public sealed partial class WorkspaceService(
         bool fetchOrigin = true,
         string? message = null)
     {
+        var created = await CreateNewWorkspaceAsync(sourceDirectory, strategy, branch, provenance, baseBranch, fetchOrigin, message);
+        return created.IsFailure ? created.Error : created.Value.Workspace;
+    }
+
+    /// <summary>
+    /// <see cref="CreateWorkspaceAsync(string, string, string?, ProvenanceRecord?, string?, bool, string?)"/>, saying
+    /// what it made, so a session that then fails to start can take it back (<see cref="DiscardNewWorkspaceAsync"/>).
+    /// </summary>
+    public async Task<Result<NewWorkspace>> CreateNewWorkspaceAsync(
+        string sourceDirectory,
+        string strategy,
+        string? branch,
+        ProvenanceRecord? provenance,
+        string? baseBranch = null,
+        bool fetchOrigin = true,
+        string? message = null)
+    {
         if (baseBranch is not null && !IsValidBranchName(baseBranch))
             return FleetError.ValidationError("Workspace.BaseBranch", $"'{baseBranch}' is not a valid branch name.");
 
         string workingDirectory;
+        string? madeBranchAt = null;
 
         // Cloud mode: override strategy to "managed" and derive path under WorkspaceRoot
         if (options.Cloud.Enabled)
@@ -88,7 +106,7 @@ public sealed partial class WorkspaceService(
                 switch (strategy)
                 {
                     case "worktree":
-                        (workingDirectory, branch) = await CreateWorktreeAsync(sourceDirectory, branch, baseBranch, fetchOrigin, message);
+                        (workingDirectory, branch, madeBranchAt) = await CreateWorktreeAsync(sourceDirectory, branch, baseBranch, fetchOrigin, message);
                         break;
                     case "clone":
                         workingDirectory = await CreateCloneAsync(sourceDirectory, branch);
@@ -129,7 +147,68 @@ public sealed partial class WorkspaceService(
         };
 
         await workspaceRepository.InsertAsync(workspace);
-        return workspace;
+        return new NewWorkspace(workspace, madeBranchAt);
+    }
+
+    /// <summary>
+    /// Takes back a workspace whose session failed to start: the worktree or clone it made, and the branch a new worktree
+    /// was given, unless that branch has moved since. Never the repository it came from, nor a branch that was already
+    /// there (one the user picked); for a session in the folder itself only the workspace's record goes. Best effort:
+    /// what can't be removed is logged and left.
+    /// </summary>
+    public async Task DiscardNewWorkspaceAsync(NewWorkspace created)
+    {
+        var workspace = created.Workspace;
+        try
+        {
+            switch (workspace.IsolationStrategy)
+            {
+                case "worktree" when workspace.SourceDirectory is { } source:
+                    await UnlockInterruptedCreateAsync(source, workspace.Directory).ConfigureAwait(false);
+                    if (await TryRunGitAsync(source, "worktree", "remove", "--force", workspace.Directory).ConfigureAwait(false) is null)
+                    {
+                        DeleteFolder(workspace.Directory);
+                        await TryRunGitAsync(source, "worktree", "prune").ConfigureAwait(false);
+                    }
+
+                    // update-ref with the old value deletes the branch only while it's still where it was made.
+                    if (created.MadeBranchAt is { } at && workspace.Branch is { } branch
+                        && await TryRunGitAsync(source, "update-ref", "-d", $"refs/heads/{branch}", at).ConfigureAwait(false) is null)
+                    {
+                        LogNewBranchKept(branch, source);
+                    }
+
+                    await RemoveEmptyWorktreeRootAsync(workspace).ConfigureAwait(false);
+                    break;
+                case "clone" or "managed":
+                    DeleteFolder(workspace.Directory);
+                    break;
+            }
+
+            await workspaceRepository.DeleteAsync(workspace.Id).ConfigureAwait(false);
+            LogNewWorkspaceDiscarded(workspace.IsolationStrategy, workspace.Directory);
+        }
+        catch (Exception ex)
+        {
+            LogNewWorkspaceDiscardFailed(ex, workspace.IsolationStrategy, workspace.Directory);
+        }
+
+        void DeleteFolder(string directory)
+        {
+            if (!System.IO.Directory.Exists(directory))
+                return;
+            try
+            {
+                // Git writes its objects read-only, which Windows won't delete.
+                foreach (var file in System.IO.Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories))
+                    File.SetAttributes(file, FileAttributes.Normal);
+                System.IO.Directory.Delete(directory, recursive: true);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                LogCloneDeleteFailed(ex, directory);
+            }
+        }
     }
 
     /// <summary>
@@ -397,7 +476,9 @@ public sealed partial class WorkspaceService(
     /// always gets a new branch that starts there. When the branch is checked out elsewhere or
     /// already exists, or the folder is taken, a numeric suffix is added.
     /// </summary>
-    private async Task<(string Directory, string Branch)> CreateWorktreeAsync(
+    /// <returns>The folder, its branch, and the commit the branch was made at when the branch is new (null when an
+    /// existing branch was checked out).</returns>
+    private async Task<(string Directory, string Branch, string? MadeBranchAt)> CreateWorktreeAsync(
         string sourceDir,
         string? branch,
         string? baseBranch,
@@ -421,7 +502,7 @@ public sealed partial class WorkspaceService(
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, SemaphoreSlim> _worktreeGates =
         new(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
 
-    private async Task<(string Directory, string Branch)> CreateWorktreeCoreAsync(
+    private async Task<(string Directory, string Branch, string? MadeBranchAt)> CreateWorktreeCoreAsync(
         string sourceDir,
         string? branch,
         string? baseBranch,
@@ -498,7 +579,10 @@ public sealed partial class WorkspaceService(
             await RunGitAsync(sourceDir, [.. checkoutWorkers, .. args]);
         }
 
-        return (worktreeDir, branchName);
+        var madeBranchAt = reuseExistingBranch
+            ? null
+            : (await RunGitAsync(sourceDir, "rev-parse", "--verify", $"refs/heads/{branchName}")).Trim();
+        return (worktreeDir, branchName, madeBranchAt);
     }
 
     /// <summary>
@@ -773,6 +857,15 @@ public sealed partial class WorkspaceService(
     [LoggerMessage(Level = LogLevel.Warning, Message = "Failed to delete clone/managed directory: {Dir}")]
     private partial void LogCloneDeleteFailed(Exception ex, string dir);
 
+    [LoggerMessage(Level = LogLevel.Information, Message = "Took back the {Strategy} workspace {Dir}: its session didn't start")]
+    private partial void LogNewWorkspaceDiscarded(string strategy, string dir);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Couldn't take back the {Strategy} workspace {Dir} after its session didn't start")]
+    private partial void LogNewWorkspaceDiscardFailed(Exception ex, string strategy, string dir);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Kept branch {Branch} in {Repository}: it moved after its session's worktree was made")]
+    private partial void LogNewBranchKept(string branch, string repository);
+
     [LoggerMessage(Level = LogLevel.Information, Message = "Put the checkout {Dir} back on branch {Branch}")]
     private partial void LogCheckoutRestored(string dir, string branch);
 
@@ -786,3 +879,9 @@ public sealed partial class WorkspaceService(
 /// local main or master.
 /// </summary>
 public sealed record DefaultWorktreeBase(string? Branch, string? Ref);
+
+/// <summary>
+/// A workspace just made for a session, and the commit its new branch was made at (null when no branch was made: an
+/// existing branch was checked out, or it isn't a worktree).
+/// </summary>
+public sealed record NewWorkspace(Workspace Workspace, string? MadeBranchAt);

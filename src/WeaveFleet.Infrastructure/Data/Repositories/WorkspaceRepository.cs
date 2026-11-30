@@ -97,6 +97,18 @@ public sealed class WorkspaceRepository(
             });
     }
 
+    public async Task DeleteAsync(string id)
+    {
+        using var conn = connectionFactory.CreateConnection();
+        await conn.ExecuteNonQueryAsync(
+            "DELETE FROM workspaces WHERE id = @Id AND user_id = @UserId",
+            cmd =>
+            {
+                cmd.AddParameter("Id", id);
+                cmd.AddParameter("UserId", userContext.UserId);
+            });
+    }
+
     public async Task ClearCleanedAsync(string id)
     {
         using var conn = connectionFactory.CreateConnection();
