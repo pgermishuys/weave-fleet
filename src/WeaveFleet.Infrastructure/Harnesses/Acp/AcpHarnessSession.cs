@@ -584,6 +584,11 @@ internal sealed partial class AcpHarnessSession : IHarnessSession
             Emit(events);
     }
 
+    /// <inheritdoc />
+    public bool ProcessGone => Volatile.Read(ref _processGone);
+
+    private bool _processGone;
+
     private void OnClosed()
     {
         if (_relaunching)
@@ -591,6 +596,8 @@ internal sealed partial class AcpHarnessSession : IHarnessSession
         End();
         if (_disposed)
             return;
+        // The agent exited on its own: the next prompt wakes the session on a new process instead of going to this dead one.
+        Volatile.Write(ref _processGone, true);
         Status = HarnessSessionStatus.Error;
         foreach (var id in _asks.Keys)
             Settle(id, PermissionReplies.Gone, null);

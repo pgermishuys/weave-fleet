@@ -146,6 +146,28 @@ public sealed class AcpHarnessSessionTests
     }
 
     [Fact]
+    public async Task an_ask_in_a_run_nobody_watches_is_refused_at_once_when_asks_are_denied()
+    {
+        await using var agent = new FakeAcpAgent();
+        var answered = new TaskCompletionSource<JsonElement>();
+        agent.Handle = async (method, _) =>
+        {
+            if (method == "session/prompt")
+                answered.SetResult(await agent.AskAsync("session/request_permission", Ask()));
+            return new JsonObject { ["stopReason"] = "end_turn" };
+        };
+        await using var session = NewSession(agent);
+        await session.ApplyPermissionsAsync(new PermissionPolicy(PermissionLevels.Ask, RejectAsks: true), CancellationToken.None);
+
+        await session.SendPromptAsync("write it", null, CancellationToken.None);
+        var reply = await answered.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+        // Nobody was asked, and the agent got a refusal, not silence.
+        reply.GetProperty("outcome").GetProperty("optionId").GetString().ShouldNotBeNull();
+        (await ReadAsync(session, Idle)).ShouldNotContain(e => e.Type == EventTypes.PermissionAsked);
+    }
+
+    [Fact]
     public async Task a_permission_ask_waits_for_the_user_and_the_answer_picks_the_matching_option()
     {
         await using var agent = new FakeAcpAgent();
@@ -445,6 +467,20 @@ public sealed class AcpHarnessSessionTests
 
         events.Single(e => e.Type == EventTypes.SessionError).Payload!.Value.GetProperty("error").GetProperty("message").GetString()!.ShouldContain("signed out");
         session.Status.ShouldBe(HarnessSessionStatus.Error);
+    }
+
+    [Fact]
+    public async Task the_agent_dying_while_the_session_is_idle_marks_the_process_gone_so_the_next_prompt_wakes_a_new_one()
+    {
+        await using var agent = new FakeAcpAgent();
+        await using var session = NewSession(agent);
+        session.ProcessGone.ShouldBeFalse();
+
+        agent.Die();
+        await Task.Delay(300);
+
+        session.Status.ShouldBe(HarnessSessionStatus.Error);
+        session.ProcessGone.ShouldBeTrue();
     }
 
     [Fact]

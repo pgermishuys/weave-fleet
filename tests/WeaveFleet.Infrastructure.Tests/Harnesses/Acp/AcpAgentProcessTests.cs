@@ -21,4 +21,20 @@ public sealed class AcpAgentProcessTests
 
         agent.Stderr.Length.ShouldBeLessThanOrEqualTo(AcpAgentProcess.MaxStderr);
     }
+
+    [Fact]
+    public async Task a_character_split_across_two_reads_of_the_agents_output_arrives_whole()
+    {
+        if (OperatingSystem.IsWindows())
+            return;
+
+        // "é" (2 bytes), "日" (3 bytes) and "🎉" (4 bytes), each cut after its first byte with a pause between the writes.
+        const string script = "printf '{\"jsonrpc\":\"2.0\",\"method\":\"n\",\"params\":{\"t\":\"\\303'; sleep 0.3; printf '\\251 \\346'; sleep 0.3; "
+            + "printf '\\227\\245 \\360'; sleep 0.3; printf '\\237\\216'; sleep 0.3; printf '\\211\"}}\\n'; cat";
+        await using var agent = AcpAgentProcess.Start("sh", ["-c", script], Path.GetTempPath(), new Dictionary<string, string>(), NullLogger.Instance);
+        var seen = new TaskCompletionSource<string>();
+        agent.Client.Notification += (_, p) => seen.TrySetResult(p.GetProperty("t").GetString()!);
+
+        (await seen.Task.WaitAsync(TimeSpan.FromSeconds(10))).ShouldBe("é 日 🎉");
+    }
 }
