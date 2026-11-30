@@ -510,6 +510,40 @@ describe("Composer", () => {
     expect(wrapper.emitted("promptSent")).toHaveLength(1);
   });
 
+  it.each([
+    ["/tmp/notes are stale", "a path with another slash"],
+    ["/home/me/app/src/index.ts fails to build", "a path to a file"],
+    ["/etc/hosts", "a path on its own"],
+    ["/v1.2 is out, what changed?", "a name with a dot"],
+  ])("sends %s as a prompt: %s isn't a command name", async (text) => {
+    const wrapper = mountComposer();
+    await flushPromises();
+    const textarea = wrapper.get("[data-testid='prompt-input']");
+
+    await textarea.setValue(text);
+    textarea.element.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    await flushPromises();
+
+    const urls = (mockApi.POST.mock.calls as unknown[][]).map(([url]) => url);
+    expect(urls).not.toContain("/api/sessions/{id}/command");
+    expect(mockApi.POST).toHaveBeenCalledWith("/api/sessions/{id}/prompt", expect.objectContaining({ body: expect.objectContaining({ text }) }));
+  });
+
+  it("sends a command Fleet doesn't list, with a namespace, as a command", async () => {
+    const wrapper = mountComposer();
+    await flushPromises();
+    const textarea = wrapper.get("[data-testid='prompt-input']");
+
+    await textarea.setValue("/plugin:deploy staging");
+    textarea.element.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    await flushPromises();
+
+    expect(mockApi.POST).toHaveBeenCalledWith(
+      "/api/sessions/{id}/command",
+      expect.objectContaining({ body: expect.objectContaining({ command: "plugin:deploy", arguments: "staging" }) }),
+    );
+  });
+
   it("preserves the selected provider when providers share a model id", async () => {
     const wrapper = mountComposer();
     await flushPromises();

@@ -216,6 +216,26 @@ describe("useAutocomplete", () => {
     expect(inputRef.value?.selectionEnd).toBe(6);
   });
 
+  it("closes the command list once what's typed is a path, not a command name", async () => {
+    const { result, value, cursorPosition } = await mountAutocomplete("/tmp", 4);
+    await flushAll();
+    expect(result.isOpen.value).toBe(true);
+
+    value.value = "/tmp/notes";
+    cursorPosition.value = 10;
+    await flushAll();
+    expect(result.isOpen.value).toBe(false);
+
+    const enterEvent = createKeyboardEvent("Enter");
+    result.onKeyDown(enterEvent);
+    expect(enterEvent.defaultPrevented).toBe(false);
+
+    value.value = "/plugin:deploy";
+    cursorPosition.value = 14;
+    await flushAll();
+    expect(result.isOpen.value).toBe(true);
+  });
+
   it("asks for the session's commands and agents again when its harness says they changed", async () => {
     const { result } = await mountAutocomplete("/", 1);
     const asked = (url: string) => mockApi.GET.mock.calls.filter(([called]) => called === url).length;
