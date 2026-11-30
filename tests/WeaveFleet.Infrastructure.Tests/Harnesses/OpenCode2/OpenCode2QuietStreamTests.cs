@@ -39,7 +39,7 @@ public sealed class OpenCode2QuietStreamTests
                 Content = new StreamContent(stream.Reader.AsStream()) { Headers = { ContentType = new("text/event-stream") } },
             })) { BaseAddress = new Uri("http://127.0.0.1:1/") },
             NullLogger<OpenCode2HttpClient>.Instance);
-        await using var server = new OpenCode2Server("local-user", client, "token", process: null, NullLogger.Instance) { QuietCheckAfter = TimeSpan.FromMilliseconds(300) };
+        await using var server = new OpenCode2Server("local-user", client, "token", process: null, NullLogger.Instance, quietCheckAfter: TimeSpan.FromMilliseconds(300));
         await using var session = new OpenCode2HarnessSession(
             "opencode2-test",
             new OpenCode2SessionInfo { Id = Session },
