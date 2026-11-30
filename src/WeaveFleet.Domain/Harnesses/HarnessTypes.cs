@@ -674,6 +674,12 @@ public sealed record ShellCommandOptions
 /// <summary>The harness couldn't start a session, and <see cref="Exception.Message"/> says why and what to do, for the user to read.</summary>
 public sealed class HarnessStartException(string message, Exception? inner = null) : InvalidOperationException(message, inner);
 
+/// <summary>
+/// The harness's program isn't there to start: Fleet looked for it and found none. A program that is there but won't run
+/// says so as a <see cref="System.ComponentModel.Win32Exception"/>; both read as Fleet not being able to start the harness.
+/// </summary>
+public sealed class HarnessProgramMissingException(string message) : InvalidOperationException(message);
+
 /// <summary>The harness won't run a shell command now: its turn is running. <see cref="Exception.Message"/> says so.</summary>
 public sealed class HarnessBusyException(string message) : Exception(message);
 

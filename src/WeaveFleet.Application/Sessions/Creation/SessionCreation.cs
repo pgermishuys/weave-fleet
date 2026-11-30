@@ -237,10 +237,15 @@ public sealed partial class SessionCreation(
                 WorkflowStep = request.WorkflowRunId is not null && !request.WorkflowUserFinishes,
             }, ct);
         }
+        catch (Exception ex) when (HarnessStartFailures.Describe(ex, harness.DisplayName) is { } startFailed)
+        {
+            LogSpawnFailed(ex, harnessType);
+            return startFailed;
+        }
         catch (HarnessStartException ex)
         {
             LogSpawnFailed(ex, harnessType);
-            return new FleetError("Harness.StartFailed", ex.Message);
+            return new FleetError(HarnessStartFailures.Code, ex.Message);
         }
         catch (Exception ex)
         {
