@@ -139,7 +139,8 @@ internal sealed partial class OpenCode2Server : IAsyncDisposable
         string bridgeToken,
         OpenCode2ProcessManager? process,
         ILogger logger,
-        OpenCode2ServerSetup? setup = null)
+        OpenCode2ServerSetup? setup = null,
+        TimeSpan? quietCheckAfter = null)
     {
         OwnerUserId = ownerUserId;
         Client = client;
@@ -147,6 +148,7 @@ internal sealed partial class OpenCode2Server : IAsyncDisposable
         Setup = setup ?? OpenCode2ServerSetup.None;
         _process = process;
         _logger = logger;
+        QuietCheckAfter = quietCheckAfter ?? TimeSpan.FromSeconds(30);
 
         if (_process is not null)
         {
@@ -180,9 +182,11 @@ internal sealed partial class OpenCode2Server : IAsyncDisposable
 
     /// <summary>
     /// How long the event stream may stay quiet while a session is working before V2's own status is read. A stream
-    /// that is open but lost the event that ends a turn would otherwise leave the session working for ever.
+    /// that is open but lost the event that ends a turn would otherwise leave the session working for ever. A constructor
+    /// argument, not an <c>init</c>: the quiet watch starts in the constructor and reads it once, before an object
+    /// initializer would run.
     /// </summary>
-    internal TimeSpan QuietCheckAfter { get; init; } = TimeSpan.FromSeconds(30);
+    internal TimeSpan QuietCheckAfter { get; }
 
     /// <summary>The clock a sign-in's expiry, a folder's settle time and a catalog change's quiet time are read against.</summary>
     internal TimeProvider Time { get; init; } = TimeProvider.System;
