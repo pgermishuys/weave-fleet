@@ -2502,6 +2502,8 @@ internal sealed class ClaudeCodeHarnessSession : IHarnessSession
     private static async Task<string> DescribeExitBeforePromptAsync(ClaudeCodeProcessManager process)
     {
         await process.WaitForExitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false);
+        // The session's reader may dispose the process while this waits, which ends the wait above early.
+        await process.WaitForStderrAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false);
         const string text = "Claude Code exited before it read the prompt.";
         var stderr = process.StderrTail;
         return stderr.Count > 0 ? $"{text}\n\n```\n{string.Join("\n", stderr.TakeLast(3))}\n```" : text;

@@ -87,6 +87,7 @@ internal sealed class ClaudeCodeProcessManager : IAsyncDisposable
 
     private readonly ILogger<ClaudeCodeProcessManager> _logger;
     private readonly Queue<string> _stderrTail = new();
+    private readonly TaskCompletionSource _stderrDrained = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly SemaphoreSlim _inputLock = new(1, 1);
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, TaskCompletionSource<ClaudeCodeControlResponseBody?>> _requests =
         new(StringComparer.Ordinal);
@@ -276,7 +277,12 @@ internal sealed class ClaudeCodeProcessManager : IAsyncDisposable
         // Capture stderr for diagnostics — does not block stdout reading
         _process.ErrorDataReceived += (_, e) =>
         {
-            if (e.Data is null) return;
+            if (e.Data is null)
+            {
+                _stderrDrained.TrySetResult();
+                return;
+            }
+
             LogStderr(_logger, e.Data, null);
 
             lock (_stderrTail)
@@ -393,6 +399,22 @@ internal sealed class ClaudeCodeProcessManager : IAsyncDisposable
     }
 
     /// <summary>
+    /// Waits until everything the process wrote to stderr is in <see cref="StderrTail"/>, up to <paramref name="timeout"/>.
+    /// Unlike <see cref="WaitForExitAsync"/> it still waits when the session has disposed the process meanwhile.
+    /// </summary>
+    public async Task WaitForStderrAsync(TimeSpan timeout)
+    {
+        try
+        {
+            await _stderrDrained.Task.WaitAsync(timeout).ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+            // What arrived is what there is.
+        }
+    }
+
+    /// <summary>
     /// Waits for the process to exit and for its stderr to drain, up to <paramref name="timeout"/>.
     /// Returns the exit code, or null if it is still running.
     /// </summary>
@@ -461,6 +483,9 @@ internal sealed class ClaudeCodeProcessManager : IAsyncDisposable
 
         await StopAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false);
         FailRequests();
+        // Disposing the Process ends its stderr read: let what it wrote reach StderrTail first, or the reason it
+        // exited (Claude Code says it on stderr) is lost to whoever asks next.
+        await WaitForStderrAsync(TimeSpan.FromSeconds(2)).ConfigureAwait(false);
         // _inputLock isn't disposed: a write racing the dispose still releases it. It holds no handle until asked for one.
         _process?.Dispose();
         _jobObjectHandle?.Dispose();
