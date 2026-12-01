@@ -1,5 +1,5 @@
 import { flushPromises, mount } from "@vue/test-utils";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { QuestionGoneError } from "@/composables/use-question-answer";
 import QuestionCard from "@/components/session/QuestionCard.vue";
 import type { AccumulatedToolPart } from "@/lib/client-types";
@@ -13,8 +13,13 @@ const questions = [{
   ],
 }];
 
+// Each test asks its own question (a fresh call id), as drafts are kept per ask.
+let nextCall = 0;
+let currentCall = "call-0";
+beforeEach(() => { currentCall = `call-${++nextCall}`; });
+
 function part(state: Record<string, unknown>): AccumulatedToolPart {
-  return { partId: "p1", type: "tool", tool: "question", callId: "call-1", state };
+  return { partId: "p1", type: "tool", tool: "question", callId: currentCall, state };
 }
 
 function mountCard(state: Record<string, unknown>, onSubmit = vi.fn(async () => {}), onDismiss = vi.fn(async () => {})) {
@@ -196,5 +201,50 @@ describe("QuestionCard focus with an empty composer", () => {
     expect(document.activeElement).toBe(wrapper.get("[data-testid='question-pill-Staging']").element);
     wrapper.unmount();
     box.remove();
+  });
+
+  describe("a draft survives leaving the session and coming back", () => {
+    const two = [
+      { header: "Deploy target", question: "Which environment?", options: [{ label: "Staging" }, { label: "Production" }] },
+      { header: "Region", question: "Which region?", multiple: true, options: [{ label: "eu" }, { label: "us" }] },
+    ];
+
+    it("keeps what you picked and typed, per session and question", async () => {
+      const first = mountCard({ status: "running", input: { questions: two } });
+      await first.wrapper.get("[data-testid='question-pill-Production']").trigger("click");
+      await first.wrapper.get("[data-testid='question-pill-us']").trigger("click");
+      const typed = first.wrapper.findAll(".qcard__other-input")[1]!;
+      await typed.setValue("ap-south");
+      first.wrapper.unmount(); // the conversation unmounts when another session opens
+
+      const back = mountCard({ status: "running", input: { questions: two } });
+      expect(back.wrapper.get("[data-testid='question-pill-Production']").attributes("aria-checked")).toBe("true");
+      expect(back.wrapper.get("[data-testid='question-pill-us']").attributes("aria-checked")).toBe("true");
+      expect((back.wrapper.findAll(".qcard__other-input")[1]!.element as HTMLInputElement).value).toBe("ap-south");
+      await back.wrapper.get("[data-testid='question-dismiss-button']").trigger("click"); // a skipped ask drops its draft
+      await flushPromises();
+      back.wrapper.unmount();
+    });
+
+    it("doesn't carry a draft to another session's question, nor after the answer is sent", async () => {
+      const a = mountCard({ status: "running", input: { questions: two } });
+      await a.wrapper.get("[data-testid='question-pill-Staging']").trigger("click");
+      a.wrapper.unmount();
+      const other = mount(QuestionCard, {
+        props: { part: part({ status: "running", input: { questions: two } }), sessionId: "s2", onSubmit: vi.fn(async () => {}), onDismiss: vi.fn(async () => {}) },
+        attachTo: document.body,
+      });
+      expect(other.get("[data-testid='question-pill-Staging']").attributes("aria-checked")).toBe("false");
+      other.unmount();
+
+      const again = mountCard({ status: "running", input: { questions: two } });
+      expect(again.wrapper.get("[data-testid='question-pill-Staging']").attributes("aria-checked")).toBe("true");
+      await again.wrapper.get("[data-testid='question-submit-button']").trigger("click");
+      await flushPromises();
+      again.wrapper.unmount();
+      const after = mountCard({ status: "running", input: { questions: two } });
+      expect(after.wrapper.get("[data-testid='question-pill-Staging']").attributes("aria-checked")).toBe("false");
+      after.wrapper.unmount();
+    });
   });
 });
