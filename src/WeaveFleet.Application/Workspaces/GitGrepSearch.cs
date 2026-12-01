@@ -322,6 +322,8 @@ public static class GitGrepSearch
         try
         {
             var full = Path.Combine(root, path);
+            if (WeaveFleet.Application.Sessions.Files.NonRegularFile.Is(full))
+                return;
             var info = new FileInfo(full);
             if (info.Length > MaxWalkFileBytes || IsBinary(full))
                 return;

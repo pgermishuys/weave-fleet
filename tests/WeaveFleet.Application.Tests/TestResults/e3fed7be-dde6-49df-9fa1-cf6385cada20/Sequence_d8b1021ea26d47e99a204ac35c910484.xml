@@ -1,0 +1,4 @@
+<?xml version="1.0"?>
+<TestSequence>
+  <Test Name="WeaveFleet.Application.Tests.Services.SessionFileBrowseTests.reading_a_named_pipe_answers_instead_of_waiting_for_a_writer" DisplayName="WeaveFleet.Application.Tests.Services.SessionFileBrowseTests.reading_a_named_pipe_answers_instead_of_waiting_for_a_writer" Source="/home/pgermishuys/source/weave-fleet-worktrees/fleet-compare-1201-bug-checks-server/tests/WeaveFleet.Application.Tests/bin/Debug/net10.0/WeaveFleet.Application.Tests.dll" Completed="False" />
+</TestSequence>

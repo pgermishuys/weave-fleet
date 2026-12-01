@@ -149,7 +149,7 @@ public sealed partial class SessionFiles(
         if (!IsSameOrChildPath(targetFilePath, sessionDirectoryFullPath))
             return FleetError.ValidationError("Session.File", "Path traversal is not allowed.");
 
-        if (!File.Exists(targetFilePath))
+        if (!File.Exists(targetFilePath) || NonRegularFile.Is(targetFilePath))
             return FleetError.NotFoundFor("File", path);
 
         try

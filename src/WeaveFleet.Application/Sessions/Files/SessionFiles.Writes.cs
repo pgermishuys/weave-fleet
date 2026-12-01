@@ -67,7 +67,7 @@ public sealed partial class SessionFiles
             || IsInsideGitDirectory(Path.GetRelativePath(realSessionDirectory, realTargetPath)))
             return FleetError.ValidationError("Session.File", "Files under .git can't be edited.");
 
-        if (!File.Exists(realTargetPath))
+        if (!File.Exists(realTargetPath) || NonRegularFile.Is(realTargetPath))
             return FleetError.NotFoundFor("File", path);
 
         var newBytes = StrictUtf8.GetBytes(content);
@@ -188,7 +188,7 @@ public sealed partial class SessionFiles
                 return new WriteFileResult(Saved: true, HashFileBytes(newBytes), CurrentContent: null);
             }
 
-            if (!File.Exists(realTargetPath))
+            if (!File.Exists(realTargetPath) || NonRegularFile.Is(realTargetPath))
                 return FleetError.NotFoundFor("File", path);
 
             var currentBytes = await File.ReadAllBytesAsync(realTargetPath, ct).ConfigureAwait(false);
