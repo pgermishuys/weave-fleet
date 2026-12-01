@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MATCHES_PER_FILE, segmentsOf, visibleHits, type TextFile } from "@/lib/find-text";
+import { MATCHES_PER_FILE, collapsedMatchCount, segmentsOf, visibleHits, type TextFile } from "@/lib/find-text";
 
 function file(path: string, lines: number[]): TextFile {
   return { path, total: lines.length, matches: lines.map((line) => ({ line, column: 1, text: "x", ranges: [] })) };
@@ -33,5 +33,12 @@ describe("visibleHits", () => {
     expect(visibleHits(files, new Set())).toHaveLength(MATCHES_PER_FILE + 1);
     expect(visibleHits(files, new Set(["a.ts"]))).toHaveLength(8);
     expect(visibleHits(files, new Set()).at(-1)).toEqual({ path: "b.ts", line: 9 });
+  });
+
+  it("shows_a_file_in_full_when_the_collapse_would_hide_just_one_match", () => {
+    const six = [file("a.ts", [1, 2, 3, 4, 5, 6])];
+    expect(visibleHits(six, new Set())).toHaveLength(MATCHES_PER_FILE + 1);
+    expect(collapsedMatchCount(MATCHES_PER_FILE + 1)).toBe(MATCHES_PER_FILE + 1);
+    expect(collapsedMatchCount(MATCHES_PER_FILE + 2)).toBe(MATCHES_PER_FILE);
   });
 });

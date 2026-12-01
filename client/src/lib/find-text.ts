@@ -30,6 +30,11 @@ export interface TextSearchResult {
 /** Matches shown per file before "Show N more in this file". */
 export const MATCHES_PER_FILE = 5;
 
+/** How many of a file's matches show while it is collapsed: a collapse that would hide just one row shows it instead. */
+export function collapsedMatchCount(total: number): number {
+  return total > MATCHES_PER_FILE + 1 ? MATCHES_PER_FILE : total;
+}
+
 export interface TextSegment {
   text: string;
   marked: boolean;
@@ -60,7 +65,7 @@ export interface VisibleHit {
 /** The lines on screen: the first few per file, or all of them for a file that was expanded. */
 export function visibleHits(files: readonly TextFile[], expanded: ReadonlySet<string>): VisibleHit[] {
   return files.flatMap((file) =>
-    (expanded.has(file.path) ? file.matches : file.matches.slice(0, MATCHES_PER_FILE)).map((match) => ({
+    (expanded.has(file.path) ? file.matches : file.matches.slice(0, collapsedMatchCount(file.matches.length))).map((match) => ({
       path: file.path,
       line: match.line,
     })),

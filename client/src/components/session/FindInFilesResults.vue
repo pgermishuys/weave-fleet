@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { fileIcon, fileName } from '@/lib/canvas-registry'
 import type { FindTextFailure } from '@/composables/use-find-text'
-import { MATCHES_PER_FILE, segmentsOf, type TextSearchResult } from '@/lib/find-text'
+import { collapsedMatchCount, segmentsOf, type TextSearchResult } from '@/lib/find-text'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Spinner } from '@/components/ui/spinner'
 import { formatDuration } from '@/lib/format'
@@ -50,7 +50,7 @@ const emptyHint = computed(() => {
 })
 
 function shown<T>(path: string, matches: T[]): T[] {
-  return props.expanded.has(path) ? matches : matches.slice(0, MATCHES_PER_FILE)
+  return props.expanded.has(path) ? matches : matches.slice(0, collapsedMatchCount(matches.length))
 }
 </script>
 
@@ -123,12 +123,12 @@ function shown<T>(path: string, matches: T[]): T[] {
             <span class="find-results__text"><template v-for="(part, index) in segmentsOf(match.text, match.ranges)" :key="index"><mark v-if="part.marked">{{ part.text }}</mark><template v-else>{{ part.text }}</template></template></span>
           </button>
           <button
-            v-if="file.matches.length > MATCHES_PER_FILE && !expanded.has(file.path)"
+            v-if="collapsedMatchCount(file.matches.length) < file.matches.length && !expanded.has(file.path)"
             type="button"
             class="find-results__more"
             @click="emit('expand', file.path)"
           >
-            Show {{ file.matches.length - MATCHES_PER_FILE }} more in this file
+            Show {{ file.matches.length - collapsedMatchCount(file.matches.length) }} more in this file
           </button>
         </div>
       </div>
