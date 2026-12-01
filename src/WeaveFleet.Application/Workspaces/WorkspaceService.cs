@@ -292,8 +292,12 @@ public sealed partial class WorkspaceService(
             {
                 // Fall back to manual directory removal if git worktree remove fails
                 LogCloneDeleteFailed(ex, workspace.Directory);
-                try { System.IO.Directory.Delete(workspace.Directory, recursive: true); }
-                catch { /* best effort */ }
+                try { DeleteFolderMakingWritable(workspace.Directory); }
+                catch (Exception deleteEx) when (deleteEx is IOException or UnauthorizedAccessException)
+                {
+                    // The session still goes, but the folder stays: say so rather than leave it silently behind.
+                    LogCloneDeleteFailed(deleteEx, workspace.Directory);
+                }
                 // The folder is gone by hand; drop git's entry too, or its branch stays "checked out".
                 await TryRunGitAsync(workspace.SourceDirectory ?? workspace.Directory, "worktree", "prune").ConfigureAwait(false);
             }
@@ -314,6 +318,33 @@ public sealed partial class WorkspaceService(
 
         await workspaceRepository.MarkCleanedAsync(id);
         return Unit.Value;
+    }
+
+    /// <summary>
+    /// Deletes a folder tree, first giving back the write permission that tools take away (a Go module cache, a
+    /// read-only build cache): without it the delete fails and the folder is left on disk.
+    /// </summary>
+    private static void DeleteFolderMakingWritable(string directory)
+    {
+        if (!System.IO.Directory.Exists(directory))
+            return;
+        if (!OperatingSystem.IsWindows())
+        {
+            const UnixFileMode writable = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
+            var options = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = 0 };
+            foreach (var folder in new[] { directory }.Concat(System.IO.Directory.EnumerateDirectories(directory, "*", options)))
+            {
+                try { File.SetUnixFileMode(folder, File.GetUnixFileMode(folder) | writable); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            }
+        }
+        else
+        {
+            foreach (var file in System.IO.Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories))
+                File.SetAttributes(file, FileAttributes.Normal);
+        }
+
+        System.IO.Directory.Delete(directory, recursive: true);
     }
 
     /// <summary>True when the checkout has uncommitted changes, untracked files, or a merge, rebase or cherry-pick paused.</summary>
