@@ -279,7 +279,11 @@ public sealed partial class WorktreeCleanup(
             if (Directory.Exists(workspace.Directory))
                 await GitCommand.RunAsync(repository, GitTimeout, "worktree", "remove", workspace.Directory).ConfigureAwait(false);
             else
-                await GitCommand.RunAsync(repository, GitTimeout, "worktree", "prune").ConfigureAwait(false);
+            {
+                // The folder is gone already: drop this worktree's entry, not every missing worktree's (an unmounted drive's too).
+                try { await GitCommand.RunAsync(repository, GitTimeout, "worktree", "remove", "--force", workspace.Directory).ConfigureAwait(false); }
+                catch (GitCommandException) { /* git has no entry for it: nothing to drop */ }
+            }
         }
         catch (GitCommandException ex)
         {

@@ -168,7 +168,7 @@ public sealed partial class WorkspaceService(
                     if (await TryRunGitAsync(source, "worktree", "remove", "--force", workspace.Directory).ConfigureAwait(false) is null)
                     {
                         DeleteFolder(workspace.Directory);
-                        await TryRunGitAsync(source, "worktree", "prune").ConfigureAwait(false);
+                        await ForgetWorktreeAsync(source, workspace.Directory).ConfigureAwait(false);
                     }
 
                     // update-ref with the old value deletes the branch only while it's still where it was made.
@@ -299,7 +299,7 @@ public sealed partial class WorkspaceService(
                     LogCloneDeleteFailed(deleteEx, workspace.Directory);
                 }
                 // The folder is gone by hand; drop git's entry too, or its branch stays "checked out".
-                await TryRunGitAsync(workspace.SourceDirectory ?? workspace.Directory, "worktree", "prune").ConfigureAwait(false);
+                await ForgetWorktreeAsync(workspace.SourceDirectory ?? workspace.Directory, workspace.Directory).ConfigureAwait(false);
             }
 
             await RemoveEmptyWorktreeRootAsync(workspace).ConfigureAwait(false);
@@ -396,7 +396,7 @@ public sealed partial class WorkspaceService(
 
             try
             {
-                await TryRunGitAsync(repository, "worktree", "prune");
+                await ForgetWorktreeAsync(repository, workspace.Directory);
                 await RunGitAsync(repository, "worktree", "add", workspace.Directory, branch);
             }
             catch (GitCommandException ex)
@@ -560,8 +560,10 @@ public sealed partial class WorkspaceService(
             : Path.GetFullPath(Path.Combine(Path.GetDirectoryName(sourceDir) ?? sourceDir, worktreesRoot));
 
         // A worktree folder deleted without `git worktree remove` keeps its branch "checked out"
-        // until pruned, which would make `git worktree add` refuse it.
-        await TryRunGitAsync(sourceDir, "worktree", "prune");
+        // until its entry is dropped, which would make `git worktree add` refuse it. Only the entry holding the
+        // branch asked for goes: `git worktree prune` would drop every worktree whose folder is missing right now,
+        // such as one on a drive that isn't mounted.
+        await ForgetMissingWorktreesOfBranchAsync(sourceDir, requestedBranch);
 
         var caseInsensitive = BranchNamesAreCaseInsensitive;
         var checkedOutBranches = BranchSet(await GetCheckedOutBranchesAsync(sourceDir), caseInsensitive);
@@ -835,6 +837,44 @@ public sealed partial class WorkspaceService(
                     await TryRunGitAsync(sourceDir, "worktree", "unlock", worktreeDir).ConfigureAwait(false);
                 return;
             }
+        }
+    }
+
+    /// <summary>
+    /// Drops git's entry for the worktree at <paramref name="directory"/> whose folder is gone, and only that one
+    /// (<c>git worktree prune</c> drops every worktree whose folder is missing, including one on an unmounted drive).
+    /// A checkout that is still there is left alone, and so is an entry git has already dropped.
+    /// </summary>
+    private static async Task ForgetWorktreeAsync(string repository, string directory)
+    {
+        if (!System.IO.Directory.Exists(directory))
+            await TryRunGitAsync(repository, "worktree", "remove", "--force", directory).ConfigureAwait(false);
+    }
+
+    /// <summary>Drops the entries of worktrees git marks prunable (their folder is missing) that have <paramref name="branch"/> checked out.</summary>
+    private static async Task ForgetMissingWorktreesOfBranchAsync(string sourceDir, string branch)
+    {
+        string? porcelain;
+        try { porcelain = await RunGitAsync(sourceDir, "worktree", "list", "--porcelain"); }
+        catch (GitCommandException) { return; }
+
+        string? path = null, held = null;
+        var missing = false;
+        foreach (var line in porcelain.Split('\n').Select(l => l.TrimEnd('\r')).Append(string.Empty))
+        {
+            if (line.Length == 0)
+            {
+                if (path is not null && missing && string.Equals(held, branch, StringComparison.Ordinal))
+                    await TryRunGitAsync(sourceDir, "worktree", "remove", "--force", path);
+                path = held = null;
+                missing = false;
+            }
+            else if (line.StartsWith("worktree ", StringComparison.Ordinal))
+                path = line["worktree ".Length..];
+            else if (line.StartsWith("branch refs/heads/", StringComparison.Ordinal))
+                held = line["branch refs/heads/".Length..];
+            else if (line.StartsWith("prunable", StringComparison.Ordinal))
+                missing = true;
         }
     }
 
