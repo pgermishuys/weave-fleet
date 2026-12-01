@@ -242,6 +242,16 @@ describe("FileBrowserPanel", () => {
       expect(wrapper.findAll(".find-results__hit")).toHaveLength(8);
     });
 
+    it("shows_a_file_whose_collapse_would_hide_only_one_line_in_full", async () => {
+      const six = { path: "src/Six.cs", total: 6, matches: [1, 2, 3, 4, 5, 6].map((line) => ({ line, column: 1, text: "MaxAttempts", ranges: [{ start: 0, end: 11 }] })) };
+      mockFindText.result.value = { ...answer, files: [six], matches: 6 };
+      const wrapper = mountPanel();
+      await searchContents(wrapper);
+
+      expect(wrapper.findAll(".find-results__hit")).toHaveLength(6);
+      expect(wrapper.find(".find-results__more").exists()).toBe(false);
+    });
+
     it("opens_a_clicked_line_in_a_preview_tab_and_asks_the_editor_to_go_to_it", async () => {
       mockFindText.result.value = answer;
       const wrapper = mountPanel();
