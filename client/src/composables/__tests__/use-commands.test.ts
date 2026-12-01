@@ -321,6 +321,25 @@ describe("useCommands", () => {
       expect(press("Escape").defaultPrevented).toBe(true);
     });
 
+    it("Escape that closes an open menu, popover or picker doesn't also interrupt the session", async () => {
+      useSessionsStore().setSessions([item("s1", "First")]);
+      useSessionsStore().setActiveSessionId("s1");
+      await start();
+      const interrupt = vi.fn();
+      const stop = vi.spyOn(byId("interrupt-session"), "action").mockImplementation(interrupt);
+      for (const slot of ["dropdown-menu-content", "dropdown-menu-sub-content", "context-menu-content", "context-menu-sub-content", "popover-content", "select-content"]) {
+        const layer = document.createElement("div");
+        layer.setAttribute("data-slot", slot);
+        const item = document.createElement("div");
+        item.setAttribute("role", "menuitem");
+        layer.append(item);
+        document.body.append(layer);
+        expect(press("Escape", {}, item).defaultPrevented, slot).toBe(false);
+      }
+      expect(interrupt).not.toHaveBeenCalled();
+      stop.mockRestore();
+    });
+
     it("Escape in a text field leaves the session running: the field's own Escape cancels or clears", async () => {
       useSessionsStore().setSessions([item("s1", "First")]);
       useSessionsStore().setActiveSessionId("s1");

@@ -63,12 +63,20 @@ function isInterruptingField(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest("[data-escape-interrupts]") !== null;
 }
 
+// A dialog, sheet, menu, popover or picker that has focus owns Escape: it closes itself and nothing under it.
+const ESCAPE_OWNER_SLOTS = [
+  "dialog-content", "sheet-content", "alert-dialog-content",
+  "dropdown-menu-content", "dropdown-menu-sub-content", "context-menu-content", "context-menu-sub-content",
+  "popover-content", "select-content",
+];
+const ESCAPE_OWNER_SELECTOR = ESCAPE_OWNER_SLOTS.map((slot) => `[data-slot="${slot}"]`).join(", ");
+
 function isModalContentTarget(target: EventTarget | null): boolean {
   if (!(target instanceof Element)) {
     return false;
   }
 
-  return target.closest('[data-slot="dialog-content"], [data-slot="sheet-content"], [data-slot="alert-dialog-content"]') !== null;
+  return target.closest(ESCAPE_OWNER_SELECTOR) !== null;
 }
 
 function getCurrentSessionId(pathname: string, activeSessionId: string | null): string | null {
