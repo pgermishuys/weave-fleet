@@ -151,4 +151,63 @@ public sealed class SessionFileBrowseTests : IDisposable
         result.IsSuccess.ShouldBeTrue();
         result.Value.ShouldBeEmpty();
     }
+
+    [Fact]
+    public async Task reading_a_named_pipe_answers_instead_of_waiting_for_a_writer()
+    {
+        if (OperatingSystem.IsWindows())
+            return;
+        var pipe = Path.Combine(_directory, "events.fifo");
+        MakeFifo(pipe);
+
+        var read = Task.Run(() => _sut.ReadSessionFileAsync(SessionId, "events.fifo"));
+        try
+        {
+            var done = await Task.WhenAny(read, Task.Delay(TimeSpan.FromSeconds(5)));
+            done.ShouldBe(read, "opening a named pipe hangs until something writes to it");
+            (await read).IsFailure.ShouldBeTrue();
+        }
+        finally
+        {
+            ReleaseFifo(pipe);
+        }
+    }
+
+    [Fact]
+    public async Task finding_text_in_a_folder_holding_a_named_pipe_does_not_wait_for_a_writer()
+    {
+        if (OperatingSystem.IsWindows())
+            return;
+        var pipe = Path.Combine(_directory, "events.fifo");
+        MakeFifo(pipe);
+
+        var search = Task.Run(() => WeaveFleet.Application.Workspaces.GitGrepSearch.SearchAsync(_directory, "rate", regex: false, matchCase: false));
+        try
+        {
+            var done = await Task.WhenAny(search, Task.Delay(TimeSpan.FromSeconds(10)));
+            done.ShouldBe(search, "the folder walk opens every file, and a named pipe blocks the open");
+            (await search).Matches.ShouldBe(1);
+        }
+        finally
+        {
+            ReleaseFifo(pipe);
+        }
+    }
+
+    private static void MakeFifo(string path)
+    {
+        using var mkfifo = System.Diagnostics.Process.Start("mkfifo", path)!;
+        mkfifo.WaitForExit();
+        mkfifo.ExitCode.ShouldBe(0);
+    }
+
+    // Opening the pipe read-write never waits, and it lets a reader stuck in open() go, so a failing test does not leak its thread.
+    private static void ReleaseFifo(string path)
+    {
+        try
+        {
+            using var writer = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite, 1, FileOptions.None);
+        }
+        catch (IOException) { }
+    }
 }
