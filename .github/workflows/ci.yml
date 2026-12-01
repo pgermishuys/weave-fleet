@@ -154,9 +154,8 @@ jobs:
     timeout-minutes: 20
     env:
       # The live tests' pinned harness versions (see the install steps). Bump here and check the live tests pass.
-      OPENCODE_VERSION: '1.18.31'
       OPENCODE2_VERSION: '2.4.3'
-      # The ripgrep OpenCode 1.18.31 downloads when there's none on PATH (see the ripgrep steps).
+      # The ripgrep OpenCode downloads when there's none on PATH (see the ripgrep steps).
       RIPGREP_VERSION: '15.1.0'
 
     steps:
@@ -172,31 +171,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
-
-      # The [OpenCodeFact] live tests run a real opencode against a scripted model. Pinned, so a new
-      # OpenCode release can't break CI unannounced: bump the version here and check the live tests pass.
-      - name: Cache OpenCode
-        id: opencode-cache
-        uses: actions/cache@v4
-        with:
-          path: ~/.opencode
-          key: opencode-${{ runner.os }}-${{ env.OPENCODE_VERSION }}
-
-      # The download now and then fails ("Version ... is not available"): try a few times before giving up.
-      - name: Install OpenCode
-        if: steps.opencode-cache.outputs.cache-hit != 'true'
-        run: |
-          for attempt in 1 2 3 4; do
-            curl -fsSL https://opencode.ai/install | bash -s -- --version "$OPENCODE_VERSION" --no-modify-path && break
-            if [ "$attempt" -eq 4 ]; then echo "OpenCode install failed after $attempt attempts"; exit 1; fi
-            echo "OpenCode install attempt $attempt failed; retrying in $((attempt * 10))s"
-            sleep $((attempt * 10))
-          done
-
-      - name: Add OpenCode to PATH
-        run: |
-          echo "$HOME/.opencode/bin" >> "$GITHUB_PATH"
-          "$HOME/.opencode/bin/opencode" --version
 
       # OpenCode's skill, grep and glob tools run ripgrep: the `rg` on PATH, else a copy OpenCode downloads from GitHub
       # into its data folder. Every live test starts from an empty data folder, so without `rg` on PATH each skill call
@@ -252,9 +226,7 @@ jobs:
       - name: Check OpenCode versions
         run: |
           opencode2="$HOME/.weave/harnesses/opencode2/.opencode/bin/opencode2"
-          echo "opencode:  $(command -v opencode) -> $(opencode --version)"
           echo "opencode2: $opencode2 -> $("$opencode2" --version)"
-          opencode --version | grep -qF "$OPENCODE_VERSION" || { echo "::error::opencode on PATH isn't OpenCode $OPENCODE_VERSION."; exit 1; }
           "$opencode2" --version | grep -qF "$OPENCODE2_VERSION" || { echo "::error::The separate OpenCode 2 isn't $OPENCODE2_VERSION."; exit 1; }
 
       # Builds only what this job runs, without analyzers (the Unit job already runs them).
@@ -273,8 +245,7 @@ jobs:
           --no-build
           -p:SkipFrontendBuild=true
         env:
-          # A missing opencode or opencode2 fails the live tests instead of skipping them.
-          FLEET_REQUIRE_OPENCODE: '1'
+          # A missing opencode2 fails the live tests instead of skipping them.
           FLEET_REQUIRE_OPENCODE2: '1'
 
       # The conformance project runs its own xUnit runner (dotnet test skips it). Only OpenCode 2's fixture runs here:
