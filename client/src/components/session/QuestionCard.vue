@@ -1,5 +1,10 @@
+<script lang="ts">
+// Unsent answers by session and ask, shared by every card of this tab (module scope, so they outlive one card).
+const questionDrafts = new Map<string, { selections: string[][]; customTexts: string[] }>();
+</script>
+
 <script setup lang="ts">
-import { computed, onMounted, ref, shallowRef } from "vue";
+import { computed, onMounted, ref, shallowRef, watch } from "vue";
 import { Check, MessageCircleQuestion } from "lucide-vue-next";
 import StatusGlyph from "@/components/sessions/StatusGlyph.vue";
 import { QuestionGoneError } from "@/composables/use-question-answer";
@@ -42,10 +47,26 @@ const selections = shallowRef<string[][]>([]);
 // For each question: the typed answer, if any.
 const customTexts = ref<string[]>([]);
 
+// The conversation unmounts when another session opens, so what you picked and typed is kept per session and ask, in
+// memory (a reload starts over), and dropped once the answer is sent or the question skipped.
+const draftKey = `${props.sessionId}\u0000${props.part.callId}`;
+
 if (questionInput.value) {
-  selections.value = questionInput.value.questions.map(() => []);
-  customTexts.value = questionInput.value.questions.map(() => "");
+  const count = questionInput.value.questions.length;
+  const draft = questionDrafts.get(draftKey);
+  if (draft && draft.selections.length === count && draft.customTexts.length === count) {
+    selections.value = draft.selections.map((picked) => [...picked]);
+    customTexts.value = [...draft.customTexts];
+  } else {
+    selections.value = questionInput.value.questions.map(() => []);
+    customTexts.value = questionInput.value.questions.map(() => "");
+  }
 }
+
+watch([selections, customTexts], () => {
+  if (!isActive.value || !questionInput.value) return;
+  questionDrafts.set(draftKey, { selections: selections.value, customTexts: [...customTexts.value] });
+}, { deep: true });
 
 function isSelected(questionIdx: number, label: string): boolean {
   return selections.value[questionIdx]?.includes(label) ?? false;
@@ -167,6 +188,7 @@ async function submit() {
   error.value = null;
   try {
     await props.onSubmit(answers);
+    questionDrafts.delete(draftKey);
   } catch (e) {
     gone.value = e instanceof QuestionGoneError;
     error.value = e instanceof Error ? e.message : "Failed to submit answer";
@@ -179,12 +201,14 @@ async function dismiss() {
   if (loading.value) return;
   if (gone.value) {
     hiddenHere.value = true;
+    questionDrafts.delete(draftKey);
     return;
   }
   loading.value = true;
   error.value = null;
   try {
     await props.onDismiss();
+    questionDrafts.delete(draftKey);
   } catch (e) {
     gone.value = e instanceof QuestionGoneError;
     error.value = e instanceof Error ? e.message : "Failed to dismiss";
