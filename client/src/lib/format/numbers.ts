@@ -84,8 +84,21 @@ export function formatBytes(bytes: number | null | undefined, opts: NumberOption
   if (bytes === null || bytes === undefined || !Number.isFinite(bytes)) return "";
   const abs = Math.max(0, bytes);
   if (abs < 1024) return `${formatCount(abs, opts)} B`;
-  if (abs < 1024 ** 2) return `${formatCount(abs / 1024, opts)} KB`;
-  const [value, unit] = abs < 1024 ** 3 ? [abs / 1024 ** 2, "MB"] : [abs / 1024 ** 3, "GB"];
-  const digits = value < 10 ? 1 : 0;
-  return `${numberFormat({ minimumFractionDigits: digits, maximumFractionDigits: digits }, opts.locale).format(value)} ${unit}`;
+  // Round first, then roll to the next unit and take the decimals from the rounded value, so a size just under a
+  // unit reads "1.0 MB", not "1,024 KB", and 9.97 MB reads "10 MB", not "10.0 MB".
+  const units = ["KB", "MB", "GB"];
+  let unit = 0;
+  let value = abs / 1024;
+  let digits = 0;
+  const round = (v: number, d: number) => Math.round(v * 10 ** d) / 10 ** d;
+  for (;;) {
+    digits = unit === 0 ? 0 : value < 10 ? 1 : 0;
+    if (round(value, digits) < 1024 || unit === units.length - 1) break;
+    value /= 1024;
+    unit++;
+  }
+  const rounded = round(value, digits);
+  if (unit > 0 && digits === 1 && rounded >= 10) digits = 0;
+  if (unit === 0) return `${formatCount(value, opts)} KB`;
+  return `${numberFormat({ minimumFractionDigits: digits, maximumFractionDigits: digits }, opts.locale).format(rounded)} ${units[unit]}`;
 }
