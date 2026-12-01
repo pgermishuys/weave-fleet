@@ -267,9 +267,10 @@ public sealed class WorkspaceServiceWorktreeNamingTests
         }
         finally
         {
+            var open = UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute;
             foreach (var dir in new[] { Path.Combine(directory, "cache"), cache })
                 if (Directory.Exists(dir))
-                    File.SetUnixFileMode(dir, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+                    File.SetUnixFileMode(dir, open);
         }
     }
 
