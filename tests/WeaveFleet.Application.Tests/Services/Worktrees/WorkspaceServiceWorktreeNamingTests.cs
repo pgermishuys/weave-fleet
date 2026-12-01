@@ -274,6 +274,52 @@ public sealed class WorkspaceServiceWorktreeNamingTests
         }
     }
 
+    [Fact]
+    public async Task CreatingAWorktree_KeepsTheRegistrationOfAnotherWhoseFolderIsMissingForNow()
+    {
+        using var repository = new RealGitRepository();
+        var service = Service();
+        var first = await service.CreateWorkspaceAsync(
+            repository.Path, "worktree", branch: null, provenance: null, message: "Add rate limiting");
+        first.IsSuccess.ShouldBeTrue(ErrorOf(first));
+        // A drive that isn't mounted right now: the folder is missing, but the worktree still exists.
+        var away = first.Value.Directory! + "-unmounted";
+        Directory.Move(first.Value.Directory!, away);
+
+        var second = await service.CreateWorkspaceAsync(
+            repository.Path, "worktree", branch: null, provenance: null, message: "Fix login");
+        second.IsSuccess.ShouldBeTrue(ErrorOf(second));
+
+        repository.Git("worktree", "list", "--porcelain").ShouldContain(first.Value.Directory!,
+            customMessage: "making a new worktree must not forget one whose folder is away for now");
+        Directory.Move(away, first.Value.Directory!);
+        repository.Git("-C", first.Value.Directory!, "status", "--porcelain").ShouldBe(string.Empty);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CreatingAgain_AtAPathWhoseFolderWasDeletedByHand_Succeeds(bool detached)
+    {
+        using var repository = new RealGitRepository();
+        var service = Service();
+        var first = await service.CreateWorkspaceAsync(
+            repository.Path, "worktree", branch: null, provenance: null, message: "Add rate limiting");
+        first.IsSuccess.ShouldBeTrue(ErrorOf(first));
+        var directory = first.Value.Directory!;
+        if (detached)
+            repository.Git("-C", directory, "checkout", "--detach");
+        // The user deletes the folder by hand; git still lists it, at the path the same name will pick again.
+        Directory.Delete(directory, recursive: true);
+
+        var again = await service.CreateWorkspaceAsync(
+            repository.Path, "worktree", branch: null, provenance: null, message: "Add rate limiting");
+
+        again.IsSuccess.ShouldBeTrue(ErrorOf(again));
+        again.Value.Directory.ShouldBe(directory);
+        Directory.Exists(directory).ShouldBeTrue();
+    }
+
     private async Task SaveUserNamingAsync(WorktreeNamingOverride layer)
     {
         var naming = new WorktreeNamingService(_preferences, NullLogger<WorktreeNamingService>.Instance);
