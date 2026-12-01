@@ -239,6 +239,40 @@ public sealed class WorkspaceServiceWorktreeNamingTests
         again.Value.Branch.ShouldBe(created.Value.Branch);
     }
 
+    [Fact]
+    public async Task CleaningUp_AWorktreeWithAReadOnlyIgnoredFolder_RemovesTheFolder()
+    {
+        if (OperatingSystem.IsWindows())
+            return;
+        using var repository = new RealGitRepository();
+        await File.WriteAllTextAsync(Path.Combine(repository.Path, ".gitignore"), "cache/\n");
+        repository.Git("add", ".gitignore");
+        repository.Git("commit", "-m", "ignore cache");
+        var service = Service();
+        var created = await service.CreateWorkspaceAsync(
+            repository.Path, "worktree", branch: null, provenance: null, message: "Add rate limiting");
+        created.IsSuccess.ShouldBeTrue(ErrorOf(created));
+        var directory = created.Value.Directory!;
+        // What a Go module cache or a build tool leaves: an ignored folder with no write permission.
+        var cache = Path.Combine(directory, "cache", "mod");
+        Directory.CreateDirectory(cache);
+        await File.WriteAllTextAsync(Path.Combine(cache, "a.txt"), "x");
+        foreach (var dir in new[] { cache, Path.Combine(directory, "cache") })
+            File.SetUnixFileMode(dir, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+        try
+        {
+            (await service.CleanupWorkspaceAsync(created.Value.Id)).IsSuccess.ShouldBeTrue();
+
+            Directory.Exists(directory).ShouldBeFalse("a read-only folder must not keep the deleted session's worktree on disk");
+        }
+        finally
+        {
+            foreach (var dir in new[] { Path.Combine(directory, "cache"), cache })
+                if (Directory.Exists(dir))
+                    File.SetUnixFileMode(dir, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+    }
+
     private async Task SaveUserNamingAsync(WorktreeNamingOverride layer)
     {
         var naming = new WorktreeNamingService(_preferences, NullLogger<WorktreeNamingService>.Instance);
