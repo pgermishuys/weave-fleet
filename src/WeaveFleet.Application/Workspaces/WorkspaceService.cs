@@ -563,7 +563,7 @@ public sealed partial class WorkspaceService(
         // until its entry is dropped, which would make `git worktree add` refuse it. Only the entry holding the
         // branch asked for goes: `git worktree prune` would drop every worktree whose folder is missing right now,
         // such as one on a drive that isn't mounted.
-        await ForgetMissingWorktreesOfBranchAsync(sourceDir, requestedBranch);
+        await ForgetMissingWorktreesAsync(sourceDir, requestedBranch, null);
 
         var caseInsensitive = BranchNamesAreCaseInsensitive;
         var checkedOutBranches = BranchSet(await GetCheckedOutBranchesAsync(sourceDir), caseInsensitive);
@@ -596,6 +596,10 @@ public sealed partial class WorkspaceService(
             : WorktreeNameResolver.Resolve(templates, context, message, branchName).Folder;
         var worktreeDir = ResolveFreeWorktreeDirectory(worktreesRoot, folderName);
         Directory.CreateDirectory(worktreesRoot);
+
+        // A folder the user deleted by hand, still registered at the path about to be used (the same name picked
+        // again), makes `git worktree add` refuse: "missing but already registered worktree".
+        await ForgetMissingWorktreesAsync(sourceDir, null, worktreeDir);
 
         // A big repository's checkout is most of the wait; git writes the files on every core when asked to.
         var checkoutWorkers = await ParallelCheckoutArgsAsync(sourceDir);
@@ -851,8 +855,11 @@ public sealed partial class WorkspaceService(
             await TryRunGitAsync(repository, "worktree", "remove", "--force", directory).ConfigureAwait(false);
     }
 
-    /// <summary>Drops the entries of worktrees git marks prunable (their folder is missing) that have <paramref name="branch"/> checked out.</summary>
-    private static async Task ForgetMissingWorktreesOfBranchAsync(string sourceDir, string branch)
+    /// <summary>
+    /// Drops the entries of worktrees git marks prunable (their folder is missing) that have <paramref name="branch"/>
+    /// checked out or sit at <paramref name="directory"/>, whatever they have checked out (detached included).
+    /// </summary>
+    private static async Task ForgetMissingWorktreesAsync(string sourceDir, string? branch, string? directory)
     {
         string? porcelain;
         try { porcelain = await RunGitAsync(sourceDir, "worktree", "list", "--porcelain"); }
@@ -864,7 +871,9 @@ public sealed partial class WorkspaceService(
         {
             if (line.Length == 0)
             {
-                if (path is not null && missing && string.Equals(held, branch, StringComparison.Ordinal))
+                if (path is not null && missing
+                    && ((branch is not null && string.Equals(held, branch, StringComparison.Ordinal))
+                        || (directory is not null && SamePath(path, directory))))
                     await TryRunGitAsync(sourceDir, "worktree", "remove", "--force", path);
                 path = held = null;
                 missing = false;
@@ -877,6 +886,11 @@ public sealed partial class WorkspaceService(
                 missing = true;
         }
     }
+
+    private static bool SamePath(string a, string b)
+        => string.Equals(
+            Path.GetFullPath(a).TrimEnd('/', '\\'), Path.GetFullPath(b).TrimEnd('/', '\\'),
+            OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase);
 
     private static async Task<IEnumerable<string>> GetCheckedOutBranchesAsync(string sourceDir)
     {

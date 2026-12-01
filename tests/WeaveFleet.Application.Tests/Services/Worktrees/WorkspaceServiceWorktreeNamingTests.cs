@@ -296,6 +296,30 @@ public sealed class WorkspaceServiceWorktreeNamingTests
         repository.Git("-C", first.Value.Directory!, "status", "--porcelain").ShouldBe(string.Empty);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CreatingAgain_AtAPathWhoseFolderWasDeletedByHand_Succeeds(bool detached)
+    {
+        using var repository = new RealGitRepository();
+        var service = Service();
+        var first = await service.CreateWorkspaceAsync(
+            repository.Path, "worktree", branch: null, provenance: null, message: "Add rate limiting");
+        first.IsSuccess.ShouldBeTrue(ErrorOf(first));
+        var directory = first.Value.Directory!;
+        if (detached)
+            repository.Git("-C", directory, "checkout", "--detach");
+        // The user deletes the folder by hand; git still lists it, at the path the same name will pick again.
+        Directory.Delete(directory, recursive: true);
+
+        var again = await service.CreateWorkspaceAsync(
+            repository.Path, "worktree", branch: null, provenance: null, message: "Add rate limiting");
+
+        again.IsSuccess.ShouldBeTrue(ErrorOf(again));
+        again.Value.Directory.ShouldBe(directory);
+        Directory.Exists(directory).ShouldBeTrue();
+    }
+
     private async Task SaveUserNamingAsync(WorktreeNamingOverride layer)
     {
         var naming = new WorktreeNamingService(_preferences, NullLogger<WorktreeNamingService>.Instance);
