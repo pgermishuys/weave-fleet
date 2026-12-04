@@ -45,8 +45,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # Same pin as ci.yml; bump both together.
-  OPENCODE_VERSION: '1.18.31'
+  # The walk-throughs' harness: OpenCode 2, the same pin as ci.yml's live tests (OPENCODE2_VERSION); bump both together.
+  OPENCODE2_VERSION: '2.4.4'
   DOTNET_CLI_TELEMETRY_OPTOUT: 1
   MAESTRO_CLI_NO_ANALYTICS: 1
 
@@ -159,11 +159,17 @@ jobs:
           ./gradlew --stop
         working-directory: mobile/android
 
-      - name: Install OpenCode
+      # OpenCode 2's own installer, in its default place (~/.opencode/bin, with opencode2 beside opencode): nothing
+      # else on the runner is OpenCode. Downloaded first, since a piped failed download runs an empty script and passes.
+      - name: Install OpenCode 2
         run: |
           for attempt in 1 2 3 4; do
-            curl -fsSL https://opencode.ai/install | bash -s -- --version "$OPENCODE_VERSION" --no-modify-path && break
-            if [ "$attempt" -eq 4 ]; then echo "OpenCode install failed"; exit 1; fi
+            rm -f "$RUNNER_TEMP/opencode2-install.sh"
+            if curl -fsSL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/opencode2-install.sh" https://opencode.ai/v2/install \
+              && bash "$RUNNER_TEMP/opencode2-install.sh" --version "$OPENCODE2_VERSION" --no-modify-path; then
+              break
+            fi
+            if [ "$attempt" -eq 4 ]; then echo "OpenCode 2 install failed"; exit 1; fi
             sleep $((attempt * 10))
           done
           echo "$HOME/.opencode/bin" >> "$GITHUB_PATH"
@@ -339,11 +345,17 @@ jobs:
       - name: Install the app
         run: xcrun simctl install "$UDID" "$APP"
 
-      - name: Install OpenCode
+      # OpenCode 2's own installer, in its default place (~/.opencode/bin, with opencode2 beside opencode): nothing
+      # else on the runner is OpenCode. Downloaded first, since a piped failed download runs an empty script and passes.
+      - name: Install OpenCode 2
         run: |
           for attempt in 1 2 3 4; do
-            curl -fsSL https://opencode.ai/install | bash -s -- --version "$OPENCODE_VERSION" --no-modify-path && break
-            if [ "$attempt" -eq 4 ]; then echo "OpenCode install failed"; exit 1; fi
+            rm -f "$RUNNER_TEMP/opencode2-install.sh"
+            if curl -fsSL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/opencode2-install.sh" https://opencode.ai/v2/install \
+              && bash "$RUNNER_TEMP/opencode2-install.sh" --version "$OPENCODE2_VERSION" --no-modify-path; then
+              break
+            fi
+            if [ "$attempt" -eq 4 ]; then echo "OpenCode 2 install failed"; exit 1; fi
             sleep $((attempt * 10))
           done
           echo "$HOME/.opencode/bin" >> "$GITHUB_PATH"

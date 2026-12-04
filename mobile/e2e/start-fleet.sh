@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Starts a throwaway Fleet for the native-app walk-through: a scripted model (fakellm.py), OpenCode 1, Fleet on
+# Starts a throwaway Fleet for the native-app walk-through: a scripted model (fakellm.py), OpenCode 2, Fleet on
 # 127.0.0.1:5431 asking for a key, one session with a reply, and "Ask before changes" on so commands wait for you.
-# OpenCode is the version ci.yml pins (installed by the workflow). Everything Fleet and OpenCode write goes under a
-# fresh scratch HOME made here, never the caller's: Fleet deletes and rewrites ~/.weave/fleet.db.
+# OpenCode 2 is the version ci.yml pins (OPENCODE2_VERSION, installed by the workflow; opencode2 on PATH). Everything
+# Fleet and OpenCode write goes under a fresh scratch HOME made here, never the caller's: Fleet deletes and rewrites
+# ~/.weave/fleet.db.
 # Writes FLEET_URL, LLM_URL (the scripted model, which walk.yaml releases), PAIR_CODE, SCRATCH_HOME, SESSION_ID and
 # FLEET_E2E_DIR to $GITHUB_ENV when set, else prints them.
 set -euo pipefail
@@ -10,10 +11,10 @@ ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 WORK=${FLEET_E2E_DIR:-$(mktemp -d)}
 PORT=5431
 LLM_PORT=5031
-command -v opencode > /dev/null || { echo "opencode isn't on PATH"; exit 1; }
-[ -z "${OPENCODE_VERSION:-}" ] || opencode --version | grep -qF "$OPENCODE_VERSION" || { echo "opencode isn't $OPENCODE_VERSION"; exit 1; }
-# opencode may live under the real HOME; keep its folder on PATH, then move to the scratch one.
-OC_DIR=$(dirname "$(command -v opencode)")
+command -v opencode2 > /dev/null || { echo "opencode2 isn't on PATH"; exit 1; }
+[ -z "${OPENCODE2_VERSION:-}" ] || opencode2 --version | grep -qF "$OPENCODE2_VERSION" || { echo "opencode2 isn't $OPENCODE2_VERSION"; exit 1; }
+# opencode2 may live under the real HOME; keep its folder on PATH, then move to the scratch one.
+OC_DIR=$(dirname "$(command -v opencode2)")
 REAL_HOME=$HOME
 export HOME=$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/fleet-e2e-home.XXXXXX")
 [ "$HOME" != "$REAL_HOME" ] || { echo "scratch HOME equals the real one"; exit 1; }
@@ -21,7 +22,7 @@ export PATH="$OC_DIR:$PATH"
 # GitHub's runners point XDG_CONFIG_HOME (and friends) at the real home; OpenCode would read its config from there and
 # run a real model instead of the scripted one.
 export XDG_CONFIG_HOME="$HOME/.config" XDG_DATA_HOME="$HOME/.local/share" XDG_CACHE_HOME="$HOME/.cache" XDG_STATE_HOME="$HOME/.local/state"
-unset OPENCODE_CONFIG OPENCODE_CONFIG_DIR OPENCODE_CONFIG_CONTENT
+unset OPENCODE_CONFIG OPENCODE_CONFIG_DIR OPENCODE_CONFIG_CONTENT OPENCODE_DB
 # dotnet keeps its first-run files and NuGet cache under HOME; the built Fleet doesn't need either.
 export DOTNET_CLI_HOME="$HOME" DOTNET_NOLOGO=1 DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1
 mkdir -p "$WORK/fleet" "$HOME/.config/opencode" "$HOME/src/demo-app/pages"
@@ -30,7 +31,9 @@ cat > "$HOME/.config/opencode/opencode.json" <<JSON
 {
   "\$schema": "https://opencode.ai/config.json",
   "model": "fakellm/fake-model",
-  "provider": { "fakellm": { "npm": "@ai-sdk/openai-compatible", "options": { "baseURL": "http://127.0.0.1:$LLM_PORT/v1", "apiKey": "x" }, "models": { "fake-model": { "name": "Fake" } } } }
+  "small_model": "fakellm/fake-model",
+  "provider": { "fakellm": { "npm": "@ai-sdk/openai-compatible", "options": { "baseURL": "http://127.0.0.1:$LLM_PORT/v1", "apiKey": "x" },
+    "models": { "fake-model": { "name": "Fake", "tool_call": true, "limit": { "context": 300000, "output": 4000 } } } } }
 }
 JSON
 
@@ -93,15 +96,16 @@ for _ in $(seq 120); do grep -q "Now listening" "$WORK/fleet.log" 2>/dev/null &&
 grep -q "Now listening" "$WORK/fleet.log" || { tail -50 "$WORK/fleet.log"; exit 1; }
 
 TOKEN=$(python3 -c "import json,sys;print(json.load(open(sys.argv[1]))['accessToken'])" "$WORK/fleet/fleet.machine.json")
-api() { curl -fsS -H "Authorization: Bearer $TOKEN" -H "content-type: application/json" "$@"; }
+export FLEET_TOKEN=$TOKEN
+. "$ROOT/mobile/e2e/api.sh"
 BASE=http://127.0.0.1:$PORT
 
 api -X POST $BASE/api/workspace-roots -d "{\"path\":\"$HOME/src\"}" > /dev/null
-# On before the first session: OpenCode's process reads it when it starts, to offer waitForChoice.
+# On before the first session: the harness reads it when the session starts, to offer waitForChoice.
 api -X PUT $BASE/api/preferences/PageChoice -d '{"value":"true"}' > /dev/null
 SESSION=$(FLEET_URL=$BASE FLEET_TOKEN=$TOKEN SCRATCH_HOME=$HOME bash "$ROOT/mobile/e2e/new-session.sh")
 api -X PUT $BASE/api/preferences/PermissionLevel -d '{"value":"ask"}' > /dev/null
-CODE=$(api -X POST $BASE/api/machine/pairing -d "{\"baseUrl\":\"$BASE\"}" | python3 -c "import json,sys;print(json.load(sys.stdin)['manualCode'])")
+CODE=$(api -X POST $BASE/api/machine/pairing -d "{\"baseUrl\":\"$BASE\"}" | json_field manualCode)
 
 out=${GITHUB_ENV:-/dev/stdout}
 { echo "FLEET_URL=$BASE"; echo "LLM_URL=http://127.0.0.1:$LLM_PORT"; echo "PAIR_CODE=$CODE"; echo "SCRATCH_HOME=$HOME"; echo "SESSION_ID=$SESSION"; echo "FLEET_TOKEN=$TOKEN"; echo "FLEET_E2E_DIR=$WORK"; } >> "$out"

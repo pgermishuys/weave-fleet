@@ -1,20 +1,21 @@
-"""Scripted OpenAI-compatible model for the native-client experiment.
+"""Scripted OpenAI-compatible model for the native-client experiment, as OpenCode 2 calls it (its tool names: shell,
+subagent, write and edit with a path, question).
 
 Replies word by word (so streaming shows), and on keywords in the last user text:
-  run-tests -> calls the bash tool once (a fixed `printf` listing, then `echo tests passed`; no user, group or home path), then says "run N of the suite, All 42 tests pass"
+  run-tests -> calls the shell tool once (a fixed `printf` listing, then `echo tests passed`; no user, group or home path), then says "run N of the suite, All 42 tests pass"
   ask-me    -> calls the question tool with two choices
   show-page -> calls fleet_page_show on pages/paging.html (waitForChoice), then says "Going with **<pick>**, run N"
-  slow-task -> calls the bash tool with a 45 s command, so the session stays working
+  slow-task -> calls the shell tool with a 45 s command, so the session stays working
   long-reply -> a reply taller than the screen, ending "That's every step, run N.". It stops after Step 20 and goes on
                 only once the walk posts to /release (or after 5 minutes), so the walk sees it streaming however slow
                 the device is
-  spawn-agent -> calls the task tool (a sub-agent), so the harness starts a child session; the child's own turn gets a one
+  spawn-agent -> calls the subagent tool, so the harness starts a child session; the child's own turn gets a one
                 line reply and ends, then the parent says "Sub-agent reported: ..., run N". Fleet shows the delegation: the
                 child under its parent in the session list, in the Progress panel and in the conversation
-  background-work -> calls the task tool with a sub-agent whose own turn streams for about 30 s (a bash call would wait
-                for an answer under "ask"), so Fleet's running-work strip shows it for that long, then the child ends and the parent says "Background work finished, run N".
-                (OpenCode 1's task tool blocks its parent until the child ends, so the work is "running" while the parent
-                is too; OpenCode 2's background tools aren't used here.)
+  background-work -> calls the subagent tool with a sub-agent whose own turn streams for about 30 s (a shell call would
+                wait for an answer under "ask"), so Fleet's running-work strip shows it for that long, then the child ends
+                and the parent says "Background work finished, run N". (The subagent tool blocks its parent until the
+                child ends, so the work is "running" while the parent is too.)
   ask-permission -> calls the write tool on notes/report.md in the session's folder, which the harness asks permission for
                 when Fleet's PermissionLevel preference is "ask" (start-fleet.sh sets it); on allow it says "Wrote the report,
                 run N", on deny "Couldn't write the report, run N". With the level on "allow everything" there's no card.
@@ -78,6 +79,12 @@ def last_user_text(msgs):
     return ""
 
 
+def is_system_update(m):
+    """OpenCode 2 adds a <system-update> note as a user message after a tool result when its tool catalog changed: it
+    says nothing about what the conversation is waiting on."""
+    return m.get("role") == "user" and text_of(m).lstrip().startswith("<system-update>")
+
+
 # Set by POST /release, cleared when a long reply starts: the reply holds at HOLD_AT until then.
 RELEASE = threading.Event()
 HOLD_AT = "\n21. "
@@ -118,6 +125,8 @@ class H(BaseHTTPRequestHandler):
             return
         req = json.loads(self.rfile.read(int(self.headers["content-length"])))
         msgs = req.get("messages", [])
+        while msgs and is_system_update(msgs[-1]):
+            msgs = msgs[:-1]
         last_role = msgs[-1]["role"] if msgs else "?"
         text = last_user_text(msgs)
         tools = [t["function"]["name"] for t in req.get("tools", [])]
@@ -125,8 +134,8 @@ class H(BaseHTTPRequestHandler):
         page_tool = next((t for t in tools if t.endswith("fleet_page_show")), None)
 
         call, reply, pace, hold = None, None, 0.06, None
-        slow = "slow-task" in text and "bash" in tools
-        task_done = last_role == "tool" and tool_call_name(msgs) == "task"
+        slow = "slow-task" in text and "shell" in tools
+        task_done = last_role == "tool" and tool_call_name(msgs) == "subagent"
         if task_done:
             head = "Background work finished" if "background-work" in text else "Sub-agent reported: the off-by-one is in paginate()"
             reply = f"{head}, run {next_run(msgs, head)} of the suite."
@@ -150,27 +159,27 @@ class H(BaseHTTPRequestHandler):
             pace = 0.5
         elif "spawn-child" in text:
             reply = "The off-by-one is in paginate(): it stops one page early."
-        elif "spawn-agent" in text and "task" in tools:
-            call = ("task", {"description": "Find the off-by-one", "subagent_type": "general",
+        elif "spawn-agent" in text and "subagent" in tools:
+            call = ("subagent", {"description": "Find the off-by-one", "agent": "general", "subagent_type": "general",
                              "prompt": "spawn-child: find the off-by-one in paginate() and say where it is, in one line."})
-        elif "background-work" in text and "task" in tools:
-            call = ("task", {"description": "Migrate the cache", "subagent_type": "general",
+        elif "background-work" in text and "subagent" in tools:
+            call = ("subagent", {"description": "Migrate the cache", "agent": "general", "subagent_type": "general",
                              "prompt": "background-child: migrate the cache."})
         elif "ask-permission" in text and "write" in tools:
-            call = ("write", {"filePath": os.path.join(os.environ["HOME"], "src/demo-app/notes/report.md"),
+            call = ("write", {"path": os.path.join(os.environ["HOME"], "src/demo-app/notes/report.md"),
                               "content": "# Report\n\nThe off-by-one is fixed.\n"})
         elif "write-file" in text and "write" in tools:
-            call = ("write", {"filePath": os.path.join(os.environ["HOME"], "src/demo-app/src/page_size.py"), "content": PAGE_SIZE_PY})
+            call = ("write", {"path": os.path.join(os.environ["HOME"], "src/demo-app/src/page_size.py"), "content": PAGE_SIZE_PY})
         elif "edit-file" in text and "edit" in tools:
-            call = ("edit", {"filePath": os.path.join(os.environ["HOME"], "src/demo-app/src/paginate.py"),
+            call = ("edit", {"path": os.path.join(os.environ["HOME"], "src/demo-app/src/paginate.py"),
                              "oldString": PAGINATE_OLD, "newString": PAGINATE_NEW})
         elif slow:
-            call = ("bash", {"command": "sleep 45 && echo migrated", "description": "Migrate the cache"})
+            call = ("shell", {"command": "sleep 45 && echo migrated", "description": "Migrate the cache"})
         elif "show-page" in text and page_tool:
             call = (page_tool, {"path": os.path.join(os.environ["HOME"], "src/demo-app/pages/paging.html"),
                                 "placement": "tab", "title": "Three ways to page the results", "waitForChoice": True})
-        elif "run-tests" in text and "bash" in tools:
-            call = ("bash", {"command": "printf 'README.md\\nsrc\\ntests\\npackage.json\\n' && echo tests passed", "description": "Run the tests"})
+        elif "run-tests" in text and "shell" in tools:
+            call = ("shell", {"command": "printf 'README.md\\nsrc\\ntests\\npackage.json\\n' && echo tests passed", "description": "Run the tests"})
         elif "long-reply" in text:
             reply = "Every step:\n\n" + "\n".join(f"{i}. Step {i}" for i in range(1, 41)) + f"\n\nThat's every step, run {next_run(msgs, 'every step, run ')}."
             # The walk scrolls up while this streams, then checks the turn hasn't finished. Maestro's steps take
