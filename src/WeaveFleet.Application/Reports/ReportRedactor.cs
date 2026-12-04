@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -67,8 +68,16 @@ public sealed class ReportRedactor
     private readonly Dictionary<string, string> _kindByLabel = new(StringComparer.Ordinal);
     private readonly List<string> _usedLabels = [];
     private readonly HashSet<string> _used = new(StringComparer.Ordinal);
-    private Regex? _regex;
+    private KnownSearch? _search;
     private string? _home;
+
+    // Labels already in the text are matched first and left as they are, so nothing inside one is replaced again.
+    // The values Fleet knows aren't in this pattern: a Fleet used for months knows thousands, and one alternation of
+    // them all took longer than MatchTimeout on a full log (KnownSearch finds them instead).
+    private static readonly Regex Patterns = new(
+        $@"(?<label>‹[a-z]+(?:-\d+)?›)|(?<secret>{SecretPattern})|(?<email>{EmailPattern})|(?<address>{AddressPattern})",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled,
+        MatchTimeout);
 
     /// <summary>A folder, with its path in the forms logs write it and its name.</summary>
     public void AddFolder(string? path)
@@ -167,8 +176,36 @@ public sealed class ReportRedactor
     public string Redact(string? text)
     {
         if (string.IsNullOrEmpty(text)) return text ?? string.Empty;
-        _regex ??= BuildRegex();
-        return _regex.Replace(text, Replace);
+        _search ??= new KnownSearch(_known);
+
+        // The leftmost match wins. At the same place a label comes first, then a known value, then a pattern.
+        var result = new StringBuilder(text.Length);
+        var cursor = 0;
+        var pattern = Patterns.Match(text, 0);
+        var known = _search.Find(text, 0);
+        while (pattern.Success || known is not null)
+        {
+            if (pattern.Success && pattern.Index < cursor) pattern = Patterns.Match(text, cursor);
+            if (known is { } k && k.Index < cursor) known = _search.Find(text, cursor);
+            if (!pattern.Success && known is null) break;
+
+            var takeKnown = known is { } found
+                && (!pattern.Success || found.Index < pattern.Index
+                    || (found.Index == pattern.Index && !pattern.Groups["label"].Success));
+            if (takeKnown)
+            {
+                var (index, length, entry) = known!.Value;
+                result.Append(text, cursor, index - cursor).Append(Use(entry.Label, entry.Kind));
+                cursor = index + length;
+            }
+            else
+            {
+                result.Append(text, cursor, pattern.Index - cursor).Append(Replace(pattern));
+                cursor = pattern.Index + pattern.Length;
+            }
+        }
+
+        return result.Append(text, cursor, text.Length - cursor).ToString();
     }
 
     /// <summary>The labels that appeared in redacted text so far, in the order they first appeared.</summary>
@@ -183,29 +220,14 @@ public sealed class ReportRedactor
     {
         if (match.Groups["label"].Success) return match.Value;
 
-        string label;
-        string kind;
-        if (match.Groups["secret"].Success)
-        {
-            (label, kind) = (LabelForFound("secret", match.Value), "secret");
-        }
-        else if (match.Groups["email"].Success)
-        {
-            (label, kind) = (LabelForFound("email", match.Value), "email");
-        }
-        else if (match.Groups["address"].Success)
-        {
-            (label, kind) = (LabelForFound("address", match.Value), "machine");
-        }
-        else if (_known.TryGetValue(match.Value, out var known))
-        {
-            (label, kind) = (known.Label, known.Kind);
-        }
-        else
-        {
-            return match.Value;
-        }
+        if (match.Groups["secret"].Success) return Use(LabelForFound("secret", match.Value), "secret");
+        if (match.Groups["email"].Success) return Use(LabelForFound("email", match.Value), "email");
+        if (match.Groups["address"].Success) return Use(LabelForFound("address", match.Value), "machine");
+        return match.Value;
+    }
 
+    private string Use(string label, string kind)
+    {
         if (_used.Add(label))
         {
             _usedLabels.Add(label);
@@ -242,31 +264,53 @@ public sealed class ReportRedactor
         // A value added twice keeps its first label; a whole-word entry never downgrades a substring one.
         if (_known.TryGetValue(value, out var existing) && (!existing.WholeWord || wholeWord)) return;
         _known[value] = new Known(label, kind, wholeWord);
-        _regex = null;
+        _search = null;
     }
 
-    private Regex BuildRegex()
+    /// <summary>
+    /// Finds the values Fleet knows in one pass however many there are (<see cref="SearchValues{T}"/>), then picks the
+    /// longest one at the place it found, so a folder's full path wins over its parent or its name.
+    /// </summary>
+    private sealed class KnownSearch
     {
-        var pattern = new StringBuilder();
-        // Labels already in the text are matched first and left as they are, so nothing inside one is replaced again.
-        pattern.Append(@"(?<label>‹[a-z]+(?:-\d+)?›)|");
-        pattern.Append("(?<known>");
-        var first = true;
-        // Longest first, so a folder's full path wins over its parent or its name at the same place.
-        foreach (var (value, known) in _known.OrderByDescending(pair => pair.Key.Length))
+        private readonly SearchValues<string>? _values;
+        private readonly Dictionary<char, (string Value, Known Known)[]> _byFirst = [];
+
+        public KnownSearch(Dictionary<string, Known> known)
         {
-            if (!first) pattern.Append('|');
-            first = false;
-            var escaped = Regex.Escape(value);
-            pattern.Append(known.WholeWord ? $@"(?<![\p{{L}}\p{{N}}_]){escaped}(?![\p{{L}}\p{{N}}_])" : escaped);
+            if (known.Count == 0) return;
+            _values = SearchValues.Create(known.Keys.ToArray(), StringComparison.OrdinalIgnoreCase);
+            foreach (var group in known.GroupBy(pair => char.ToUpperInvariant(pair.Key[0])))
+                _byFirst[group.Key] = group.OrderByDescending(pair => pair.Key.Length).Select(pair => (pair.Key, pair.Value)).ToArray();
         }
 
-        if (first) pattern.Append("(?!)");
-        pattern.Append(')');
-        pattern.Append($"|(?<secret>{SecretPattern})");
-        pattern.Append($"|(?<email>{EmailPattern})");
-        pattern.Append($"|(?<address>{AddressPattern})");
-        return new Regex(pattern.ToString(), RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, MatchTimeout);
+        public (int Index, int Length, Known Known)? Find(string text, int from)
+        {
+            if (_values is null) return null;
+            for (var start = from; start < text.Length;)
+            {
+                var hit = text.AsSpan(start).IndexOfAny(_values);
+                if (hit < 0) return null;
+                var index = start + hit;
+                if (_byFirst.TryGetValue(char.ToUpperInvariant(text[index]), out var candidates))
+                {
+                    foreach (var (value, entry) in candidates)
+                    {
+                        if (!text.AsSpan(index).StartsWith(value, StringComparison.OrdinalIgnoreCase)) continue;
+                        if (entry.WholeWord && (IsWordChar(text, index - 1) || IsWordChar(text, index + value.Length))) continue;
+                        return (index, value.Length, entry);
+                    }
+                }
+
+                start = index + 1;
+            }
+
+            return null;
+        }
+
+        // A letter, a digit or "_", as \p{L}, \p{N} and _ were in the pattern this replaced.
+        private static bool IsWordChar(string text, int index) =>
+            index >= 0 && index < text.Length && (char.IsLetter(text[index]) || char.IsNumber(text[index]) || text[index] == '_');
     }
 
     private IEnumerable<string> PathVariants(string path)
