@@ -50,8 +50,10 @@ appId: io.tryweave.fleet
     env:
       TEXT: "make the upload retry on a timeout"
 - takeScreenshot: 24-typed
-- tapOn:
-    id: "send"
+- runFlow:
+    file: send.yaml
+    env:
+      TEXT: "make the upload retry on a timeout"
 # Replaced by the new session: its first message, and the agent's reply, which arrives as it works. A new worktree is a
 # folder OpenCode has never seen: starting its session and first turn took 4 to 88 s over 40 runs (iOS is the slow
 # one; two tries ran past the old 90 s limit, at 92 and 93 s). A try cut off while that start is still running leaves

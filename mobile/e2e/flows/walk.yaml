@@ -22,8 +22,10 @@ appId: io.tryweave.fleet
     file: type-in-composer.yaml
     env:
       TEXT: "run-tests please"
-- tapOn:
-    id: "send"
+- runFlow:
+    file: send.yaml
+    env:
+      TEXT: "run-tests please"
 - extendedWaitUntil:
     visible: "Allow once"
     timeout: 90000
@@ -51,8 +53,10 @@ appId: io.tryweave.fleet
     file: type-in-composer.yaml
     env:
       TEXT: "show-page please"
-- tapOn:
-    id: "send"
+- runFlow:
+    file: send.yaml
+    env:
+      TEXT: "show-page please"
 - extendedWaitUntil:
     visible: "Pick on the page"
     timeout: 90000
@@ -88,8 +92,24 @@ appId: io.tryweave.fleet
           visible: "You picked Paged table."
           timeout: 15000
 - takeScreenshot: 07-page-picked
-- tapOn:
-    id: "page-choice-send"
+# Send pick, as Send in send.yaml: it's off while the pick goes, and the page closes once it's gone. Tap again only
+# while the page is still up with the button on, so a pick that went is never sent twice.
+- retry:
+    maxRetries: 2
+    commands:
+      - runFlow:
+          when:
+            visible:
+              id: "page-choice-send"
+              enabled: true
+          commands:
+            - tapOn:
+                id: "page-choice-send"
+      - extendedWaitUntil:
+          notVisible:
+            id: "page-choice-send"
+            enabled: true
+          timeout: 15000
 - extendedWaitUntil:
     visible: ".*Going with.*run ${RUN}.*"
     timeout: 90000
@@ -101,8 +121,10 @@ appId: io.tryweave.fleet
     file: type-in-composer.yaml
     env:
       TEXT: "long-reply please"
-- tapOn:
-    id: "send"
+- runFlow:
+    file: send.yaml
+    env:
+      TEXT: "long-reply please"
 # The scripted model streams the first 20 steps, then holds the rest until the walk releases it below, so the turn is
 # still going at the check however long the swipes take (run 42364181801: on a slow iOS runner each swipe took 33 s,
 # and a reply paced to last 100 s had finished first). Scroll up as soon as the turn starts. The swipes stay in the top
