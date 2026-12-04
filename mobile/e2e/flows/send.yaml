@@ -1,0 +1,32 @@
+# Taps Send under the composer holding TEXT, for walk.yaml and start-session.yaml: runFlow with env TEXT, after
+# type-in-composer.yaml.
+# On a busy iOS runner the simulator now and then drops a tap, as it does on Allow once and the page's buttons: run
+# 47293235462's dark walk typed "long-reply please", tapped Send, and the text sat in the composer with the session
+# still Finished; the scripted model got no request. So the tap waits for proof it reached the app: Send stops being
+# enabled the moment it's pressed (it stays off while the prompt goes, and the composer then empties or the screen
+# moves on). Only while Send is still enabled with TEXT in the composer does it tap again, so a prompt that went, or is
+# still going, is never sent twice.
+appId: io.tryweave.fleet
+---
+- retry:
+    maxRetries: 2
+    commands:
+      - runFlow:
+          when:
+            visible:
+              id: "send"
+              enabled: true
+          commands:
+            - runFlow:
+                when:
+                  visible:
+                    id: "composer"
+                    text: ${TEXT}
+                commands:
+                  - tapOn:
+                      id: "send"
+      - extendedWaitUntil:
+          notVisible:
+            id: "send"
+            enabled: true
+          timeout: 15000
