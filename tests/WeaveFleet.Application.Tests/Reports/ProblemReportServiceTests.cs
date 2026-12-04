@@ -158,6 +158,46 @@ public sealed class ProblemReportServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Prepare_works_on_a_fleet_with_thousands_of_sessions_and_a_full_log()
+    {
+        // A Fleet used for months knows thousands of folders, titles and branches, and the log excerpt can hold 400
+        // warnings. Replacing them all used to take longer than the redactor's 2-second limit, and prepare failed
+        // with a 500 ("An error occurred while processing your request.").
+        for (var i = 0; i < 3000; i++)
+        {
+            _workspaces.Seed(new Workspace
+            {
+                Id = $"ws-bulk-{i:D5}",
+                Directory = $"/home/sam/.weave/worktrees/widget-task-{i:D5}",
+                SourceDirectory = $"/home/sam/source/widget-repo-{i % 40}",
+                IsolationStrategy = "worktree",
+                Branch = $"fleet/widget-task-{i:D5}",
+                UserId = TestUserContext.DefaultUserId,
+            });
+            _sessions.Seed(new Session
+            {
+                Id = $"session-bulk-{i:D5}",
+                WorkspaceId = $"ws-bulk-{i:D5}",
+                Title = $"Tidy the widget drawer number {i}",
+                Directory = $"/home/sam/.weave/worktrees/widget-task-{i:D5}",
+                UserId = TestUserContext.DefaultUserId,
+            });
+        }
+
+        var log = new StringBuilder();
+        for (var i = 0; i < 400; i++)
+            log.Append(System.Globalization.CultureInfo.InvariantCulture, $"2026-09-27 14:02:{i % 60:D2}.{i:D3} [WRN] [SessionHub] Connection aborted for a client while it was reading the stream of events: WebSocket closed (1006) in /home/sam/.weave/worktrees/widget-task-{i:D5}\n");
+        File.WriteAllText(Path.Combine(_dir, "fleet-2026-09-27.log"), log.ToString());
+
+        var report = await Service().PrepareAsync(Request(), CancellationToken.None);
+
+        report.LogEntries.ShouldBe(400);
+        report.Log.ShouldNotBeNull();
+        report.Log.ShouldNotContain("widget-task-");
+        report.Body.ShouldNotContain("acme-payments");
+    }
+
+    [Fact]
     public async Task Prepare_leaves_out_what_the_person_unticked()
     {
         var report = await Service().PrepareAsync(
