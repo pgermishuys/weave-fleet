@@ -428,6 +428,10 @@ internal sealed record ErrorResponse(string Error);
 [JsonSerializable(typeof(IReadOnlyList<CredentialResponse>))]
 // Preferences
 [JsonSerializable(typeof(SetPreferenceRequest))]
+// Repeat prompts
+[JsonSerializable(typeof(RepeatPromptCheckRequest))]
+[JsonSerializable(typeof(RepeatPromptMuteRequest))]
+[JsonSerializable(typeof(RepeatPromptCheckResponse))]
 [JsonSerializable(typeof(IReadOnlyDictionary<string, string>))]
 [JsonSerializable(typeof(Dictionary<string, string>))]
 // Config

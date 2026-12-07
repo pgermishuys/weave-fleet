@@ -19,6 +19,9 @@ import { autogrow } from "@/lib/phone/keyboard";
 import { flushHeld, heldFor, hold, removeHeld, type HeldMessage } from "@/lib/phone/outbox";
 import { useEffortMemory } from "@/composables/use-effort-memory";
 import { effortLabel } from "@/lib/effort-memory";
+import RepeatPromptHint from "@/components/session/RepeatPromptHint.vue";
+import { useRepeatPrompt } from "@/composables/use-repeat-prompt";
+import { useMachineTarget } from "@/lib/machine-target";
 
 /**
  * The phone's composer, the desktop's ComposerFrame: a raised card with the text on top and a toolbar under it — +
@@ -35,6 +38,8 @@ const MAX_PHOTOS = 5;
 
 const actions = useComposerActions(props.sessionId);
 const { draft, setText } = actions;
+// After a send like ones sent before, a quiet line offers to keep it as a starter.
+const repeat = useRepeatPrompt(props.sessionId, useMachineTarget());
 const { setAgentId, setModelId, setEffort: setDraftEffort } = useDraftState(props.sessionId, { agentId: "", modelId: "" });
 const { agents, defaultAgentId } = useAgents(props.sessionId);
 const { models, defaultModelKey, modelsByKey } = useModels(props.sessionId);
@@ -118,6 +123,7 @@ function resize(): void {
 
 function onInput(event: Event): void {
   setText((event.target as HTMLTextAreaElement).value);
+  if (repeat.hint.value) repeat.dismiss();
   resize();
   // Queue and Send now appear as you type and narrow the field: measure again once they're in.
   void nextTick(resize);
@@ -143,7 +149,9 @@ function submit(steer = false): void {
   const onRefused = () => {
     photos.value = [...sentPhotos.filter((photo) => !photos.value.includes(photo)), ...photos.value];
   };
+  const typed = draft.text;
   const route = actions.submit({ steer, attachments, onRefused });
+  if (route.kind === "prompt") void repeat.checkSent(typed);
   if (route.kind === "empty" && !attachments.length) return;
   if (route.kind === "side") emit("side");
   photos.value = [];
@@ -256,6 +264,10 @@ defineExpose({ insert, flush, focus: () => textareaRef.value?.focus() });
     class="pc"
     data-testid="phone-composer"
   >
+    <RepeatPromptHint
+      :repeat="repeat"
+      compact
+    />
     <ol
       v-if="actions.queue.value.length"
       class="pc__queue"

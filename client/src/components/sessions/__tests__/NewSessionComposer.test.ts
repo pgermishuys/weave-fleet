@@ -824,6 +824,31 @@ describe("NewSessionComposer", () => {
       expect(starters(view).exists()).toBe(false);
     });
 
+    it("shows the person's own starters after Fleet's, fills the box with them, and offers Edit and Remove", async () => {
+      knownPreferences({
+        NewSessionUserStarters: JSON.stringify([{ id: "k1", label: "Review and test", text: "Review my changes in … for bugs, then run the tests" }]),
+      });
+      const view = await mountComposer();
+
+      const chips = starters(view).findAll("button").map((chip) => chip.text());
+      expect(chips).toEqual(["Explore the code", "Plan a change", "Review my changes", "Review and test", ""]);
+      const mine = view.get("[data-testid='new-session-starter-user-k1']");
+      expect(mine.classes()).toContain("ns-starter--mine");
+
+      await view.get("[data-testid='new-session-starters-menu']").trigger("click");
+      await flushPromises();
+      expect(inDocument().find("[data-testid='new-session-starter-edit-k1']").text()).toBe("Edit \"Review and test\"…");
+      expect(inDocument().find("[data-testid='new-session-starter-remove-k1']").exists()).toBe(true);
+      await view.get("[data-testid='new-session-starters-menu']").trigger("click");
+
+      await mine.trigger("click");
+      await flushPromises();
+      const box = textarea(view).element;
+      expect(box.value).toBe("Review my changes in … for bugs, then run the tests");
+      expect(box.value.slice(box.selectionStart, box.selectionEnd)).toBe("…");
+      expect(mocks.createSession).not.toHaveBeenCalled();
+    });
+
     it("hides while the box has text and comes back when it's cleared", async () => {
       knownPreferences();
       const view = await mountComposer();

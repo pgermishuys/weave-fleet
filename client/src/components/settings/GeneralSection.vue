@@ -10,7 +10,7 @@ import { RETRY_AFTER_LIMITS_PREFERENCE_KEY } from "@/composables/use-session-ret
 import { RESTART_CONTINUE_AUTO_PREFERENCE_KEY } from "@/composables/use-restart-notice";
 import { USAGE_LIMITS_CHIP_PREFERENCE_KEY } from "@/lib/usage-providers";
 import { LARGE_PASTES_PREFERENCE_KEY } from "@/lib/attached-files";
-import { STARTERS_PREFERENCE_KEY } from "@/lib/starters";
+import { REPEAT_HINT_PREFERENCE_KEY, STARTERS_PREFERENCE_KEY } from "@/lib/starters";
 import {
   DESKTOP_NOTIFICATIONS_PREFERENCE_KEY,
   notificationPermission,
@@ -28,6 +28,8 @@ const boardFeatureError = shallowRef<string | null>(null);
 
 // On unless turned off: the new-session page offers a few sentences to start from.
 const starters = usePreferenceSwitch(STARTERS_PREFERENCE_KEY, { defaultOn: true });
+// On unless turned off: after a send like earlier ones, offer to keep it as a starter.
+const repeatHints = usePreferenceSwitch(REPEAT_HINT_PREFERENCE_KEY, { defaultOn: true });
 // Off unless turned on.
 const recap = usePreferenceSwitch(SESSION_RECAP_PREFERENCE_KEY);
 // On unless turned off: a turn a model provider's limit stopped carries on by itself.
@@ -118,6 +120,27 @@ async function toggleBoardFeature(): Promise<void> {
             aria-label="Show starters"
             data-testid="starters-switch"
             @click="starters.toggle"
+          />
+        </template>
+      </SettingRow>
+      <SettingRow
+        id="repeat-prompts"
+        title="Suggest prompts to keep"
+        summary="After you send something you've sent before, offer to keep it as a starter."
+      >
+        <template #more>
+          When a prompt is like ones you sent in two other sessions on another day, a quiet line under the conversation
+          offers to keep it as a starter. Fleet compares the messages it has saved on this machine; nothing is sent to
+          an agent and no model is asked.
+        </template>
+        <template #control>
+          <SettingSwitch
+            :checked="repeatHints.enabled.value"
+            :saving="repeatHints.saving.value"
+            :disabled="preferencesStore.isLoading || repeatHints.saving.value"
+            aria-label="Suggest prompts to keep"
+            data-testid="repeat-prompts-switch"
+            @click="repeatHints.toggle"
           />
         </template>
       </SettingRow>
