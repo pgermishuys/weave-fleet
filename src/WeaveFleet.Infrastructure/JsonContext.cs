@@ -285,6 +285,7 @@ internal sealed partial class ClaudeCodeJsonContext : JsonSerializerContext
 [JsonSerializable(typeof(WeaveFleet.Application.DTOs.SessionProgressDto))]
 [JsonSerializable(typeof(List<JsonElement>))]
 [JsonSerializable(typeof(List<string>))]
+[JsonSerializable(typeof(List<long>))]
 [JsonSerializable(typeof(RepositorySourceInput))]
 [JsonSerializable(typeof(GitHubSourceInput))]
 [JsonSerializable(typeof(AutomationSourceInput))]

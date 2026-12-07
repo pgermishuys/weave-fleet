@@ -14,6 +14,8 @@ export const LABS_ON = {
   SessionRecap: "true",
   Memory: "true",
   NewSessionStarters: "true",
+  // One kept starter ("Keep as starter"), so the new-session page shows the person's own chip after Fleet's.
+  NewSessionUserStarters: JSON.stringify([{ id: "crawl-1", label: "Review and test", text: "Review my changes for bugs, then run the tests and fix what fails" }]),
   UsageLimitsChip: "true",
   LiveMachines: "true",
 };

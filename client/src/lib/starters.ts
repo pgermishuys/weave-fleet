@@ -23,3 +23,36 @@ export function starterSelection(text: string): [start: number, end: number] {
   const at = text.indexOf("…");
   return at >= 0 ? [at, at + 1] : [text.length, text.length];
 }
+
+/** The starters the person kept ("Keep as starter"), as a JSON list of `UserStarter`. */
+export const USER_STARTERS_PREFERENCE_KEY = "NewSessionUserStarters";
+
+/** Settings → General → Suggest prompts to keep: the line after a send that offers to keep a repeated prompt. On unless turned off. */
+export const REPEAT_HINT_PREFERENCE_KEY = "RepeatPromptHints";
+
+export interface UserStarter {
+  id: string;
+  label: string;
+  /** What goes in the box. A "…" marks the part the person fills in. */
+  text: string;
+}
+
+/** The person's starters from their saved preference; anything unreadable is left out. */
+export function parseUserStarters(json: string): UserStarter[] {
+  try {
+    const parsed: unknown = JSON.parse(json);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((item): item is UserStarter => typeof item === "object" && item !== null
+      && typeof item.id === "string" && typeof item.label === "string" && typeof item.text === "string"
+      && item.label.trim() !== "" && item.text.trim() !== "");
+  } catch {
+    return [];
+  }
+}
+
+/** A starter's label to begin with: the prompt's first few words, without a "…" or trailing punctuation. */
+export function defaultStarterLabel(text: string, words = 4): string {
+  const first = text.replace(/…/g, " ").split(/\s+/).filter(Boolean).slice(0, words).join(" ");
+  const label = first.replace(/[\s,.;:!?]+$/, "");
+  return label.charAt(0).toUpperCase() + label.slice(1);
+}

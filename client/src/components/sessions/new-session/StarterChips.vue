@@ -1,8 +1,12 @@
 <script setup lang="ts">
-import { Compass, Ellipsis, EyeOff, ListChecks, Search, Workflow } from "lucide-vue-next";
+import { computed, shallowRef } from "vue";
+import { Compass, Ellipsis, EyeOff, ListChecks, Pencil, Search, Trash2, Workflow } from "lucide-vue-next";
 import { DropdownMenuItem } from "reka-ui";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { BUILT_IN_STARTERS, type TextStarter } from "@/lib/starters";
+import { confirmAction } from "@/components/ui/confirm";
+import StarterDialog from "@/components/sessions/new-session/StarterDialog.vue";
+import { useUserStarters } from "@/composables/use-user-starters";
+import { BUILT_IN_STARTERS, type UserStarter } from "@/lib/starters";
 
 defineProps<{
   /** Fix a bug, when Workflows is on. */
@@ -10,13 +14,42 @@ defineProps<{
 }>();
 
 const emit = defineEmits<{
-  fill: [starter: TextStarter];
+  fill: [starter: { text: string }];
   openWorkflow: [];
   hide: [];
   closeAutoFocus: [event: Event];
 }>();
 
 const icons = { explore: Compass, plan: ListChecks, review: Search } as const;
+
+// Fleet's own first, then the person's, kept from prompts they repeat.
+const { starters: userStarters, update, remove } = useUserStarters();
+const chips = computed(() => [
+  ...BUILT_IN_STARTERS.map((starter) => ({ key: starter.id, text: starter.text, label: starter.label, icon: icons[starter.id], mine: false })),
+  ...userStarters.value.map((starter) => ({ key: `user-${starter.id}`, text: starter.text, label: starter.label, icon: null, mine: true })),
+]);
+
+const editing = shallowRef<UserStarter | null>(null);
+const editOpen = shallowRef(false);
+
+function edit(starter: UserStarter): void {
+  editing.value = starter;
+  editOpen.value = true;
+}
+
+function saveEdit(label: string, text: string): void {
+  if (editing.value) void update(editing.value.id, label, text);
+}
+
+async function removeStarter(starter: UserStarter): Promise<void> {
+  if (await confirmAction({
+    title: "Remove this starter?",
+    subject: starter.label,
+    body: "It goes from the new-session page. The prompts you sent stay as they are.",
+    confirmLabel: "Remove starter",
+    destructive: true,
+  })) await remove(starter.id);
+}
 </script>
 
 <template>
@@ -27,16 +60,18 @@ const icons = { explore: Compass, plan: ListChecks, review: Search } as const;
     data-testid="new-session-starters"
   >
     <button
-      v-for="starter in BUILT_IN_STARTERS"
-      :key="starter.id"
+      v-for="starter in chips"
+      :key="starter.key"
       type="button"
       class="ns-starter"
-      :data-testid="`new-session-starter-${starter.id}`"
+      :class="{ 'ns-starter--mine': starter.mine }"
+      :data-testid="`new-session-starter-${starter.key}`"
       title="Fills the box. Sends nothing."
       @click="emit('fill', starter)"
     >
       <component
-        :is="icons[starter.id]"
+        :is="starter.icon"
+        v-if="starter.icon"
         class="ns-starter__icon"
         aria-hidden="true"
       />
@@ -80,6 +115,33 @@ const icons = { explore: Compass, plan: ListChecks, review: Search } as const;
         :collision-padding="8"
         @close-auto-focus="emit('closeAutoFocus', $event)"
       >
+        <template
+          v-for="starter in userStarters"
+          :key="starter.id"
+        >
+          <DropdownMenuItem
+            class="ns-option"
+            :data-testid="`new-session-starter-edit-${starter.id}`"
+            @select="edit(starter)"
+          >
+            <Pencil
+              class="ns-option__icon"
+              aria-hidden="true"
+            />
+            <span class="ns-option__text">Edit "{{ starter.label }}"…</span>
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            class="ns-option"
+            :data-testid="`new-session-starter-remove-${starter.id}`"
+            @select="removeStarter(starter)"
+          >
+            <Trash2
+              class="ns-option__icon"
+              aria-hidden="true"
+            />
+            <span class="ns-option__text">Remove "{{ starter.label }}"</span>
+          </DropdownMenuItem>
+        </template>
         <DropdownMenuItem
           class="ns-option"
           data-testid="new-session-starters-hide"
@@ -96,6 +158,14 @@ const icons = { explore: Compass, plan: ListChecks, review: Search } as const;
         </p>
       </DropdownMenuContent>
     </DropdownMenu>
+
+    <StarterDialog
+      v-model:open="editOpen"
+      mode="edit"
+      :label="editing?.label ?? ''"
+      :text="editing?.text ?? ''"
+      @save="saveEdit"
+    />
   </div>
 </template>
 
@@ -149,6 +219,11 @@ const icons = { explore: Compass, plan: ListChecks, review: Search } as const;
 .ns-starter:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -1px;
+}
+
+/* The person's own: an accent edge, so they read apart from Fleet's. */
+.ns-starter--mine {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
 }
 
 .ns-starter--menu {

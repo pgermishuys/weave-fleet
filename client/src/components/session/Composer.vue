@@ -70,6 +70,8 @@ import type { ImageAttachment } from "@/lib/client-types";
 import { ALLOWED_IMAGE_MIMES, MAX_ATTACHMENTS_PER_PROMPT } from "@/lib/image-validation";
 import { Spinner } from "@/components/ui/spinner";
 import { tidyPrompt } from "@/lib/prompt-text";
+import RepeatPromptHint from "@/components/session/RepeatPromptHint.vue";
+import { useRepeatPrompt } from "@/composables/use-repeat-prompt";
 
 defineOptions({
   name: "SessionComposer",
@@ -127,6 +129,8 @@ const {
 } = useDraftTerminalContext(props.sessionId);
 const { files: draftFiles, addFile, removeFile, clearFiles } = useDraftFiles(props.sessionId);
 const machine = useMachineTarget();
+// After a send like ones sent before, a quiet line offers to keep it as a starter.
+const repeat = useRepeatPrompt(props.sessionId, machine);
 const preferencesStore = usePreferencesStore();
 preferencesStore.ensureLoaded();
 const isUploading = shallowRef(false);
@@ -760,6 +764,7 @@ function handleInput(event: Event): void {
   const target = event.target as HTMLTextAreaElement;
   cursorPosition.value = target.selectionStart ?? target.value.length;
   setText(target.value);
+  if (repeat.hint.value) repeat.dismiss();
   resizeTextarea();
 }
 
@@ -843,6 +848,7 @@ function sendCurrentDraft(steer = false): boolean {
   if (sent) {
     clearAttachments();
     clearTerminalContexts();
+    void repeat.checkSent(typed);
   } else if (withTerminalLines) {
     setText(typed);
   }
@@ -1068,6 +1074,8 @@ function handleKeydown(event: KeyboardEvent): void {
       class="composer-error"
       :message="sendError || pasteError"
     />
+
+    <RepeatPromptHint :repeat="repeat" />
 
     <BackgroundStrip :session-id="sessionId" />
 
