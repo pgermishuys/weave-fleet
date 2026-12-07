@@ -154,7 +154,7 @@ jobs:
     timeout-minutes: 20
     env:
       # The live tests' pinned harness versions (see the install steps). Bump here and check the live tests pass.
-      OPENCODE2_VERSION: '2.4.4'
+      OPENCODE2_VERSION: '2.4.5'
       # The ripgrep OpenCode downloads when there's none on PATH (see the ripgrep steps).
       RIPGREP_VERSION: '15.1.0'
 
