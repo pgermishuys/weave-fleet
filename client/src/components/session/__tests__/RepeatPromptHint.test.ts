@@ -15,11 +15,19 @@ enableAutoUnmount(afterEach);
 const text = "Review my changes in … for bugs, then run the tests and fix what fails";
 
 async function showMatch(compact = false) {
-  fetchMock.mockResolvedValue(new Response(JSON.stringify({ match: { sessions: 3, since: "2026-11-28", text, variables: ["src/api"] } })));
+  const body = JSON.stringify({ match: { sessions: 3, since: "2026-11-28", text, variables: ["src/api"] } });
+  fetchMock.mockImplementation(async () => new Response(body, { status: 200, headers: { "Content-Type": "application/json" } }));
   const repeat = useRepeatPrompt("s3", liveTarget());
-  await repeat.checkSent("Review my changes in src/api for bugs, then run the tests and fix what fails");
   const view = mount(RepeatPromptHint, { props: { repeat, compact }, attachTo: document.body, global: { stubs: { teleport: false } } });
   await flushPromises();
+  await repeat.checkSent("Review my changes in src/api for bugs, then run the tests and fix what fails");
+  await flushPromises();
+  // Says what happened if the line didn't come.
+  expect(view.find("[data-testid='repeat-prompt-hint']").exists(), JSON.stringify({
+    calls: fetchMock.mock.calls.map(([, path]) => path),
+    hint: repeat.hint.value ?? null,
+    isOn: repeat.isOn.value,
+  })).toBe(true);
   return { view, repeat };
 }
 
