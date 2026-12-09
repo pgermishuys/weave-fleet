@@ -46,7 +46,7 @@ concurrency:
 
 env:
   # The walk-throughs' harness: OpenCode 2, the same pin as ci.yml's live tests (OPENCODE2_VERSION); bump both together.
-  OPENCODE2_VERSION: '2.4.5'
+  OPENCODE2_VERSION: '2.5.0'
   DOTNET_CLI_TELEMETRY_OPTOUT: 1
   MAESTRO_CLI_NO_ANALYTICS: 1
 
