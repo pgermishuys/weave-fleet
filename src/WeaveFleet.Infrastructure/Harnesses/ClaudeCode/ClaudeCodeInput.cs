@@ -62,6 +62,13 @@ internal static class ClaudeCodeInput
     internal static string GetUsage(string requestId)
         => Request(requestId, "get_usage", json => json.WriteBoolean("skip_behaviors", true));
 
+    /// <summary>
+    /// Asks what fills the context, by category (what <c>/context</c> shows). The process answers it itself, without a
+    /// model call.
+    /// </summary>
+    internal static string GetContextUsage(string requestId)
+        => Request(requestId, "get_context_usage", _ => { });
+
     private static string Request(string requestId, string subtype, Action<Utf8JsonWriter> fields) => Line(json =>
     {
         json.WriteString("type", "control_request");

@@ -14,6 +14,7 @@ import { useHarnessUsageFor } from "@/composables/use-harness-usage";
 import { currentWindows, isNearLimit, percentLabel, resetLabel, windowLabel } from "@/lib/usage-limits";
 import { Spinner } from "@/components/ui/spinner";
 import ContextBreakdown from "@/components/session/ContextBreakdown.vue";
+import { HARNESS_NAMES } from "@/lib/mission-control";
 import { CONTEXT_BREAKDOWN_PREFERENCE_KEY } from "@/lib/context-breakdown";
 import { useMachineTarget } from "@/lib/machine-target";
 import { usePreferencesStore } from "@/stores/preferences";
@@ -305,6 +306,7 @@ const error = computed(() => requestError.value ?? context.value?.compactionErro
           v-if="breakdownSwitch.enabled.value && context.used !== null"
           :session-id="sessionId"
           :compacts-at-percent="compactsAtPercent"
+          :harness-name="session ? HARNESS_NAMES[session.harnessType] : undefined"
         />
 
         <dl

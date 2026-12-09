@@ -398,6 +398,10 @@ internal sealed partial class AcpHarnessSession : IHarnessSession
         }
     }
 
+    /// <inheritdoc />
+    /// <remarks>What weave-copilot last said the context is made of; null until a weave-copilot that says so does.</remarks>
+    public Task<ContextSplit?> GetContextSplitAsync(CancellationToken ct) => Task.FromResult(_mapper.ContextSplit);
+
     /// <summary>
     /// Asks weave-copilot to compact the session (<c>_fleet/compact</c>), which answers when Copilot is done. The session shows
     /// as working meanwhile, so a prompt typed in the meantime waits in Fleet's queue and goes when the session idles after.

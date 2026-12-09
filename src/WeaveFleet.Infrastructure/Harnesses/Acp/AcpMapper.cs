@@ -225,6 +225,7 @@ internal sealed class AcpMapper(string sessionId, Func<string, JsonElement, Flee
     /// </summary>
     private HarnessEvent? ContextUsage(JsonElement update)
     {
+        ReadContextSplit(update);
         var used = Number(update, "used");
         int? limit = Number(update, "size") is > 0 and var size ? (int)size : null;
         if (used is not >= 0 && limit is null)
@@ -237,6 +238,28 @@ internal sealed class AcpMapper(string sessionId, Func<string, JsonElement, Flee
             ModelId = model?.Invoke(),
             ProviderId = "copilot",
         }, sessionId);
+    }
+
+    /// <summary>
+    /// What the context was last said to be made of: a <c>usage_update</c> from a weave-copilot that passes the SDK's
+    /// <c>systemTokens</c>, <c>toolDefinitionsTokens</c> and <c>conversationTokens</c>. Null until one does (an older
+    /// weave-copilot never does, and the breakdown is then estimated).
+    /// </summary>
+    public ContextSplit? ContextSplit { get; private set; }
+
+    private void ReadContextSplit(JsonElement update)
+    {
+        var system = Number(update, "systemTokens");
+        var tools = Number(update, "toolDefinitionsTokens");
+        var conversation = Number(update, "conversationTokens");
+        if (system is null && tools is null && conversation is null)
+            return;
+
+        var setup = new List<ContextSetupRow>();
+        if (system is > 0) setup.Add(new ContextSetupRow("System message", (int)system));
+        if (tools is > 0) setup.Add(new ContextSetupRow("Tool definitions", (int)tools));
+        // What the conversation grew by since (the last reply, a tool's result) is the conversation's too, and mostly the agent's.
+        ContextSplit = new ContextSplit { Messages = (int)Math.Max(0, conversation ?? 0), Setup = setup, Remainder = "agent" };
     }
 
     /// <summary>The call's tokens in <c>_meta.call</c>, each counted once; null when the update has none.</summary>

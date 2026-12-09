@@ -743,6 +743,32 @@ internal sealed class ClaudeCodeHarnessSession : IHarnessSession
         => SendPromptAsync("/compact", new PromptOptions { ModelId = options.ModelId }, ct);
 
     /// <inheritdoc />
+    /// <remarks>
+    /// Claude Code's own <c>get_context_usage</c>, asked of the session's running process. Null when none runs (the
+    /// session is asleep) or this Claude Code doesn't know the request.
+    /// </remarks>
+    public async Task<ContextSplit?> GetContextSplitAsync(CancellationToken ct)
+    {
+        ClaudeCodeProcessManager? process;
+        lock (_gate)
+            process = _readOnlyChild ? null : _process;
+        if (process is not { IsRunning: true })
+            return null;
+
+        try
+        {
+            var requestId = $"fleet-{Guid.NewGuid():N}";
+            var answer = await process.RequestAsync(requestId, ClaudeCodeInput.GetContextUsage(requestId), TimeSpan.FromSeconds(10), ct)
+                .ConfigureAwait(false);
+            return answer is { Subtype: "success", Response: { } usage } ? ClaudeCodeContextSplits.From(usage) : null;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
+        {
+            return null;
+        }
+    }
+
+    /// <inheritdoc />
     public async Task<MessagePage> GetMessagesAsync(MessageQuery? query, CancellationToken ct)
     {
         // Claude Code has no "get messages" API — always read from database

@@ -582,6 +582,31 @@ public sealed class AcpMapperTests
         ContextEvents.ReadUsage(mapper.Update(J("""{"sessionUpdate":"usage_update","size":200000}""")).Single())!.Call.ShouldBeNull();
     }
 
+    [Fact]
+    public void a_usage_update_that_names_the_split_gives_named_setup_and_the_conversations_size()
+    {
+        var mapper = new AcpMapper("s1");
+        mapper.ContextSplit.ShouldBeNull();
+
+        mapper.Update(J("""{"sessionUpdate":"usage_update","used":17000,"size":136000,"systemTokens":2900,"toolDefinitionsTokens":8100,"conversationTokens":6000}"""));
+
+        var split = mapper.ContextSplit.ShouldNotBeNull();
+        split.Setup.Select(r => (r.Name, r.Tokens)).ShouldBe([("System message", 2900), ("Tool definitions", 8100)]);
+        split.Messages.ShouldBe(6000);
+        split.Remainder.ShouldBe("agent");
+    }
+
+    [Fact]
+    public void a_usage_update_without_the_split_leaves_what_was_said_before()
+    {
+        var mapper = new AcpMapper("s1");
+        mapper.Update(J("""{"sessionUpdate":"usage_update","used":17000,"size":136000,"conversationTokens":6000}"""));
+
+        mapper.Update(J("""{"sessionUpdate":"usage_update","used":17500,"size":136000,"_meta":{"call":{"input":17000,"output":500}}}"""));
+
+        mapper.ContextSplit.ShouldNotBeNull().Messages.ShouldBe(6000);
+    }
+
     private static JsonElement Compaction(string phase, string trigger = "manual", int? before = null, int? after = null, string? summary = null, string? error = null)
         => JsonSerializer.SerializeToElement(new { sessionId = "s1", phase, trigger, tokensBefore = before, tokensAfter = after, summary, error });
 

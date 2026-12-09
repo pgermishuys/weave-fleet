@@ -9,10 +9,17 @@ export const CONTEXT_BREAKDOWN_PREFERENCE_KEY = "ContextBreakdown";
 
 export type ContextPartKey = "setup" | "user" | "agent" | "tools" | "summary";
 
+/** One named piece of a part, such as "MCP tools" in the setup, when the harness names them. */
+export interface ContextBreakdownRow {
+  name: string;
+  tokens: number;
+}
+
 export interface ContextBreakdownPart {
   key: ContextPartKey;
   tokens: number;
   estimated: boolean;
+  rows?: ContextBreakdownRow[] | null;
 }
 
 export interface ContextBreakdown {
@@ -37,6 +44,8 @@ export interface ContextSegment {
   name: string;
   tokens: number;
   estimated: boolean;
+  /** What the part is made of, when the harness names it. */
+  rows: ContextBreakdownRow[];
   /** Share of the window (or of the total when the window isn't known), 0–100. */
   percent: number;
 }
@@ -52,10 +61,24 @@ export function contextSegments(breakdown: ContextBreakdown): ContextSegment[] {
       name: CONTEXT_PART_NAMES[part.key] ?? part.key,
       tokens: part.tokens,
       estimated: part.estimated,
+      rows: part.rows ?? [],
       percent: share(part.tokens),
     }));
   if (breakdown.free && breakdown.free > 0) {
-    segments.push({ key: "free", name: "Free", tokens: breakdown.free, estimated: false, percent: share(breakdown.free) });
+    segments.push({ key: "free", name: "Free", tokens: breakdown.free, estimated: false, rows: [], percent: share(breakdown.free) });
   }
   return segments;
+}
+
+/**
+ * The line under the legend, by what's estimated: all of it (the harness gives only a total), some of it (setup comes from
+ * the harness, the conversation is split by Fleet), or none (the harness gave every part).
+ */
+export function contextBreakdownNote(breakdown: ContextBreakdown, harnessName: string | undefined): string {
+  const parts = breakdown.parts.filter((part) => part.tokens > 0);
+  const estimated = parts.filter((part) => part.estimated);
+  const harness = harnessName ?? "the harness";
+  if (estimated.length === 0) return `Every part comes from ${harness} itself.`;
+  if (estimated.length === parts.length) return "Figures marked about are Fleet's estimate. The total is the harness's own.";
+  return `Setup comes from ${harness}. Figures marked about are Fleet's estimate; the total is ${harness}'s own.`;
 }
