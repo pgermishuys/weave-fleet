@@ -143,7 +143,8 @@ export default function NewSession() {
       <FolderSheet open={sheet === "folder"} onClose={() => setSheet(null)} onOpen={() => { if (reposState === "failed") readRepositories(); }} machineName={machine?.machineName ?? ""} recent={recentFolders([...projectFolders, ...phoneFolders], sessions)} repositories={repositories} current={folder} onPick={pickFolder} />
       <WorktreeSheet open={sheet === "worktree"} onClose={() => setSheet(null)} api={api} folder={isRepository && folderPath ? { path: folderPath, name: folderLabel(folder, repositories) } : null} workspace={workspace} onPick={(next) => { setWorkspace(next); setSheet(null); }} />
       <ModelSheet
-        open={sheet === "model"} onClose={() => setSheet(null)} api={api} harnesses={ready} harness={harness} directory={folderPath || undefined} model={model}
+        open={sheet === "model"} onClose={() => setSheet(null)} api={api} harnesses={ready}
+        empty={!machine ? undefined : !connected ? `${machine.machineName} isn't connected. Its harnesses and models show here once it is.` : harnesses ? (noHarnessReason(harnesses) ?? undefined) : undefined} harness={harness} directory={folderPath || undefined} model={model}
         last={(type) => (machineId && folderPath ? newSessionRecents.model(machineId, folderPath, type) : undefined)}
         onPick={(type, picked) => { setHarnessPick(type); setModel(picked); setSheet(null); }}
       />

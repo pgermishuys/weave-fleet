@@ -83,8 +83,10 @@ export function WorktreeSheet({ open, onClose, api, folder, workspace, onPick }:
 export interface ModelPick { ref: ModelReference; name: string }
 
 /** The ready harnesses across the top; under them Default, the model last used in this folder, and every model. */
-export function ModelSheet({ open, onClose, api, harnesses, harness, directory, model, last, onPick }: {
+export function ModelSheet({ open, onClose, api, harnesses, harness, directory, model, last, onPick, empty }: {
   open: boolean; onClose: () => void; api: MachineApi | undefined; harnesses: HarnessInfo[]; harness: HarnessInfo | undefined;
+  /** What the sheet says when there's no harness to pick: the machine isn't connected, none is ready, or they're loading. */
+  empty?: string;
   directory: string | undefined; model: ModelPick | null; last: (harnessType: string) => ModelReference | undefined;
   onPick: (harnessType: string, model: ModelPick | null) => void;
 }) {
@@ -107,6 +109,7 @@ export function ModelSheet({ open, onClose, api, harnesses, harness, directory, 
   const shown = all.filter((m) => matches(query, m.name, m.provider)).slice(0, 60);
   return (
     <Sheet open={open} onClose={onClose} title="Harness and model" testID="sheet-model">
+      {harnesses.length === 0 ? <Hint>{empty ?? "Loading harnesses…"}</Hint> : (<>
       <Segments value={type} options={harnesses.map((h) => ({ value: h.type, label: h.displayName }))} onChange={setType} />
       <SectionHeader label="Model" />
       <OptionRow testID="model-default" title="Default" detail={defaultName ? `${defaultName}, as ${harnesses.find((h) => h.type === type)?.displayName ?? "the harness"} is set there` : "Whatever the harness is set to there"} selected={onThis && !model} onPress={() => onPick(type, null)} />
@@ -117,6 +120,7 @@ export function ModelSheet({ open, onClose, api, harnesses, harness, directory, 
         <OptionRow key={`${m.ref.providerID}/${m.ref.modelID}`} title={m.name} detail={m.provider} selected={onThis && same(model?.ref, m.ref)} onPress={() => onPick(type, { ref: m.ref, name: m.name })} />
       ))}
       {!catalog ? <Hint>Loading models…</Hint> : null}
+      </>)}
     </Sheet>
   );
 }

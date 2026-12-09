@@ -17,15 +17,16 @@ export const manager = new FleetManager(machines, undefined, undefined, new Rost
 /** Stops the sockets while the app is in the background and starts them again when it comes back. */
 export function useForegroundConnections() {
   useEffect(() => {
-    let foreground = AppState.currentState !== "background";
-    const subscription = AppState.addEventListener("change", (next) => {
-      // "inactive" is iOS's Control Center, app switcher or a permission alert: the app is still in front, and
-      // coming back from it is not coming back from the background.
-      const change = foregroundChange(foreground, next);
-      if (change === null) return;
-      foreground = change;
-      manager.setForeground(change);
-    });
+    // Compared with the manager's own state, not a copy kept here: on Android, Back on the first screen ends the
+    // activity (the manager pauses), and reopening mounts this again with the app already "active", so a copy would
+    // start out in front and never resume the sockets. "inactive" is iOS's Control Center, app switcher or a
+    // permission alert: the app is still in front, and coming back from it is not coming back from the background.
+    const sync = (state: string) => {
+      const change = foregroundChange(manager.isForeground, state);
+      if (change !== null) manager.setForeground(change);
+    };
+    sync(AppState.currentState ?? "");
+    const subscription = AppState.addEventListener("change", sync);
     return () => subscription.remove();
   }, []);
 }

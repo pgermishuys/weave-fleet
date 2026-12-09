@@ -379,6 +379,11 @@ export class FleetManager {
     await Promise.all([...this.conns.values()].map((conn) => this.refetch(conn)));
   }
 
+  /** Whether the sockets are running: false between the app going to the background and coming back. */
+  get isForeground(): boolean {
+    return this.foreground;
+  }
+
   /** The app moved to the background (stop the sockets) or came back (start them, read the lists again). */
   setForeground(foreground: boolean) {
     this.foreground = foreground;
