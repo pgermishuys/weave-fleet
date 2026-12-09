@@ -7,10 +7,10 @@ appId: io.tryweave.fleet
 - launchApp
 # Projects first: the session is in Scratch, where Fleet puts a session started without a project.
 - extendedWaitUntil:
-    visible: "Scratch"
+    visible: ".*Scratch.*"
     timeout: 90000
 - takeScreenshot: 01-projects
-- tapOn: "Scratch"
+- tapOn: ".*Scratch.*"
 - extendedWaitUntil:
     visible: ".*Fix pagination off-by-one.*"
     timeout: 30000

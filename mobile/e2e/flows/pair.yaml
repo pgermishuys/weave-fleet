@@ -42,7 +42,8 @@ appId: io.tryweave.fleet
 - tapOn:
     text: "Allow"
     optional: true
-# A pressable row reads as one accessibility label on iOS, so match around the title.
+# Paired: Projects lists the walk's session under Scratch, where Fleet puts a session started without a project.
+# A pressable row reads as one accessibility label on iOS, so match around the name.
 - extendedWaitUntil:
-    visible: ".*Fix pagination off-by-one.*"
+    visible: ".*Scratch.*"
     timeout: 90000
