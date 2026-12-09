@@ -247,7 +247,21 @@ appId: io.tryweave.fleet
     id: "project-back"
 - extendedWaitUntil:
     visible:
-      id: "new-session"
+      id: "new-project"
+    timeout: 10000
+# New project: a name, and Create (not pressed here: each walk would add another).
+- tapOn:
+    id: "new-project"
+- extendedWaitUntil:
+    visible:
+      id: "project-name"
+    timeout: 10000
+- takeScreenshot: 10c-new-project
+- tapOn:
+    id: "new-project-back"
+- extendedWaitUntil:
+    visible:
+      id: "new-project"
     timeout: 10000
 
 - tapOn: "Workflows"

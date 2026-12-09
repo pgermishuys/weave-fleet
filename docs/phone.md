@@ -27,7 +27,8 @@ link with `fleet node pair`, and the phone app takes that code.
 
 - **Projects** is the first screen: what needs you on any machine at the top, then pinned sessions, then every
   project, the ones with something waiting or working first. Each says how many sessions need you or are working.
-  Sessions with no project are in **Scratch**.
+  Sessions with no project are in **Scratch**. **New project** at the top makes one: a name, an optional description and, with
+  more than one machine, the machine it goes on. It opens on the new project.
 - **A project** lists the sessions you started, newest first. What an agent started from one (subagents, forks,
   tasks) is nested in its card, with a line such as "4 started · 1 fork"; the card shows five and **N more**.
   **New session** at the top starts one in the project: on its machine, in the folder its newest session used.

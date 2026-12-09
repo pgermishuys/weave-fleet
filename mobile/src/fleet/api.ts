@@ -60,6 +60,8 @@ export function machineApi(machine: Pick<Machine, "baseUrl" | "token">, onSigned
     projectSessions: (projectId: string) => request<SessionListItem[]>(`/api/sessions?limit=300&offset=0&projectId=${id(projectId)}`),
     /** The machine's projects, which name and order the Projects screen's rows. */
     projects: () => request<ProjectSummary[]>("/api/projects"),
+    /** A new project on this machine, as the desktop's New project makes one; it has no sessions yet. */
+    createProject: (name: string, description?: string) => post<ProjectSummary>("/api/projects", { name, ...(description ? { description } : {}) }),
     prompt: (sessionId: string, text: string) =>
       post(`/api/sessions/${id(sessionId)}/prompt`, {
         text, agent: null, model: null, attachments: null, userMessageId: null, effort: null,

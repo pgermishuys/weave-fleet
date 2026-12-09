@@ -4,7 +4,7 @@ import { Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   AddressList, NoFleetYet, PairWarningView, ReachNoteView, Button, Card, Chip, Composer, EmptyState, FleetMark, glyphStatusOf, InterruptedCard, InterruptionBanner, Markdown, ModelChip, Notice, OptionRow, PageCard, PageChoiceBar, PagePickCard,
-  PageReplyBar, PageRow, PermissionCard, Pill, ProjectRow, QuestionCard, RouteLine, SearchField, SectionHeader, Segments, SessionGroup, SessionRow, SessionTabBar, Sheet, TerminalKeys, TerminalTabs, StatusGlyph, Text,
+  PageReplyBar, PageRow, PermissionCard, Pill, ProjectRow, QuestionCard, RouteLine, SearchField, SectionHeader, TextField, Segments, SessionGroup, SessionRow, SessionTabBar, Sheet, TerminalKeys, TerminalTabs, StatusGlyph, Text,
   ToolBox, ToolRow, UserBubble, WhereLine, type GlyphStatus,
 } from "~/kit";
 import { moveAddress, type MachineAddress } from "~/fleet/routes-core";
@@ -298,6 +298,8 @@ function Gallery({ override, setOverride }: { override: Scheme | null; setOverri
           <WhereLine onPress={noop} parts={[{ key: "m", label: "studio-pc" }, { key: "f", label: "demo-app" }, { key: "w", label: "New worktree" }]} />
           <WhereLine onPress={noop} parts={[{ key: "m", label: "travel-laptop", tone: "warning" }, { key: "f", label: "Pick a folder", tone: "warning" }]} />
           <SearchField value="" onChangeText={noop} placeholder="Search folders on studio-pc" />
+          <TextField label="Name" value="Checkout redesign" onChangeText={noop} />
+          <TextField label="Description (optional)" value="" onChangeText={noop} placeholder="What it's for" multiline />
           <OptionRow icon="folder" mono title="demo-app" detail="~/code/demo-app" selected onPress={noop} />
           <OptionRow icon="folder" mono title="billing-service" detail="~/code/billing-service" onPress={noop} />
           <OptionRow icon="branch" title="New worktree" detail="From the default branch. Your checkout stays as it is." onPress={noop} />

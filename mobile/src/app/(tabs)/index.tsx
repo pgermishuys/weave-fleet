@@ -48,7 +48,7 @@ export default function Sessions() {
           <Pressable onLongPress={() => router.push("/kit")} delayLongPress={600} accessibilityLabel="Fleet" testID="fleet-mark" style={{ alignSelf: "flex-start" }}>
             <FleetMark height={22} />
           </Pressable>
-          <Button label="New session" icon="plus" variant="primary" size="sm" testID="new-session" onPress={() => router.push("/new")} disabled={machines.length === 0} />
+          <Button label="New project" icon="plus" variant="primary" size="sm" testID="new-project" onPress={() => router.push("/new-project")} disabled={machines.length === 0} />
         </View>
       }
     >
@@ -115,7 +115,7 @@ export default function Sessions() {
             onPress={() => router.push({ pathname: "/p/[machine]/[project]", params: { machine: row.project.machineId, project: row.project.projectId, name: row.project.name } })}
           />
         )}
-        ListEmptyComponent={loading ? undefined : <EmptyState title="No projects yet" body="Start a session in Fleet on a machine and its project shows up here." />}
+        ListEmptyComponent={loading ? undefined : <EmptyState title="No projects yet" body="A project groups the sessions for one piece of work." action={machines.length ? { label: "New project", onPress: () => router.push("/new-project") } : undefined} />}
       />
       <Sheet open={cutOff && interrupted.length > 0} onClose={() => setCutOff(false)} title="Cut off by the restart" testID="interrupted-sheet">
         <View style={{ marginHorizontal: -16 }}>
