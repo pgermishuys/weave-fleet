@@ -21,12 +21,13 @@ import {
   SessionTabBar, StatusGlyph, Text, ToolBox, ToolRow, UserBubble, type GlyphStatus, type SessionTab,
 } from "~/kit";
 import { runningCount, SessionLineage } from "~/ui/session-lineage";
+import { SessionUsage } from "~/ui/session-usage";
 import { useTheme } from "~/theme";
 
 const GLYPH: Record<HeaderTone, GlyphStatus> = { working: "working", "needs-you": "needs-you", finished: "done", error: "error", unreachable: "idle", idle: "idle" };
 const TOOL = { read: "read", edit: "edit", run: "bash", search: "search", other: "other" } as const;
 /** The session's views, in the bar's order. */
-type View_ = "chat" | "canvas" | "sessions";
+type View_ = "chat" | "canvas" | "usage" | "sessions";
 
 /** How close to the newest message the conversation still follows new ones (the web client's SCROLL_BOTTOM_THRESHOLD). */
 const FOLLOW_THRESHOLD = 80;
@@ -122,6 +123,7 @@ export default function Session() {
   const tabs: SessionTab<View_>[] = [
     { value: "chat", label: "Chat", icon: "sessions" },
     { value: "canvas", label: "Canvas", icon: "page", badge: newPages || undefined, badgeTone: "accent" },
+    { value: "usage", label: "Usage", icon: "chart" },
     { value: "sessions", label: "Sessions", icon: "tree", badge: running || undefined, badgeTone: "running" },
   ];
   const openPage = (page: SessionPage) => router.push({ pathname: "/page/[machine]/[session]", params: { machine, session: id, key: page.key } });
@@ -216,6 +218,8 @@ export default function Session() {
             ) : null}
           </ScrollView>
         )
+      ) : view === "usage" ? (
+        <SessionUsage machineId={machine} sessionId={id} item={sessions.find((s) => s.session.id === id)} context={state?.context ?? null} messages={messages} />
       ) : view === "sessions" ? (
         <SessionLineage machineId={machine} sessionId={id} sessions={sessions} work={work} now={now} />
       ) : (

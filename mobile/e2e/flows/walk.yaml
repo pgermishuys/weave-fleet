@@ -206,6 +206,12 @@ appId: io.tryweave.fleet
     timeout: 10000
 - takeScreenshot: 10-sessions
 - tapOn:
+    id: "view-usage"
+- extendedWaitUntil:
+    visible: "Your messages"
+    timeout: 10000
+- takeScreenshot: 10a-usage
+- tapOn:
     id: "view-chat"
 - retry:
     maxRetries: 3
