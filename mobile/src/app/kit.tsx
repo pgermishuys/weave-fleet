@@ -4,7 +4,7 @@ import { Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   AddressList, NoFleetYet, PairWarningView, ReachNoteView, Button, Card, Chip, Composer, EmptyState, FleetMark, glyphStatusOf, InterruptedCard, InterruptionBanner, Markdown, ModelChip, Notice, OptionRow, PageCard, PageChoiceBar, PagePickCard,
-  PageReplyBar, PageRow, PermissionCard, Pill, QuestionCard, RouteLine, SearchField, SectionHeader, Segments, SessionRow, Sheet, StatusGlyph, Text,
+  PageReplyBar, PageRow, PermissionCard, Pill, ProjectRow, QuestionCard, RouteLine, SearchField, SectionHeader, Segments, SessionGroup, SessionRow, SessionTabBar, Sheet, StatusGlyph, Text,
   ToolBox, ToolRow, UserBubble, WhereLine, type GlyphStatus,
 } from "~/kit";
 import { moveAddress, type MachineAddress } from "~/fleet/routes-core";
@@ -68,6 +68,7 @@ function Gallery({ override, setOverride }: { override: Scheme | null; setOverri
   const [text, setText] = useState("Add a retry budget to the webhooks");
   const [sheet, setSheet] = useState(false);
   const [segment, setSegment] = useState<"changes" | "pages">("pages");
+  const [sessionView, setSessionView] = useState<"chat" | "canvas" | "terminal" | "usage" | "sessions">("chat");
   const [addresses, setAddresses] = useState(ADDRESSES);
   const noop = () => {};
   const variants = ["primary", "secondary", "ghost", "danger"] as const;
@@ -213,6 +214,42 @@ function Gallery({ override, setOverride }: { override: Scheme | null; setOverri
             <SessionRow title="Paginate the audit log" detail="#608 checks passed" status="done" age="1h" machine="hangar" onPress={noop} />
             <SessionRow title="Rename the shuttle config keys" status="idle" age="3h" machine="falcon" onPress={noop} />
             <SessionRow title="Upgrade the queue client" detail="Stopped with an error" status="error" age="1d" onPress={noop} />
+          </View>
+        </Section>
+
+        <Section label="Projects">
+          <View style={{ marginHorizontal: -16 }}>
+            <ProjectRow name="Payments" needsYou={1} working={2} age="2m" onPress={noop} />
+            <ProjectRow name="Ledger export" working={1} age="40m" machine="falcon" onPress={noop} />
+            <ProjectRow name="Scratch" age="3d" onPress={noop} />
+            <ProjectRow name="Marketing site" onPress={noop} />
+          </View>
+        </Section>
+
+        <Section label="A session and what it started">
+          <View style={{ marginHorizontal: -16 }}>
+            <SessionGroup hidden={9} onMore={noop}>
+              <SessionRow title="Release train, week 50" detail="ops" status="working" age="5d" tag="14 started · 1 fork" onPress={noop} />
+              <SessionRow title="Fix the burst window in the limiter" status="working" age="2m" depth={1} running={3} onPress={noop} />
+              <SessionRow title="Run the limiter's load test" status="done" age="20m" depth={2} onPress={noop} />
+              <SessionRow title="Add a retry budget to webhooks" status="needs-you" age="9m" depth={1} running={1} onPress={noop} />
+              <SessionRow title="Paginate the audit log" status="idle" age="3h" depth={1} tag="fork" onPress={noop} />
+            </SessionGroup>
+          </View>
+        </Section>
+
+        <Section label="Session bar">
+          <View style={{ marginHorizontal: -16 }}>
+            <SessionTabBar
+              value={sessionView} onChange={setSessionView}
+              tabs={[
+                { value: "chat", label: "Chat", icon: "sessions" },
+                { value: "canvas", label: "Canvas", icon: "page", badge: 2, badgeTone: "accent" },
+                { value: "terminal", label: "Terminal", icon: "terminal" },
+                { value: "usage", label: "Usage", icon: "chart" },
+                { value: "sessions", label: "Sessions", icon: "tree", badge: 3, badgeTone: "running" },
+              ]}
+            />
           </View>
         </Section>
 

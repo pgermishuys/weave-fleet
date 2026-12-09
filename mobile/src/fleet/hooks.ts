@@ -1,5 +1,5 @@
 // React side of the fleet modules: the app-wide manager, foreground/background, and the session stream.
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 import { foregroundChange } from "~/fleet/foreground-core";
 import { applyDomainEvent, createSessionStreamState, type SessionStreamState } from "@fleet/lib/domain-event-reducer";
@@ -9,6 +9,8 @@ import { FleetManager } from "~/fleet/manager";
 import { machines, storage } from "~/fleet/machines";
 import { Roster } from "~/fleet/your-fleet-core";
 import { applyCanvasEvent, pagesFromCanvases, type SessionPage } from "~/fleet/pages";
+import { inProject, NO_PROJECT } from "~/fleet/projects-core";
+import type { SessionListItem } from "~/fleet/api";
 
 export const manager = new FleetManager(machines, undefined, undefined, new Roster(storage));
 
@@ -125,4 +127,39 @@ export function useSessionPages(machineId: string, sessionId: string) {
 export function useSessionInterruption(machineId: string, sessionId: string) {
   useFleet();
   return manager.interruptionOf(machineId, sessionId);
+}
+
+/**
+ * One project's sessions on one machine: read from the machine (more than the newest 100 the app keeps across projects),
+ * read again whenever the app reads its lists again, and kept live in between from those lists (a status change moves a
+ * session between Needs you, Working and Recent at once).
+ */
+export function useProjectSessions(machineId: string, projectId: string) {
+  const { listVersion } = useFleet();
+  const [read, setRead] = useState<SessionListItem[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    const api = manager.apiFor(machineId);
+    if (!api) return;
+    let current = true;
+    const fetch = projectId === NO_PROJECT ? Promise.resolve(null) : api.projectSessions(projectId);
+    void fetch.then((items) => {
+      if (!current) return;
+      setRead(items);
+      setError(null);
+    }).catch((e: unknown) => {
+      if (current) setError(e instanceof Error ? e.message : String(e));
+    });
+    return () => { current = false; };
+  }, [machineId, projectId, listVersion]);
+  const live = manager.itemsOf(machineId);
+  const items = useMemo(() => {
+    const byId = new Map(live.map((item) => [item.session.id, item]));
+    // The newest sessions are in the app's own list, which events keep current: use those, add the older ones read here.
+    const merged = new Map<string, SessionListItem>();
+    for (const item of live) if (inProject(item, projectId)) merged.set(item.session.id, item);
+    for (const item of read ?? []) if (!merged.has(item.session.id) && !byId.has(item.session.id)) merged.set(item.session.id, item);
+    return [...merged.values()];
+  }, [live, read, projectId]);
+  return { items, loading: read === null && projectId !== NO_PROJECT && !error, error };
 }

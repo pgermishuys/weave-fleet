@@ -5,6 +5,7 @@ import type { PermissionAsk } from "@fleet/composables/use-session-permissions";
 import type { ServerCanvasSnapshot } from "@fleet/lib/server-canvas";
 import type { Machine } from "~/fleet/machines-core";
 import type { Grant, ListedMachine } from "~/fleet/your-fleet-core";
+import type { ProjectSummary } from "~/fleet/projects-core";
 
 export type { SessionListItem, PermissionAsk };
 
@@ -53,6 +54,10 @@ export function machineApi(machine: Pick<Machine, "baseUrl" | "token">, onSigned
 
   return {
     sessions: () => request<SessionListItem[]>("/api/sessions?limit=100&offset=0"),
+    /** One project's sessions, newest first: the project screen reads more of them than the newest 100 across projects. */
+    projectSessions: (projectId: string) => request<SessionListItem[]>(`/api/sessions?limit=300&offset=0&projectId=${id(projectId)}`),
+    /** The machine's projects, which name and order the Projects screen's rows. */
+    projects: () => request<ProjectSummary[]>("/api/projects"),
     prompt: (sessionId: string, text: string) =>
       post(`/api/sessions/${id(sessionId)}/prompt`, {
         text, agent: null, model: null, attachments: null, userMessageId: null, effort: null,

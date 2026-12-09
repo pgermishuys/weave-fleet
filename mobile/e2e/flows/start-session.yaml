@@ -63,7 +63,7 @@ appId: io.tryweave.fleet
     timeout: 240000
 - takeScreenshot: 25-started
 
-# Back goes to the list, not to an empty New session screen, and the session is on it.
+# Back goes to the projects, not to an empty New session screen, and the session is in Scratch (it has no project).
 - retry:
     maxRetries: 3
     commands:
@@ -73,7 +73,8 @@ appId: io.tryweave.fleet
           visible:
             id: "new-session"
           timeout: 10000
+- tapOn: "Scratch"
 - extendedWaitUntil:
     visible: ".*make the upload retry on a timeout.*"
     timeout: 30000
-- takeScreenshot: 26-list-with-new-session
+- takeScreenshot: 26-project-with-new-session

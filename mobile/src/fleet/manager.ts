@@ -1,7 +1,8 @@
 // Every paired machine's connection and session list, in one place. No React Native in here: the app tells it when it
 // goes to the background (`setForeground`), and hooks.ts reads it.
 import { interruptedEntries, interruptionOf, type InterruptedEntry, type Interruption } from "~/fleet/interruption-core";
-import { applySessionsEvent, sectionSessions, type SessionSection } from "~/fleet/session-list";
+import { applySessionsEvent, sectionSessions, type SessionEntry, type SessionSection } from "~/fleet/session-list";
+import { pinnedEntries, projectEntries, type ProjectEntry, type ProjectSummary } from "~/fleet/projects-core";
 import { machineApi, type MachineApi, type SessionListItem } from "~/fleet/api";
 import { MachineHub, type ConnectionState } from "~/fleet/hub";
 import { phoneTailnet, type PhoneTailnet } from "@fleet/lib/phone-reach";
@@ -31,6 +32,12 @@ export interface FleetSnapshot {
   /** This phone has reached a machine over Tailscale before, so the app is installed. */
   everOnTailnet: boolean;
   sections: SessionSection[];
+  /** Every machine's projects, the ones with something going on first. */
+  projects: ProjectEntry[];
+  /** Pinned sessions across machines, in pin order. */
+  pinned: SessionEntry[];
+  /** Bumped each time a machine's list is read again, so a project screen reading its own list reads it again too. */
+  listVersion: number;
   /** Sessions a restart cut off, on every machine. */
   interrupted: InterruptedEntry[];
   /** True until each machine has answered once. */
@@ -48,6 +55,8 @@ interface Conn {
   hub: MachineHub;
   api: MachineApi;
   items: SessionListItem[];
+  /** The machine's projects, or null before they've been read. */
+  projects: ProjectSummary[] | null;
   loaded: boolean;
   fetchTimer: ReturnType<typeof setTimeout> | null;
   /** Every minute while in front: learn the machine's addresses again, and look for a better one. */
@@ -66,11 +75,12 @@ export class FleetManager {
   private conns = new Map<string, Conn>();
   private listeners = new Set<() => void>();
   private foreground = true;
-  private cached: FleetSnapshot = { machines: [], tailnet: "unknown", everOnTailnet: false, sections: [], interrupted: [], loading: false, joined: [], wanting: [] };
+  private cached: FleetSnapshot = { machines: [], tailnet: "unknown", everOnTailnet: false, sections: [], projects: [], pinned: [], listVersion: 0, interrupted: [], loading: false, joined: [], wanting: [] };
   private joined: JoinedNotice[] = [];
   private wantingBy = new Map<string, WantingNotice[]>();
   private wantingDismissed = new Set<string>();
   private joining = new Set<string>();
+  private listVersion = 0;
 
   /** `probe` asks who answers at an address, `makeHub` opens a machine's hub; tests replace them. */
   constructor(
@@ -108,6 +118,7 @@ export class FleetManager {
       machine,
       route,
       items: [],
+      projects: null,
       loaded: false,
       fetchTimer: null,
       recheckTimer: null,
@@ -350,12 +361,16 @@ export class FleetManager {
   }
 
   async refetch(conn: Conn): Promise<void> {
-    try {
-      conn.items = await conn.api.sessions();
-    } catch {
+    const [items, projects] = await Promise.all([
       // A 401 already marked the machine signed out; otherwise the list stays as it was.
-    }
+      Promise.resolve().then(() => conn.api.sessions()).catch(() => null),
+      // Without its projects the rows still group by the names the sessions carry.
+      Promise.resolve().then(() => conn.api.projects()).catch(() => null),
+    ]);
+    if (items) conn.items = items;
+    if (projects) conn.projects = projects;
     conn.loaded = true;
+    this.listVersion += 1;
     this.publish();
   }
 
@@ -383,6 +398,11 @@ export class FleetManager {
 
   apiFor(machineId: string): MachineApi | undefined {
     return this.conns.get(machineId)?.api;
+  }
+
+  /** The machine's newest sessions as the list has them, kept live by the sessions topic. */
+  itemsOf(machineId: string): readonly SessionListItem[] {
+    return this.conns.get(machineId)?.items ?? [];
   }
 
   /**
@@ -424,6 +444,9 @@ export class FleetManager {
       interrupted: interruptedEntries(conns.map((c) => ({ machineId: c.machine.machineId, machineName: c.machine.machineName, items: c.items }))),
       machines: views,
       sections: sectionSessions(conns.map((c) => ({ machineId: c.machine.machineId, machineName: c.machine.machineName, items: c.items }))),
+      projects: projectEntries(conns.map((c) => ({ machineId: c.machine.machineId, machineName: c.machine.machineName, items: c.items, projects: c.projects }))),
+      pinned: pinnedEntries(conns.map((c) => ({ machineId: c.machine.machineId, machineName: c.machine.machineName, items: c.items }))),
+      listVersion: this.listVersion,
       joined: this.joined,
       wanting: [...new Map([...this.wantingBy.values()].flat().filter((w) => !this.wantingDismissed.has(w.machineId)).map((w) => [w.machineId, w])).values()],
       loading: conns.some((c) => !c.loaded && c.hub.state !== "signed-out" && c.hub.state !== "offline"),
