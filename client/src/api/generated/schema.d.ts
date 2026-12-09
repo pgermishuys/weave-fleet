@@ -901,6 +901,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sessions/{id}/context/breakdown": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetSessionContextBreakdown"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sessions/{id}/context": {
         parameters: {
             query?: never;
@@ -7096,6 +7112,24 @@ export interface components {
             at: string;
             afterCompaction: boolean;
         };
+        ContextBreakdown: {
+            sessionId: string;
+            /** Format: int32 */
+            used: number;
+            /** Format: int32 */
+            limit?: null | number;
+            /** Format: int32 */
+            compactsAt?: null | number;
+            /** Format: int32 */
+            free?: null | number;
+            parts: components["schemas"]["ContextBreakdownPart"][];
+        };
+        ContextBreakdownPart: {
+            key: string;
+            /** Format: int32 */
+            tokens: number;
+            estimated: boolean;
+        };
         SessionContextUsage: {
             sessionId: string;
             /** Format: int32 */
@@ -9845,6 +9879,28 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    GetSessionContextBreakdown: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContextBreakdown"];
+                };
             };
         };
     };

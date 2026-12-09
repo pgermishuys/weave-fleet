@@ -1,4 +1,5 @@
 import { flushPromises, mount } from "@vue/test-utils";
+import { createPinia, setActivePinia } from "pinia";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/api/client", () => ({
@@ -231,6 +232,95 @@ describe("ContextRing", () => {
     await flushPromises();
 
     expect(popover()?.querySelector('[data-testid="context-limits"]')).toBeNull();
+    wrapper.unmount();
+  });
+});
+
+describe("ContextRing breakdown", () => {
+  beforeEach(() => {
+    setActivePinia(createPinia());
+    _resetSessionContextForTesting();
+    resetHarnessUsageForTests();
+    mockApi.GET.mockReset();
+    seedSession();
+  });
+
+  afterEach(() => {
+    document.body.innerHTML = "";
+  });
+
+  const breakdown = {
+    sessionId: "s1",
+    used: 76_000,
+    limit: 200_000,
+    compactsAt: 167_000,
+    free: 124_000,
+    parts: [
+      { key: "setup", tokens: 40_000, estimated: true },
+      { key: "user", tokens: 4_000, estimated: true },
+      { key: "agent", tokens: 12_000, estimated: true },
+      { key: "tools", tokens: 20_000, estimated: true },
+      { key: "summary", tokens: 0, estimated: true },
+    ],
+  };
+
+  function answer(enabled: boolean, breakdownResponse: unknown = { data: breakdown, response: { ok: true, status: 200 } }): void {
+    mockApi.GET.mockImplementation((async (path: string) => {
+      if (path === "/api/preferences") return { data: enabled ? { ContextBreakdown: "true" } : {}, response: { ok: true } };
+      if (path === "/api/sessions/{id}/context/breakdown") return breakdownResponse;
+      return { data: [], response: { ok: true } };
+    }) as never);
+  }
+
+  async function openPopover() {
+    publish();
+    const wrapper = mountRing();
+    await flushPromises();
+    await wrapper.get('[data-testid="context-ring"]').trigger("click");
+    await flushPromises();
+    return wrapper;
+  }
+
+  const breakdownCalls = () => (mockApi.GET.mock.calls as unknown as unknown[][]).filter(([path]) => path === "/api/sessions/{id}/context/breakdown");
+
+  it("splits the context and says which figures are estimates, when the switch is on", async () => {
+    answer(true);
+    const wrapper = await openPopover();
+
+    const section = popover()?.querySelector('[data-testid="context-breakdown"]');
+    expect(section?.textContent).toContain("Setup");
+    expect(popover()?.querySelector('[data-testid="context-part-tools"]')?.textContent).toContain("about 20k");
+    expect(popover()?.querySelector('[data-testid="context-part-free"]')?.textContent).toContain("124k");
+    expect(popover()?.querySelector('[data-testid="context-part-summary"]')).toBeNull();
+    expect(section?.textContent).toContain("Figures marked about are Fleet's estimate. The total is the harness's own.");
+    expect(breakdownCalls()).toHaveLength(1);
+    wrapper.unmount();
+  });
+
+  it("is the popover as it was, and asks for nothing, when the switch is off", async () => {
+    answer(false);
+    const wrapper = await openPopover();
+
+    expect(popover()?.querySelector('[data-testid="context-breakdown"]')).toBeNull();
+    expect(breakdownCalls()).toHaveLength(0);
+    wrapper.unmount();
+  });
+
+  it("says there's no context yet when the server has nothing to split", async () => {
+    answer(true, { data: undefined, response: { ok: true, status: 204 } });
+    const wrapper = await openPopover();
+
+    expect(popover()?.querySelector('[data-testid="context-breakdown"]')?.textContent).toContain("No context yet");
+    wrapper.unmount();
+  });
+
+  it("offers Try again when it can't be loaded", async () => {
+    answer(true, { data: undefined, response: { ok: false, status: 500 } });
+    const wrapper = await openPopover();
+
+    const section = popover()?.querySelector('[data-testid="context-breakdown"]');
+    expect(section?.textContent).toContain("Couldn't load what fills the context.");
+    expect(section?.textContent).toContain("Try again");
     wrapper.unmount();
   });
 });

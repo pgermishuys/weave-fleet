@@ -7,6 +7,7 @@ import SettingSwitch from "@/components/settings/SettingSwitch.vue";
 import { usePreferenceSwitch } from "@/composables/use-preference-switch";
 import { useSettingsNav } from "@/composables/use-settings-nav";
 import { useWorkflowsFeature } from "@/composables/use-workflows-feature";
+import { CONTEXT_BREAKDOWN_PREFERENCE_KEY } from "@/lib/context-breakdown";
 import { JOBS_PREFERENCE_KEY } from "@/lib/jobs";
 import { MEMORY_PREFERENCE_KEY, MEMORY_SEARCH_PREFERENCE_KEY } from "@/lib/agent-memory";
 import { LIVE_MACHINES_PREFERENCE_KEY } from "@/lib/machines";
@@ -23,6 +24,7 @@ preferencesStore.ensureLoaded();
 
 const liveMachines = usePreferenceSwitch(LIVE_MACHINES_PREFERENCE_KEY);
 const jobs = usePreferenceSwitch(JOBS_PREFERENCE_KEY);
+const contextBreakdown = usePreferenceSwitch(CONTEXT_BREAKDOWN_PREFERENCE_KEY);
 const terminalSessions = usePreferenceSwitch(TERMINAL_SESSIONS_PREFERENCE_KEY);
 const missionControl = usePreferenceSwitch(MISSION_CONTROL_PREFERENCE_KEY);
 const memorySearch = usePreferenceSwitch(MEMORY_SEARCH_PREFERENCE_KEY);
@@ -99,6 +101,28 @@ function openRoute(path: string): void {
             aria-label="Show Claude Code sessions from a terminal"
             data-testid="terminal-sessions-switch"
             @click="terminalSessions.toggle"
+          />
+        </template>
+      </SettingRow>
+
+      <SettingRow
+        id="context-breakdown"
+        title="What fills the context"
+        summary="The context ring's popover splits the window into setup, messages, replies and tool results."
+        :adds="addsWhenOn(contextBreakdown.enabled.value, 'A breakdown in the context ring')"
+      >
+        <template #more>
+          Click the context ring by Send to see what fills it. The parts are Fleet's estimate from the conversation,
+          scaled to add up to the agent's own total. Off: the ring shows what it always has, and nothing is fetched.
+        </template>
+        <template #control>
+          <SettingSwitch
+            :checked="contextBreakdown.enabled.value"
+            :saving="contextBreakdown.saving.value"
+            :disabled="preferencesStore.isLoading || contextBreakdown.saving.value"
+            aria-label="Enable what fills the context"
+            data-testid="context-breakdown-switch"
+            @click="contextBreakdown.toggle"
           />
         </template>
       </SettingRow>

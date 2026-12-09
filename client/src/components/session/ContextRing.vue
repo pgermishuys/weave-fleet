@@ -13,6 +13,11 @@ import { useSessionsStore } from "@/stores/sessions";
 import { useHarnessUsageFor } from "@/composables/use-harness-usage";
 import { currentWindows, isNearLimit, percentLabel, resetLabel, windowLabel } from "@/lib/usage-limits";
 import { Spinner } from "@/components/ui/spinner";
+import ContextBreakdown from "@/components/session/ContextBreakdown.vue";
+import { CONTEXT_BREAKDOWN_PREFERENCE_KEY } from "@/lib/context-breakdown";
+import { useMachineTarget } from "@/lib/machine-target";
+import { usePreferencesStore } from "@/stores/preferences";
+import { usePreferenceSwitch } from "@/composables/use-preference-switch";
 
 /**
  * How full the session's context window is, by Send: a ring, with the percentage once it's three-quarters full. Click
@@ -40,6 +45,10 @@ const limits = computed(() => {
     tone: window.status === "rejected" ? "danger" : isNearLimit(window) ? "warn" : "ok",
   }));
 });
+
+// What fills the context: a section in the popover, behind the Labs switch.
+usePreferencesStore(useMachineTarget()).ensureLoaded();
+const breakdownSwitch = usePreferenceSwitch(CONTEXT_BREAKDOWN_PREFERENCE_KEY);
 
 const open = shallowRef(false);
 const hoveredTurn = shallowRef<number | null>(null);
@@ -291,6 +300,12 @@ const error = computed(() => requestError.value ?? context.value?.compactionErro
             />
           </div>
         </template>
+
+        <ContextBreakdown
+          v-if="breakdownSwitch.enabled.value && context.used !== null"
+          :session-id="sessionId"
+          :compacts-at-percent="compactsAtPercent"
+        />
 
         <dl
           v-if="splitCall || turnsLeft !== null || cost"
