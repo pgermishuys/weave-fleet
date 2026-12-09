@@ -29,7 +29,8 @@ link with `fleet node pair`, and the phone app takes that code.
   project, the ones with something waiting or working first. Each says how many sessions need you or are working.
   Sessions with no project are in **Scratch**.
 - **A project** lists the sessions you started, newest first. What an agent started from one (subagents, forks,
-  tasks) is nested in its card, with a line such as "4 started · 1 running"; the card shows five and **N more**.
+  tasks) is nested in its card, with a line such as "4 started · 1 fork"; the card shows five and **N more**.
+  **New session** at the top starts one in the project: on its machine, in the folder its newest session used.
 - **A session** has its own bar along the bottom in place of the app's tabs:
   - **Chat**: the conversation, and the composer or the agent's ask.
   - **Canvas**: the pages the agent showed, the newest first, with a count of the ones you haven't opened.

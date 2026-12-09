@@ -15,6 +15,18 @@ appId: io.tryweave.fleet
     visible: ".*Fix pagination off-by-one.*"
     timeout: 30000
 - takeScreenshot: 01a-project
+# A project's own New session starts in that project.
+- tapOn:
+    id: "project-new-session"
+- extendedWaitUntil:
+    visible: "In Scratch"
+    timeout: 10000
+- takeScreenshot: 01b-project-new-session
+- tapOn:
+    id: "new-back"
+- extendedWaitUntil:
+    visible: ".*Fix pagination off-by-one.*"
+    timeout: 10000
 
 - tapOn: ".*Fix pagination off-by-one.*"
 # It opens on the newest message: the first reply, or in the second walk the end of the first walk's long reply.

@@ -9,7 +9,7 @@ import { manager, useFleet, useProjectSessions } from "~/fleet/hooks";
 import { newPagesOf, pagesSeen, usePagesSeen } from "~/fleet/pages-seen";
 import { childrenSummary, projectSections, type ProjectGroup } from "~/fleet/projects-core";
 import { rowAge, rowDetail } from "~/fleet/session-list";
-import { EmptyState, Icon, SectionHeader, SessionGroup, SessionRow, StatusGlyph, Text, glyphStatusOf } from "~/kit";
+import { Button, EmptyState, Icon, SectionHeader, SessionGroup, SessionRow, StatusGlyph, Text, glyphStatusOf } from "~/kit";
 import { Heading, PanelPage } from "~/ui/page";
 import { useTheme } from "~/theme";
 
@@ -71,13 +71,17 @@ export default function Project() {
   return (
     <PanelPage
       bar={
-        <View style={{ paddingHorizontal: 8, paddingVertical: 2, flexDirection: "row", alignItems: "center" }}>
+        <View style={{ paddingHorizontal: 8, paddingRight: 18, paddingVertical: 2, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
           <Pressable testID="project-back" accessibilityRole="button" accessibilityLabel="Projects" hitSlop={8}
             onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))}
             style={{ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 2, paddingRight: 8 }}>
             <Icon name="back" size={20} color={color.accentText} />
             <Text size={14.5} weight="medium" tone="accent">Projects</Text>
           </Pressable>
+          <Button
+            label="New session" icon="plus" variant="primary" size="sm" testID="project-new-session"
+            onPress={() => router.push({ pathname: "/new", params: { machine, project, projectName: title } })}
+          />
         </View>
       }
     >
@@ -105,7 +109,7 @@ export default function Project() {
         refreshControl={<RefreshControl refreshing={refreshing} tintColor={color.muted} onRefresh={() => { setRefreshing(true); void manager.refresh().finally(() => setRefreshing(false)); }} />}
         renderSectionHeader={({ section }) => <SectionHeader label={section.label} count={section.data.length} />}
         renderItem={({ item }) => group(item)}
-        ListEmptyComponent={loading ? <Text tone="muted" style={{ padding: 16 }}>Loading…</Text> : <EmptyState title="No sessions yet" body="Sessions you start in this project show up here." />}
+        ListEmptyComponent={loading ? <Text tone="muted" style={{ padding: 16 }}>Loading…</Text> : <EmptyState title="No sessions yet" body="Sessions you start in this project show up here." action={{ label: "New session", onPress: () => router.push({ pathname: "/new", params: { machine, project, projectName: title } }) }} />}
       />
     </PanelPage>
   );
