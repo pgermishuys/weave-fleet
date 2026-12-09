@@ -1,6 +1,7 @@
 // One session, with its own bottom bar in place of the app's tabs. Chat: the conversation (the web client's reducer +
 // the phone's folded tool rows), and a dock that is the composer, or the agent's pending ask (permission, question, or
-// a pick on a page) when there is one. Canvas: the pages the agent showed. Sessions: what it started and runs.
+// a pick on a page) when there is one. Canvas: the pages the agent showed. Terminal: the session's shells. Usage: what
+// it cost and what fills its context. Sessions: what it started and runs.
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FlatList, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native";
@@ -21,13 +22,14 @@ import {
   SessionTabBar, StatusGlyph, Text, ToolBox, ToolRow, UserBubble, type GlyphStatus, type SessionTab,
 } from "~/kit";
 import { runningCount, SessionLineage } from "~/ui/session-lineage";
+import { SessionTerminal } from "~/ui/session-terminal";
 import { SessionUsage } from "~/ui/session-usage";
 import { useTheme } from "~/theme";
 
 const GLYPH: Record<HeaderTone, GlyphStatus> = { working: "working", "needs-you": "needs-you", finished: "done", error: "error", unreachable: "idle", idle: "idle" };
 const TOOL = { read: "read", edit: "edit", run: "bash", search: "search", other: "other" } as const;
 /** The session's views, in the bar's order. */
-type View_ = "chat" | "canvas" | "usage" | "sessions";
+type View_ = "chat" | "canvas" | "terminal" | "usage" | "sessions";
 
 /** How close to the newest message the conversation still follows new ones (the web client's SCROLL_BOTTOM_THRESHOLD). */
 const FOLLOW_THRESHOLD = 80;
@@ -123,6 +125,7 @@ export default function Session() {
   const tabs: SessionTab<View_>[] = [
     { value: "chat", label: "Chat", icon: "sessions" },
     { value: "canvas", label: "Canvas", icon: "page", badge: newPages || undefined, badgeTone: "accent" },
+    { value: "terminal", label: "Terminal", icon: "terminal" },
     { value: "usage", label: "Usage", icon: "chart" },
     { value: "sessions", label: "Sessions", icon: "tree", badge: running || undefined, badgeTone: "running" },
   ];
@@ -218,6 +221,8 @@ export default function Session() {
             ) : null}
           </ScrollView>
         )
+      ) : view === "terminal" ? (
+        <SessionTerminal machineId={machine} sessionId={id} />
       ) : view === "usage" ? (
         <SessionUsage machineId={machine} sessionId={id} item={sessions.find((s) => s.session.id === id)} context={state?.context ?? null} messages={messages} />
       ) : view === "sessions" ? (

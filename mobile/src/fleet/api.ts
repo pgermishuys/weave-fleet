@@ -4,6 +4,7 @@ import type { NewSessionRequest } from "@fleet/lib/new-session-request";
 import type { PermissionAsk } from "@fleet/composables/use-session-permissions";
 import type { ServerCanvasSnapshot } from "@fleet/lib/server-canvas";
 import type { ContextBreakdown } from "@fleet/lib/context-breakdown";
+import type { TerminalSummary } from "./terminal-core";
 import type { Machine } from "~/fleet/machines-core";
 import type { Grant, ListedMachine } from "~/fleet/your-fleet-core";
 import type { ProjectSummary } from "~/fleet/projects-core";
@@ -81,6 +82,12 @@ export function machineApi(machine: Pick<Machine, "baseUrl" | "token">, onSigned
     /** What fills the context; null when the machine can't say (a Fleet from before it could, or nothing in it yet). */
     contextBreakdown: (sessionId: string) =>
       request<ContextBreakdown | undefined>(`/api/sessions/${id(sessionId)}/context/breakdown`).then((b) => b ?? null).catch(() => null),
+    /** The session's terminals, oldest first; "Terminals are turned off." (404) when the machine has them off. */
+    terminals: (sessionId: string) => request<TerminalSummary[]>(`/api/sessions/${id(sessionId)}/terminals`),
+    /** Starts a shell in the session's folder, sized for the phone. */
+    openTerminal: (sessionId: string, cols: number, rows: number) => post<TerminalSummary>(`/api/sessions/${id(sessionId)}/terminals`, { cols, rows }),
+    /** Ends the shell and deletes its scrollback, on every screen that shows it. */
+    closeTerminal: (sessionId: string, terminalId: string) => request(`/api/sessions/${id(sessionId)}/terminals/${id(terminalId)}`, { method: "DELETE" }),
     canvases: (sessionId: string) => request<ServerCanvasSnapshot[]>(`/api/sessions/${id(sessionId)}/canvases`),
     /** Sends the pick made on a waiting page, as the desktop's bar under the page does. */
     sendPageChoice: (sessionId: string, callId: string, value: string, summary: string) =>

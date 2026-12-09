@@ -396,6 +396,11 @@ export class FleetManager {
     return this.conns.get(machineId)?.hub;
   }
 
+  /** Where the machine answers now and the phone's token there, for a socket the api doesn't make (a terminal's). */
+  routeOf(machineId: string): { baseUrl: string; token: string } | undefined {
+    return this.conns.get(machineId)?.route;
+  }
+
   apiFor(machineId: string): MachineApi | undefined {
     return this.conns.get(machineId)?.api;
   }

@@ -4,7 +4,7 @@ import { Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   AddressList, NoFleetYet, PairWarningView, ReachNoteView, Button, Card, Chip, Composer, EmptyState, FleetMark, glyphStatusOf, InterruptedCard, InterruptionBanner, Markdown, ModelChip, Notice, OptionRow, PageCard, PageChoiceBar, PagePickCard,
-  PageReplyBar, PageRow, PermissionCard, Pill, ProjectRow, QuestionCard, RouteLine, SearchField, SectionHeader, Segments, SessionGroup, SessionRow, SessionTabBar, Sheet, StatusGlyph, Text,
+  PageReplyBar, PageRow, PermissionCard, Pill, ProjectRow, QuestionCard, RouteLine, SearchField, SectionHeader, Segments, SessionGroup, SessionRow, SessionTabBar, Sheet, TerminalKeys, TerminalTabs, StatusGlyph, Text,
   ToolBox, ToolRow, UserBubble, WhereLine, type GlyphStatus,
 } from "~/kit";
 import { moveAddress, type MachineAddress } from "~/fleet/routes-core";
@@ -70,6 +70,8 @@ function Gallery({ override, setOverride }: { override: Scheme | null; setOverri
   const [segment, setSegment] = useState<"changes" | "pages">("pages");
   const [sessionView, setSessionView] = useState<"chat" | "canvas" | "terminal" | "usage" | "sessions">("chat");
   const [addresses, setAddresses] = useState(ADDRESSES);
+  const [terminal, setTerminal] = useState("t1");
+  const [ctrl, setCtrl] = useState(false);
   const noop = () => {};
   const variants = ["primary", "secondary", "ghost", "danger"] as const;
   const insets = useSafeAreaInsets();
@@ -250,6 +252,13 @@ function Gallery({ override, setOverride }: { override: Scheme | null; setOverri
                 { value: "sessions", label: "Sessions", icon: "tree", badge: 3, badgeTone: "running" },
               ]}
             />
+          </View>
+        </Section>
+
+        <Section label="Terminal">
+          <View style={{ marginHorizontal: -16 }}>
+            <TerminalTabs tabs={[{ id: "t1", title: "bash" }, { id: "t2", title: "bun run dev" }]} value={terminal} onChange={setTerminal} onNew={noop} onClose={noop} />
+            <TerminalKeys ctrl={ctrl} onCtrl={() => setCtrl((on) => !on)} onKey={noop} onSmaller={noop} onLarger={noop} />
           </View>
         </Section>
 
