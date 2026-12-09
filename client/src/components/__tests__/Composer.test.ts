@@ -1330,7 +1330,8 @@ describe("Composer big paste", () => {
   }
 
   async function mountWith(preferences: Record<string, string>) {
-    usePreferencesStore().preferences = preferences;
+    // The repeat-prompt check after a send is a fetch too; these tests count the uploads.
+    usePreferencesStore().preferences = { RepeatPromptHints: "false", ...preferences };
     const wrapper = mountComposer();
     await flushPromises();
     return wrapper;
@@ -1493,6 +1494,26 @@ describe("Composer big paste", () => {
 
     expect(event.defaultPrevented).toBe(false);
     expect(wrapper.find("[data-testid='paste-offer']").exists()).toBe(false);
+  });
+
+  it("after a send like earlier ones, shows the keep line, and typing takes it away", async () => {
+    fetchMock.mockImplementation(async (url: string) => new Response(JSON.stringify(String(url).includes("/api/prompts/repeats/check")
+      ? { match: { sessions: 2, since: "2026-11-28", text: "Review my changes for bugs, then run the tests", variables: [] } }
+      : saved), { status: 200, headers: { "Content-Type": "application/json" } }));
+    usePreferencesStore().preferences = {};
+    const wrapper = mountComposer();
+    await flushPromises();
+    await wrapper.get("[data-testid='prompt-input']").setValue("Review my changes for bugs, then run the tests");
+
+    await wrapper.get("[data-testid='prompt-send-button']").trigger("click");
+    await flushPromises();
+
+    const check = fetchMock.mock.calls.find(([url]) => String(url).includes("/api/prompts/repeats/check")) as unknown as [string, RequestInit];
+    expect(JSON.parse(String(check[1].body))).toEqual({ sessionId: "session-1", text: "Review my changes for bugs, then run the tests" });
+    expect(wrapper.get("[data-testid='repeat-prompt-hint']").text()).toContain("Like 2 earlier prompts");
+
+    await wrapper.get("[data-testid='prompt-input']").setValue("And");
+    expect(wrapper.find("[data-testid='repeat-prompt-hint']").exists()).toBe(false);
   });
 
   it("drops the offer when the prompt is sent", async () => {

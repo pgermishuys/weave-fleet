@@ -39,6 +39,17 @@ describe("GeneralSection", () => {
     expect(toggle.attributes("aria-checked")).toBe("false");
   });
 
+  it("suggests prompts to keep by default, and saves turning it off", async () => {
+    const wrapper = await mountSection();
+    const toggle = wrapper.get("[data-testid='repeat-prompts-switch']");
+    expect(toggle.attributes("aria-checked")).toBe("true");
+
+    await toggle.trigger("click");
+    await flushPromises();
+
+    expect(putMock).toHaveBeenCalledWith("/api/preferences/{key}", { params: { path: { key: "RepeatPromptHints" } }, body: { value: "false" } });
+  });
+
   it("has no Usage limits switch, and a status bar switch that is on until turned off", async () => {
     const wrapper = await mountSection();
     expect(wrapper.find("[data-testid='usage-limits-switch']").exists()).toBe(false);

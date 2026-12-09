@@ -51,7 +51,7 @@ import { findHashTrigger, parseGitHubRemote, removeTrigger } from "@/lib/github-
 import { forgetFileReferences, pickedFileTokens } from "@/lib/composer-references";
 import { forgetSessionReferences, sessionReferencesIn, textHasToken } from "@/lib/session-references";
 import { describeNewSession } from "@/lib/new-session-plan";
-import { FIX_A_BUG_WORKFLOW_ID, STARTERS_PREFERENCE_KEY, starterSelection, type TextStarter } from "@/lib/starters";
+import { FIX_A_BUG_WORKFLOW_ID, STARTERS_PREFERENCE_KEY, starterSelection } from "@/lib/starters";
 import {
   buildCreateSessionRequest,
   buildCreatedSessionRow,
@@ -850,7 +850,7 @@ const showStarters = computed(() => preferencesStore.hasFetched
 // Workflows run on this machine, so another machine's folder can't go to its Run box.
 const showWorkflowStarter = computed(() => isWorkflowsEnabled.value && target.isLive);
 
-function fillStarter(starter: TextStarter): void {
+function fillStarter(starter: { text: string }): void {
   const [start, end] = starterSelection(starter.text);
   message.value = starter.text;
   validationError.value = null;

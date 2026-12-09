@@ -305,6 +305,8 @@ public static class DependencyInjection
         services.AddScoped<IScheduledRetryRepository, ScheduledRetryRepository>();
         services.AddScoped<ISessionInterruptionRepository, SessionInterruptionRepository>();
         services.AddScoped<ITurnFileStatsRepository, TurnFileStatsRepository>();
+        services.AddScoped<WeaveFleet.Application.Prompts.IRepeatPromptIndex, RepeatPromptIndex>();
+        services.AddScoped<WeaveFleet.Application.Prompts.RepeatPromptDetector>();
         services.AddScoped<ITurnFileStatsSource, GitTurnFileStatsSource>();
         services.AddScoped<SessionInterruptions>();
         // Singleton: the sessions Fleet continues by itself after a restart, and the pace it does it at.
