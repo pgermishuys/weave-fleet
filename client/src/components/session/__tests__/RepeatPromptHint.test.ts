@@ -1,5 +1,6 @@
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
+import { markRaw } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import RepeatPromptHint from "@/components/session/RepeatPromptHint.vue";
 import { resetRepeatHints, useRepeatPrompt } from "@/composables/use-repeat-prompt";
@@ -17,8 +18,9 @@ const text = "Review my changes in … for bugs, then run the tests and fix what
 async function showMatch(compact = false) {
   const body = JSON.stringify({ match: { sessions: 3, since: "2026-11-28", text, variables: ["src/api"] } });
   fetchMock.mockImplementation(async () => new Response(body, { status: 200, headers: { "Content-Type": "application/json" } }));
+  // markRaw: mount() makes props deeply reactive, which would unwrap the composable's refs.
   const repeat = useRepeatPrompt("s3", liveTarget());
-  const view = mount(RepeatPromptHint, { props: { repeat, compact }, attachTo: document.body, global: { stubs: { teleport: false } } });
+  const view = mount(RepeatPromptHint, { props: { repeat: markRaw(repeat), compact }, attachTo: document.body, global: { stubs: { teleport: false } } });
   await flushPromises();
   await repeat.checkSent("Review my changes in src/api for bugs, then run the tests and fix what fails");
   await flushPromises();
