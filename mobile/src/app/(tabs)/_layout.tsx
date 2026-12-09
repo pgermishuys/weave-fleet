@@ -8,7 +8,7 @@ import { Icon, Text, type IconName } from "~/kit";
 import { useTheme } from "~/theme";
 
 const TABS: { name: string; href: "/" | "/workflows" | "/automations" | "/machines"; label: string; icon: IconName }[] = [
-  { name: "index", href: "/", label: "Sessions", icon: "sessions" },
+  { name: "index", href: "/", label: "Projects", icon: "folder" },
   { name: "workflows", href: "/workflows", label: "Workflows", icon: "workflows" },
   { name: "automations", href: "/automations", label: "Automations", icon: "automations" },
   { name: "machines", href: "/machines", label: "Machines", icon: "machines" },

@@ -25,7 +25,7 @@ link with `fleet node pair`, and the phone app takes that code.
 
 ## In the phone app
 
-- **Projects** is the first screen: what needs you on any machine at the top, then pinned sessions, then every
+- **Projects** is the first screen and the first tab: what needs you on any machine at the top, then pinned sessions, then every
   project, the ones with something waiting or working first. Each says how many sessions need you or are working.
   Sessions with no project are in **Scratch**. **New project** at the top makes one: a name, an optional description and, with
   more than one machine, the machine it goes on. It opens on the new project.

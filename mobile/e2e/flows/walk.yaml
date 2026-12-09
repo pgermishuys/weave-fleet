@@ -273,7 +273,7 @@ appId: io.tryweave.fleet
     visible: "Pair another machine"
     timeout: 30000
 - takeScreenshot: 13-machines
-- tapOn: "Sessions"
+- tapOn: "Projects"
 
 # The Kit, by long-pressing the Fleet mark. Not by its deep link: the first fleet:// link on iOS asks "Open in Fleet?",
 # and after Open the simulator sometimes holds the link for most of a minute before the app gets it.
