@@ -595,6 +595,14 @@ internal sealed partial class OpenCode2HarnessSession : IHarnessSession, IOpenCo
         await server.Client.CompactAsync(ResumeToken, ct).ConfigureAwait(false);
     }
 
+    /// <inheritdoc />
+    public async Task<ContextSplit?> GetContextSplitAsync(CancellationToken ct)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        var server = await AttachedServerAsync(ct).ConfigureAwait(false);
+        return await server.Client.GetContextSplitAsync(ResumeToken, ct).ConfigureAwait(false);
+    }
+
     /// <summary>
     /// Answers the form a question tool call asked with. <paramref name="requestId"/> is the tool call's id (what
     /// the question card knows) or the form's; <paramref name="answers"/> has the chosen labels, one list per question.

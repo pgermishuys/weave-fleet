@@ -7129,6 +7129,12 @@ export interface components {
             /** Format: int32 */
             tokens: number;
             estimated: boolean;
+            rows?: null | components["schemas"]["ContextBreakdownRow"][];
+        };
+        ContextBreakdownRow: {
+            name: string;
+            /** Format: int32 */
+            tokens: number;
         };
         SessionContextUsage: {
             sessionId: string;

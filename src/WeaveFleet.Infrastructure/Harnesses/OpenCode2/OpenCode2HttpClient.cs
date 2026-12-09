@@ -213,6 +213,40 @@ internal sealed partial class OpenCode2HttpClient(HttpClient http, HttpClient ev
         await EnsureSuccessAsync(response, "compact the session", ct).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// What fills the session's context, from V2's experimental <c>context/usage</c> (2.5.0 and later) and, for who wrote
+    /// the chat, <c>context/raw</c>. Null for a V2 without the route (404, 405) or that answers something else:
+    /// Fleet then estimates. A failed or unreadable answer is the same, so a change in an experimental route can't
+    /// break the popover.
+    /// </summary>
+    public async Task<ContextSplit?> GetContextSplitAsync(string sessionId, CancellationToken ct)
+    {
+        var id = Uri.EscapeDataString(sessionId);
+        using var usage = await GetJsonOrNullAsync($"api/experimental/session/{id}/context/usage?topItems=1", ct).ConfigureAwait(false);
+        if (usage is null)
+            return null;
+
+        // Only the roles are wanted, so the text stays out (the default).
+        using var raw = await GetJsonOrNullAsync($"api/experimental/session/{id}/context/raw", ct).ConfigureAwait(false);
+        return OpenCode2ContextSplits.From(usage.RootElement, raw?.RootElement);
+    }
+
+    private async Task<JsonDocument?> GetJsonOrNullAsync(string url, CancellationToken ct)
+    {
+        try
+        {
+            using var response = await http.GetAsync(url, ct).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode)
+                return null;
+            return await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false), cancellationToken: ct)
+                .ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or JsonException or TaskCanceledException && !ct.IsCancellationRequested)
+        {
+            return null;
+        }
+    }
+
     public async Task DeleteSessionAsync(string sessionId, CancellationToken ct)
     {
         using var response = await http.DeleteAsync($"api/session/{Uri.EscapeDataString(sessionId)}", ct).ConfigureAwait(false);

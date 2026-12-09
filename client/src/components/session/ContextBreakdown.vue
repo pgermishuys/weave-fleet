@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref } from "vue";
+import { ChevronRight } from "lucide-vue-next";
+import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorNote } from "@/components/ui/error-note";
 import { Spinner } from "@/components/ui/spinner";
 import { useContextBreakdown } from "@/composables/use-context-breakdown";
-import { contextSegments } from "@/lib/context-breakdown";
+import { contextBreakdownNote, contextSegments } from "@/lib/context-breakdown";
 import { formatTokens } from "@/lib/format";
 
 /**
@@ -16,10 +18,23 @@ const props = defineProps<{
   sessionId: string;
   /** Where the harness compacts, as a share of the window, for the tick. */
   compactsAtPercent: number | null;
+  /** The session's harness, for the note under the legend. */
+  harnessName?: string;
 }>();
 
 const { breakdown, isLoading, error, reload } = useContextBreakdown(() => props.sessionId);
 const segments = computed(() => (breakdown.value ? contextSegments(breakdown.value) : []));
+
+const note = computed(() => (breakdown.value ? contextBreakdownNote(breakdown.value, props.harnessName) : ""));
+
+/** The parts whose named rows are showing; Setup starts closed. */
+const open = ref(new Set<string>());
+
+function toggle(key: string): void {
+  const next = new Set(open.value);
+  if (!next.delete(key)) next.add(key);
+  open.value = next;
+}
 
 function size(tokens: number, estimated: boolean): string {
   return `${estimated ? "about " : ""}${formatTokens(tokens)}`;
@@ -85,21 +100,65 @@ function percentLabel(percent: number): string {
         <li
           v-for="segment in segments"
           :key="segment.key"
-          class="context-breakdown__row"
           :data-testid="`context-part-${segment.key}`"
         >
-          <span
-            class="context-breakdown__dot"
-            :data-part="segment.key"
-            aria-hidden="true"
-          />
-          <span class="context-breakdown__name">{{ segment.name }}</span>
-          <span class="context-breakdown__size">{{ size(segment.tokens, segment.estimated) }}</span>
-          <span class="context-breakdown__percent">{{ percentLabel(segment.percent) }}</span>
+          <Button
+            v-if="segment.rows.length"
+            variant="ghost"
+            class="context-breakdown__row context-breakdown__row--button"
+            :aria-expanded="open.has(segment.key)"
+            @click="toggle(segment.key)"
+          >
+            <span
+              class="context-breakdown__dot"
+              :data-part="segment.key"
+              aria-hidden="true"
+            />
+            <span class="context-breakdown__name">
+              {{ segment.name }}
+              <ChevronRight
+                class="context-breakdown__chevron"
+                :class="{ 'context-breakdown__chevron--open': open.has(segment.key) }"
+                aria-hidden="true"
+              />
+            </span>
+            <span class="context-breakdown__size">{{ size(segment.tokens, segment.estimated) }}</span>
+            <span class="context-breakdown__percent">{{ percentLabel(segment.percent) }}</span>
+          </Button>
+          <div
+            v-else
+            class="context-breakdown__row"
+          >
+            <span
+              class="context-breakdown__dot"
+              :data-part="segment.key"
+              aria-hidden="true"
+            />
+            <span class="context-breakdown__name">{{ segment.name }}</span>
+            <span class="context-breakdown__size">{{ size(segment.tokens, segment.estimated) }}</span>
+            <span class="context-breakdown__percent">{{ percentLabel(segment.percent) }}</span>
+          </div>
+          <ul
+            v-if="segment.rows.length && open.has(segment.key)"
+            class="context-breakdown__subrows"
+            :data-testid="`context-rows-${segment.key}`"
+          >
+            <li
+              v-for="row in segment.rows"
+              :key="row.name"
+              class="context-breakdown__subrow"
+            >
+              <span class="context-breakdown__name">{{ row.name }}</span>
+              <span class="context-breakdown__size">{{ formatTokens(row.tokens) }}</span>
+            </li>
+          </ul>
         </li>
       </ul>
-      <p class="context-breakdown__note">
-        Figures marked about are Fleet's estimate. The total is the harness's own.
+      <p
+        class="context-breakdown__note"
+        data-testid="context-breakdown-note"
+      >
+        {{ note }}
       </p>
     </template>
   </section>
@@ -173,6 +232,48 @@ function percentLabel(percent: number): string {
   grid-template-columns: 8px 1fr auto 34px;
   align-items: center;
   gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.context-breakdown__row--button {
+  display: grid;
+  width: 100%;
+  height: auto;
+  padding: 0;
+  font: inherit;
+  font-weight: inherit;
+  text-align: left;
+}
+
+.context-breakdown__chevron {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-left: 2px;
+  vertical-align: -2px;
+  color: var(--muted);
+  transition: transform var(--transition);
+}
+
+.context-breakdown__chevron--open {
+  transform: rotate(90deg);
+}
+
+.context-breakdown__subrows {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 5px 0 2px;
+  padding: 0 0 0 16px;
+  list-style: none;
+  font-size: 12px;
+}
+
+.context-breakdown__subrow {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
 

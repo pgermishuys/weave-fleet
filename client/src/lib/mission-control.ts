@@ -64,7 +64,7 @@ export interface TileGroup {
   tiles: Tile[];
 }
 
-const HARNESS_NAMES: Record<string, string> = {
+export const HARNESS_NAMES: Record<string, string> = {
   opencode: "OpenCode",
   opencode2: "OpenCode 2",
   "claude-code": "Claude Code",

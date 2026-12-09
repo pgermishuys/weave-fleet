@@ -92,6 +92,14 @@ public interface IHarnessSession : IAsyncDisposable
         => throw new NotSupportedException($"{HarnessType} sessions can't be compacted.");
 
     /// <summary>
+    /// What fills the session's context, as far as the harness itself can say (what OpenCode 2 and Claude Code count),
+    /// for the context ring's "What fills the context". Null when it can't: it has no such call, it's older than the
+    /// call, or nothing runs to ask. Fleet then estimates from the transcript. Never throws for a harness that can't.
+    /// </summary>
+    Task<ContextSplit?> GetContextSplitAsync(CancellationToken ct)
+        => Task.FromResult<ContextSplit?>(null);
+
+    /// <summary>
     /// Copies the conversation up to its last finished turn into a new harness session, for Fork and for a side
     /// conversation (<c>/btw</c>). A turn still running isn't copied: the fork would carry on with it. The session
     /// itself is left as it is. Null when the harness can't. Only for a harness with

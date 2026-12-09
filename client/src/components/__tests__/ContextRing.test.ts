@@ -323,4 +323,66 @@ describe("ContextRing breakdown", () => {
     expect(section?.textContent).toContain("Try again");
     wrapper.unmount();
   });
+
+  it("shows plain figures and says so when the harness gave every part", async () => {
+    answer(true, {
+      data: { ...breakdown, parts: breakdown.parts.map((part) => ({ ...part, estimated: false })) },
+      response: { ok: true, status: 200 },
+    });
+    const wrapper = await openPopover();
+    seedSession({}, 1.42, "opencode2");
+    await flushPromises();
+
+    const section = popover()?.querySelector('[data-testid="context-breakdown"]');
+    expect(popover()?.querySelector('[data-testid="context-part-tools"]')?.textContent).toContain("20k");
+    expect(popover()?.querySelector('[data-testid="context-part-tools"]')?.textContent).not.toContain("about");
+    expect(section?.textContent).toContain("Every part comes from OpenCode 2 itself.");
+    wrapper.unmount();
+  });
+
+  it("opens Setup into its named rows, and calls the figures it split about", async () => {
+    const rows = [
+      { name: "System prompt", tokens: 2_900 },
+      { name: "System tools", tokens: 8_800 },
+      { name: "Skills", tokens: 2_400 },
+    ];
+    answer(true, {
+      data: {
+        ...breakdown,
+        parts: breakdown.parts.map((part) => (part.key === "setup" ? { ...part, estimated: false, rows } : part)),
+      },
+      response: { ok: true, status: 200 },
+    });
+    const wrapper = await openPopover();
+    seedSession();
+    await flushPromises();
+
+    const setup = popover()!.querySelector<HTMLElement>('[data-testid="context-part-setup"]')!;
+    expect(setup.textContent).toContain("40k");
+    expect(setup.textContent).not.toContain("about");
+    expect(popover()?.querySelector('[data-testid="context-part-tools"]')?.textContent).toContain("about 20k");
+    expect(popover()?.querySelector('[data-testid="context-rows-setup"]')).toBeNull();
+    expect(popover()?.querySelector('[data-testid="context-breakdown-note"]')?.textContent)
+      .toBe("Setup comes from Claude Code. Figures marked about are Fleet's estimate; the total is Claude Code's own.");
+
+    setup.querySelector("button")!.click();
+    await flushPromises();
+    const list = popover()?.querySelector('[data-testid="context-rows-setup"]');
+    expect(list?.textContent).toContain("System prompt");
+    expect(list?.textContent).toContain("2.9k");
+    expect(list?.querySelectorAll("li")).toHaveLength(3);
+
+    setup.querySelector("button")!.click();
+    await flushPromises();
+    expect(popover()?.querySelector('[data-testid="context-rows-setup"]')).toBeNull();
+    wrapper.unmount();
+  });
+
+  it("has no toggle on a part with no named rows", async () => {
+    answer(true);
+    const wrapper = await openPopover();
+
+    expect(popover()?.querySelector('[data-testid="context-part-setup"] button')).toBeNull();
+    wrapper.unmount();
+  });
 });

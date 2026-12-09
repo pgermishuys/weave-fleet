@@ -2,6 +2,8 @@ extern alias FakeLlm;
 
 using FakeLlm::FakeLlmServer;
 using Microsoft.Extensions.DependencyInjection;
+using WeaveFleet.Application.Sessions;
+using WeaveFleet.Infrastructure.Users;
 using WeaveFleet.Domain.Entities;
 using WeaveFleet.Domain.Repositories;
 
@@ -45,6 +47,39 @@ public sealed partial class OpenCode2LiveTests
         compacted.CompactedAt.ShouldNotBeNull();
         compacted.Used.ShouldBeNull();
         compacted.Compacting.ShouldBeFalse();
+    }
+
+    [OpenCode2Fact]
+    public async Task What_fills_the_context_comes_from_V2_itself_and_adds_up_to_the_total()
+    {
+        const string ask = "Where is the logout page? (context breakdown)";
+        fleet.Answer(request => LlmRequest.Starts(request, ask)
+            ? new ScriptedLlmResponse { Text = "In client/src/pages/logout.vue.", InputTokens = 40_000, OutputTokens = 20 }
+            : null);
+
+        using var cts = new CancellationTokenSource(Timeout);
+        var id = await fleet.CreateSessionAsync(fleet.NewFolder("context-breakdown"), "Context breakdown", cts.Token);
+        var events = fleet.Watch(cts.Token, id);
+        await PromptAsync(id, ask, options: null, cts.Token);
+        await WaitForAsync(events, async () => await ContextOf(id) is { Used: > 0 } context ? context : null, cts.Token);
+
+        // V2 2.5.0's experimental context/usage and context/raw: named setup, and the chat split by who wrote it.
+        var harness = await fleet.HarnessSessionAsync(id, cts.Token);
+        var split = (await harness.GetContextSplitAsync(cts.Token)).ShouldNotBeNull();
+        split.Setup.ShouldNotBeEmpty();
+        split.Setup.ShouldContain(row => row.Name == "System prompt and tools" && row.Tokens > 0);
+        split.Parts.GetValueOrDefault("user").ShouldBeGreaterThan(0);
+
+        // What the popover gets: no part is Fleet's estimate, and they add up to the total V2's step reported.
+        using var user = BackgroundUserContext.BeginScope(OpenCode2LiveFleet.Owner);
+        using var scope = fleet.Services.CreateScope();
+        var breakdown = (await scope.ServiceProvider.GetRequiredService<SessionContextBreakdownReader>().GetAsync(id, cts.Token)).ShouldNotBeNull();
+        breakdown.Used.ShouldBe(40_020);
+        breakdown.Parts.Sum(part => part.Tokens).ShouldBe(40_020);
+        breakdown.Parts.ShouldAllBe(part => !part.Estimated);
+        // The reply of the step isn't in V2's buckets until the next prompt: the tokens they leave are the agent's.
+        breakdown.Parts.Single(part => part.Key == "agent").Tokens.ShouldBeGreaterThan(0);
+        breakdown.Parts.Single(part => part.Key == "setup").Rows.ShouldNotBeNull().ShouldNotBeEmpty();
     }
 
     /// <summary>V2 asks for a compaction's summary with its template.</summary>
