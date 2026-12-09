@@ -2,7 +2,7 @@
 // its sessions (p/[machine]/[project]).
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import { Pressable, RefreshControl, SectionList, View } from "react-native";
+import { Pressable, SectionList, View } from "react-native";
 import { manager, useFleet } from "~/fleet/hooks";
 import { newPagesOf, pagesSeen, usePagesSeen } from "~/fleet/pages-seen";
 import { joinedText, wantingText } from "~/fleet/your-fleet-core";
@@ -22,7 +22,6 @@ export default function Sessions() {
   const [cutOff, setCutOff] = useState(false);
   const [stopping, setStopping] = useState(false);
   const banner = interruptionBanner(interrupted);
-  const [refreshing, setRefreshing] = useState(false);
   const [now, setNow] = useState(Date.now());
   usePagesSeen();
   useEffect(() => {
@@ -91,7 +90,6 @@ export default function Sessions() {
           </View>
         ) : undefined}
         contentContainerStyle={{ paddingBottom: 24 }}
-        refreshControl={<RefreshControl refreshing={refreshing} tintColor={color.muted} onRefresh={() => { setRefreshing(true); void manager.refresh().finally(() => setRefreshing(false)); }} />}
         renderSectionHeader={({ section }) => <SectionHeader label={section.label} count={section.count} />}
         renderItem={({ item: row }) => row.kind === "session" ? (
           <SessionRow

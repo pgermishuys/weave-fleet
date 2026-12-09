@@ -2,7 +2,7 @@
 // started nested under it in a card.
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
-import { Pressable, RefreshControl, SectionList, View } from "react-native";
+import { Pressable, SectionList, View } from "react-native";
 import { lineageKindLabel } from "@fleet/lib/session-lineage";
 import type { SessionListItem } from "~/fleet/api";
 import { manager, useFleet, useProjectSessions } from "~/fleet/hooks";
@@ -20,10 +20,9 @@ export default function Project() {
   const { machine, project, name } = useLocalSearchParams<{ machine: string; project: string; name?: string }>();
   const { color } = useTheme();
   const { machines, projects } = useFleet();
-  const { items, loading, error } = useProjectSessions(machine, project);
+  const { items, loading, error, retry } = useProjectSessions(machine, project);
   const sections = useMemo(() => projectSections(items), [items]);
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
-  const [refreshing, setRefreshing] = useState(false);
   const [now, setNow] = useState(Date.now());
   usePagesSeen();
   useEffect(() => {
@@ -102,11 +101,15 @@ export default function Project() {
                 </View>
               ) : null}
             </View>
-            {error ? <Text size={13} tone="error">{error}</Text> : null}
+            {error ? (
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                <Text size={13} tone="error" style={{ flex: 1 }}>{error}</Text>
+                <Button testID="project-retry" label="Try again" variant="secondary" size="sm" onPress={retry} />
+              </View>
+            ) : null}
           </Heading>
         }
         contentContainerStyle={{ paddingBottom: 24 }}
-        refreshControl={<RefreshControl refreshing={refreshing} tintColor={color.muted} onRefresh={() => { setRefreshing(true); void manager.refresh().finally(() => setRefreshing(false)); }} />}
         renderSectionHeader={({ section }) => <SectionHeader label={section.label} count={section.data.length} />}
         renderItem={({ item }) => group(item)}
         ListEmptyComponent={loading ? <Text tone="muted" style={{ padding: 16 }}>Loading…</Text> : <EmptyState title="No sessions yet" body="Sessions you start in this project show up here." action={{ label: "New session", onPress: () => router.push({ pathname: "/new", params: { machine, project, projectName: title } }) }} />}

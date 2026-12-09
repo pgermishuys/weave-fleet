@@ -383,7 +383,7 @@ export class FleetManager {
     this.publish();
   }
 
-  /** Pull to refresh. */
+  /** Read every machine's lists again: after this phone made a session or a project, before its event lands. */
   async refresh(): Promise<void> {
     await Promise.all([...this.conns.values()].map((conn) => this.refetch(conn)));
   }

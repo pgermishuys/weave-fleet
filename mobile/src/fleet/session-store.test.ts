@@ -79,7 +79,7 @@ function setup(terminals: TerminalSummary[] = []) {
     terminals: async () => { calls.push("terminals"); return terminals; },
     openTerminal: async () => ({ id: "t2", title: "pwsh", status: "running", createdAt: "" }),
     closeTerminal: async () => undefined,
-    contextBreakdown: async () => null,
+    contextBreakdown: async () => { calls.push("breakdown"); return null; },
   };
   const frames: (() => void)[] = [];
   const store = new SessionStore("s1", () => hub, () => api, (run) => { frames.push(run); return () => {}; });
@@ -140,6 +140,22 @@ describe("SessionStore", () => {
     await tick();
     expect(calls.sort()).toEqual(["canvases", "permissions", "terminals"]);
     expect(store.snapshot().title).toBe("Fix the export");
+  });
+
+  test("a turn ending reads the context breakdown again, once Usage has read it", async () => {
+    const { store, calls, frames, send, snapshot } = setup();
+    store.subscribe(() => {});
+    snapshot({ session: { id: "s1", title: "t", status: "idle" }, messages: [], delegations: [], activityStatus: "idle", lastEventId: null, hasMore: false, cursor: null, isPartial: false });
+    const endTurn = async () => {
+      send({ type: "turn.ended", payload: { sessionId: "s1" } });
+      frames.splice(0).forEach((run) => run());
+      await tick();
+    };
+    await endTurn();
+    expect(calls.filter((c) => c === "breakdown")).toEqual([]);
+    await store.breakdown.load();
+    await endTurn();
+    expect(calls.filter((c) => c === "breakdown")).toEqual(["breakdown", "breakdown"]);
   });
 
   test("the view is the same object until something changes", () => {

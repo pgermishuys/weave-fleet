@@ -81,5 +81,6 @@ export function useProjectSessions(machineId: string, projectId: string) {
   const read = useResource(data?.projectSessions.get(projectId));
   const live = manager.itemsOf(machineId);
   const items = useMemo(() => mergeProjectItems(live, read.value ?? [], projectId), [live, read.value, projectId]);
-  return { items, loading: read.value === undefined && !read.error, error: read.error };
+  const retry = () => void data?.projectSessions.get(projectId).load();
+  return { items, loading: read.value === undefined && !read.error, error: read.error, retry };
 }

@@ -168,6 +168,8 @@ export class SessionStore {
     this.publish();
     // A status change may bring an ask or settle one.
     if (next.sessionStatus !== before) void this.permissions.load();
+    // A turn ending changes what fills the context window; Usage shows it without a pull.
+    if (events.some((e) => e.type === "turn.ended")) this.breakdown.refresh();
   }
 
   private makeView(): SessionView {

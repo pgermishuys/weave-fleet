@@ -1,7 +1,7 @@
 // A session's Usage view: what it has cost (a list-price estimate, as Analytics says), its tokens, how long it has run,
 // how full its context is and, when the machine can say, what fills it.
 import { useEffect, useState } from "react";
-import { RefreshControl, ScrollView, View } from "react-native";
+import { ScrollView, View } from "react-native";
 import { contextPercent, contextTone } from "@fleet/lib/context-usage";
 import { contextSegments, type ContextPartKey } from "@fleet/lib/context-breakdown";
 import type { AccumulatedMessage } from "@fleet/lib/client-types";
@@ -35,8 +35,7 @@ export function SessionUsage({ machineId, sessionId, item }: { machineId: string
   const context = stream?.context ?? null;
   const messages = stream?.messages ?? [];
   const breakdown = read.value ?? null;
-  const [refreshing, setRefreshing] = useState(false);
-  // Read again each time the view opens (and on pull), as the desktop reads it when its popover opens.
+  // Read again each time the view opens, as the desktop reads it when its popover opens; the store reads it again when a turn ends.
   useEffect(() => void store.breakdown.load(), [store]);
 
   const { ranMs, turns, modelId } = usageFromMessages(messages);
@@ -50,7 +49,6 @@ export function SessionUsage({ machineId, sessionId, item }: { machineId: string
   return (
     <ScrollView
       testID="usage" contentContainerStyle={{ padding: 12, gap: 10, paddingBottom: 24 }}
-      refreshControl={<RefreshControl refreshing={refreshing} tintColor={color.muted} onRefresh={() => { setRefreshing(true); void store.breakdown.load().finally(() => setRefreshing(false)); }} />}
     >
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
         <Stat label="Cost (list price)" value={item?.totalCost != null ? formatMoney(item.totalCost) : "—"} />
