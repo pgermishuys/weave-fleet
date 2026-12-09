@@ -6,7 +6,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorNote } from "@/components/ui/error-note";
 import { Spinner } from "@/components/ui/spinner";
 import { useContextBreakdown } from "@/composables/use-context-breakdown";
-import { contextBreakdownNote, contextSegments } from "@/lib/context-breakdown";
+import { contextBreakdownNote, contextSegments, type ContextBreakdownItem } from "@/lib/context-breakdown";
 import { formatTokens } from "@/lib/format";
 
 /**
@@ -20,6 +20,11 @@ const props = defineProps<{
   compactsAtPercent: number | null;
   /** The session's harness, for the note under the legend. */
   harnessName?: string;
+}>();
+
+const emit = defineEmits<{
+  /** An item was picked: the conversation should show its tool row. */
+  jump: [item: ContextBreakdownItem];
 }>();
 
 const { breakdown, isLoading, error, reload } = useContextBreakdown(() => props.sessionId);
@@ -154,6 +159,38 @@ function percentLabel(percent: number): string {
           </ul>
         </li>
       </ul>
+      <div
+        v-if="breakdown.items?.length"
+        class="context-breakdown__items"
+        data-testid="context-items"
+      >
+        <p class="context-breakdown__label">
+          Biggest items
+        </p>
+        <ul class="context-breakdown__list">
+          <li
+            v-for="item in breakdown.items"
+            :key="`${item.messageId}:${item.toolCallId}`"
+          >
+            <Button
+              variant="ghost"
+              class="context-breakdown__row context-breakdown__row--button context-breakdown__item"
+              data-testid="context-item"
+              :title="`Show it in the conversation: ${item.label}`"
+              @click="emit('jump', item)"
+            >
+              <span class="context-breakdown__name context-breakdown__item-label">
+                {{ item.label }}
+                <span
+                  v-if="item.count > 1"
+                  class="context-breakdown__count"
+                >×{{ item.count }}</span>
+              </span>
+              <span class="context-breakdown__size">{{ size(item.tokens, item.estimated) }}</span>
+            </Button>
+          </li>
+        </ul>
+      </div>
       <p
         class="context-breakdown__note"
         data-testid="context-breakdown-note"
@@ -294,6 +331,30 @@ function percentLabel(percent: number): string {
 
 .context-breakdown__percent {
   text-align: right;
+}
+
+.context-breakdown__items {
+  margin-top: 12px;
+}
+
+.context-breakdown__row.context-breakdown__item {
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: 3px 0;
+}
+
+.context-breakdown__item-label {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 11.5px;
+}
+
+.context-breakdown__count {
+  margin-left: 6px;
+  color: var(--muted);
 }
 
 .context-breakdown__note {

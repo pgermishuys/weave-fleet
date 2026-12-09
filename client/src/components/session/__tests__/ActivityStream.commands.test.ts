@@ -228,6 +228,24 @@ describe("ActivityStream answering commands", () => {
     expect(Element.prototype.scrollIntoView).toHaveBeenCalledTimes(2);
   });
 
+  it("show-message opens the folded turn that holds the tool call before it scrolls there", async () => {
+    await open();
+    stream.messages.value = [
+      message("m1", "user", "Rename the helper"),
+      message("m2", "assistant", "Renamed it", "call-rename"),
+      message("m3", "user", "Thanks"),
+      message("m4", "assistant", "You're welcome"),
+    ];
+    await nextTick();
+    const fold = () => wrapper.get('[data-testid="activity-stream"]').element.querySelector('[data-testid="turn-fold"]');
+    expect(fold()?.getAttribute("aria-expanded")).toBe("false");
+
+    await fire("show-message", { sessionId: "s1", messageId: "m2", toolCallId: "call-rename" });
+
+    expect(fold()?.getAttribute("aria-expanded")).toBe("true");
+    expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
+  });
+
   it("stops answering once it is unmounted", async () => {
     await open();
     wrapper.unmount();

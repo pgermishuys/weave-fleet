@@ -162,4 +162,90 @@ public sealed class SessionContextBreakdownTests
 
         Part(breakdown, "setup").Rows.ShouldBeNull();
     }
+
+    private static ToolUsePart Call(string name, string argsJson, int outputCharacters, string callId, string? partId = null) =>
+        new(callId, name, JsonDocument.Parse(argsJson).RootElement, ToolUseState.Completed)
+        {
+            PartId = partId,
+            Output = JsonDocument.Parse(JsonSerializer.Serialize(new string('o', outputCharacters))).RootElement,
+        };
+
+    private static HarnessMessage MessageWithId(string id, params MessagePart[] parts) =>
+        new() { Id = id, Role = "assistant", Parts = parts, Timestamp = DateTimeOffset.UnixEpoch };
+
+    [Fact]
+    public void The_biggest_items_are_ranked_and_a_call_that_came_back_is_one_item_with_a_count()
+    {
+        var messages = new[]
+        {
+            MessageWithId("m1", Call("Read", """{"path":"src/orders/ledger.ts"}""", 8_000, "c1")),
+            MessageWithId("m2", Call("bash", """{"command":"bun test orders"}""", 2_000, "c2"), Call("grep", """{"pattern":"TODO"}""", 400, "c3")),
+            MessageWithId("m3", Call("read", """{"path":"src/orders/ledger.ts"}""", 4_000, "c4")),
+        };
+
+        var breakdown = SessionContextBreakdownEstimator.Estimate("s1", 100_000, 200_000, null, messages);
+
+        var items = breakdown.Items.ShouldNotBeNull();
+        items.Select(i => i.Label).ShouldBe(["read src/orders/ledger.ts", "bash bun test orders", "grep TODO"]);
+        items[0].Count.ShouldBe(2);
+        items[0].Tokens.ShouldBeGreaterThan(items[1].Tokens);
+        items[0].MessageId.ShouldBe("m1");
+        items[0].ToolCallId.ShouldBe("c1");
+        items.ShouldAllBe(i => i.Estimated);
+        items.Sum(i => i.Tokens).ShouldBeLessThanOrEqualTo(Tokens(breakdown, "tools"));
+    }
+
+    [Fact]
+    public void Only_five_items_are_listed_and_only_what_follows_the_last_compaction()
+    {
+        var messages = new List<HarnessMessage> { MessageWithId("old", Call("read", """{"path":"old.ts"}""", 90_000, "x")), MessageWithId("c", new CompactionPart(Summary: "s")) };
+        for (var i = 0; i < 7; i++)
+            messages.Add(MessageWithId($"m{i}", Call("read", $$"""{"path":"f{{i}}.ts"}""", 1_000 + i * 100, $"c{i}")));
+
+        var breakdown = SessionContextBreakdownEstimator.Estimate("s1", 50_000, null, null, messages);
+
+        breakdown.Items!.Count.ShouldBe(5);
+        breakdown.Items.ShouldNotContain(i => i.Label.Contains("old.ts"));
+        breakdown.Items[0].Label.ShouldBe("read f6.ts");
+    }
+
+    [Fact]
+    public void An_item_the_harness_measured_is_exact_and_one_it_didnt_stays_about()
+    {
+        var messages = new[]
+        {
+            MessageWithId("m1", Call("read", """{"path":"a.ts"}""", 4_000, "c1", "prt_1"), Call("read", """{"path":"b.ts"}""", 4_000, "c2", "prt_2")),
+        };
+        var split = new ContextSplit
+        {
+            Parts = new Dictionary<string, int> { ["tools"] = 2_500 },
+            Items = [new ContextSplitItem("m1", "prt_1", 1_800)],
+        };
+
+        var breakdown = SessionContextBreakdownEstimator.Estimate("s1", 5_000, null, null, messages, split);
+
+        var exact = breakdown.Items.ShouldNotBeNull().Single(i => i.Label == "read a.ts");
+        exact.Tokens.ShouldBe(1_800);
+        exact.Estimated.ShouldBeFalse();
+        breakdown.Items!.Single(i => i.Label == "read b.ts").Estimated.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void A_session_without_tool_calls_has_no_items()
+    {
+        SessionContextBreakdownEstimator.Estimate("s1", 100, null, null, [Message("user", new TextPart("hi"))]).Items.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void The_cache_answers_while_the_version_is_the_same_and_forgets_it_when_it_moves()
+    {
+        var cache = new SessionContextBreakdownCache();
+        var breakdown = SessionContextBreakdownEstimator.Estimate("s1", 100, null, null, []);
+
+        cache.Set("s1", "v1", breakdown);
+
+        cache.TryGet("s1", "v1").ShouldBeSameAs(breakdown);
+        cache.TryGet("s1", "v2").ShouldBeNull();
+        cache.TryGet("other", "v1").ShouldBeNull();
+    }
 }

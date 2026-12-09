@@ -42,6 +42,24 @@ public sealed class OpenCode2ContextSplitsTests
     }
 
     [Fact]
+    public void Items_that_name_their_message_part_are_kept_with_their_exact_size()
+    {
+        const string usage = """
+            {"data":{"buckets":[
+              {"id":"files","tokens":4000,"count":2,"items":[
+                {"label":"read src/a.ts","tokens":3000,"ref":{"kind":"part","messageID":"msg_1","partID":"prt_1","toolName":"read"}},
+                {"label":"no ref","tokens":500},
+                {"label":"empty","tokens":0,"ref":{"messageID":"msg_2","partID":"prt_2"}}]},
+              {"id":"baseline","tokens":2000,"count":1,"items":[{"label":"x","tokens":900,"ref":{"messageID":"msg_9","partID":"prt_9"}}]}
+            ]}}
+            """;
+
+        var split = OpenCode2ContextSplits.From(Json(usage), null).ShouldNotBeNull();
+
+        split.Items.ShouldBe([new Domain.Harnesses.ContextSplitItem("msg_1", "prt_1", 3_000)]);
+    }
+
+    [Fact]
     public void Without_the_raw_parts_a_chat_cant_be_told_apart_so_the_split_is_left_to_the_estimate()
     {
         OpenCode2ContextSplits.From(Json(Usage), null).ShouldBeNull();

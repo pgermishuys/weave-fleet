@@ -7123,6 +7123,17 @@ export interface components {
             /** Format: int32 */
             free?: null | number;
             parts: components["schemas"]["ContextBreakdownPart"][];
+            items?: null | components["schemas"]["ContextBreakdownItem"][];
+        };
+        ContextBreakdownItem: {
+            label: string;
+            /** Format: int32 */
+            tokens: number;
+            estimated: boolean;
+            /** Format: int32 */
+            count: number;
+            messageId: string;
+            toolCallId: string;
         };
         ContextBreakdownPart: {
             key: string;

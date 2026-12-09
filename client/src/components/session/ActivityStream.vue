@@ -540,13 +540,17 @@ function handleExportRawMessagesCommand(): void {
 
 function handleShowMessageCommand(detail: { messageId?: string; toolCallId?: string }): void {
   const toolCallId = detail.toolCallId;
-  const messageId = detail.messageId ?? (toolCallId
+  const messageId = (toolCallId
     ? stream.messages.value.find((message) => message.parts.some((part) => part.type === "tool" && part.callId === toolCallId))?.messageId
-    : undefined);
+    : undefined) ?? detail.messageId;
 
   if (!messageId) {
     return;
   }
+
+  // A message inside a folded turn is only there once the turn is open.
+  const turnId = turnIdsOf(mergedMessages.value).get(messageId);
+  if (turnId && !openTurns.value.has(turnId)) toggleTurn(turnId);
 
   void nextTick(() => showMessage(messageId));
 }

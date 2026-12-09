@@ -13,6 +13,7 @@ import { resetHarnessUsageForTests } from "@/composables/use-harness-usage";
 import { toContextUsage } from "@/lib/context-usage";
 import { useSessionsStore } from "@/stores/sessions";
 import { formatWhen } from "@/lib/format";
+import { sessionCommands } from "@/lib/session-commands";
 
 const mockApi = vi.mocked(api);
 
@@ -383,6 +384,51 @@ describe("ContextRing breakdown", () => {
     const wrapper = await openPopover();
 
     expect(popover()?.querySelector('[data-testid="context-part-setup"] button')).toBeNull();
+    wrapper.unmount();
+  });
+
+  const withItems = {
+    ...breakdown,
+    items: [
+      { label: "read src/orders/ledger.ts", tokens: 18_000, estimated: true, count: 2, messageId: "m7", toolCallId: "call-ledger" },
+      { label: "bash bun test orders", tokens: 3_100, estimated: false, count: 1, messageId: "m9", toolCallId: "call-test" },
+    ],
+  };
+
+  it("lists the biggest items with their sizes, a count for repeats, and says which are about", async () => {
+    answer(true, { data: withItems, response: { ok: true, status: 200 } });
+    const wrapper = await openPopover();
+
+    const items = [...popover()!.querySelectorAll('[data-testid="context-item"]')];
+    expect(items).toHaveLength(2);
+    expect(items[0]!.textContent).toContain("read src/orders/ledger.ts");
+    expect(items[0]!.textContent).toContain("×2");
+    expect(items[0]!.textContent).toContain("about 18k");
+    expect(items[1]!.textContent).toContain("3.1k");
+    expect(items[1]!.textContent).not.toContain("about");
+    wrapper.unmount();
+  });
+
+  it("shows no list when the breakdown has no items", async () => {
+    answer(true);
+    const wrapper = await openPopover();
+
+    expect(popover()?.querySelector('[data-testid="context-items"]')).toBeNull();
+    wrapper.unmount();
+  });
+
+  it("picking an item closes the popover and asks this session's conversation to show its tool row", async () => {
+    const showMessage = vi.fn();
+    const stop = sessionCommands.contribute("test", [{ sessionId: "s1", handlers: { "show-message": showMessage } }]);
+    answer(true, { data: withItems, response: { ok: true, status: 200 } });
+    const wrapper = await openPopover();
+
+    popover()!.querySelector<HTMLButtonElement>('[data-testid="context-item"]')!.click();
+    await flushPromises();
+
+    expect(showMessage).toHaveBeenCalledExactlyOnceWith({ messageId: "m7", toolCallId: "call-ledger" });
+    expect(popover()).toBeNull();
+    stop();
     wrapper.unmount();
   });
 });

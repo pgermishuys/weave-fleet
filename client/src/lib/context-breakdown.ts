@@ -22,6 +22,17 @@ export interface ContextBreakdownPart {
   rows?: ContextBreakdownRow[] | null;
 }
 
+/** One of the biggest tool results in the context; `count` above 1 means the same call came back that many times. */
+export interface ContextBreakdownItem {
+  label: string;
+  tokens: number;
+  estimated: boolean;
+  count: number;
+  /** The message and tool call the jump goes to. */
+  messageId: string;
+  toolCallId: string;
+}
+
 export interface ContextBreakdown {
   sessionId: string;
   used: number;
@@ -29,6 +40,7 @@ export interface ContextBreakdown {
   compactsAt?: number | null;
   free?: number | null;
   parts: ContextBreakdownPart[];
+  items?: ContextBreakdownItem[] | null;
 }
 
 export const CONTEXT_PART_NAMES: Record<ContextPartKey, string> = {

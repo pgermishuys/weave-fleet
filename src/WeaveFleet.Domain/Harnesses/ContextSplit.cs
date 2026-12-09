@@ -23,7 +23,13 @@ public sealed record ContextSplit
     /// or a reserve): <c>setup</c> or <c>agent</c>.
     /// </summary>
     public string Remainder { get; init; } = "setup";
+
+    /// <summary>The biggest single things the harness measured (a tool result, an attachment), each by the message part it is.</summary>
+    public IReadOnlyList<ContextSplitItem> Items { get; init; } = [];
 }
+
+/// <summary>One thing the harness measured exactly, found in the transcript by <see cref="PartId"/> (or its message).</summary>
+public sealed record ContextSplitItem(string? MessageId, string? PartId, int Tokens);
 
 /// <summary>One named piece of a session's setup, such as "System prompt" or "MCP tools".</summary>
 public sealed record ContextSetupRow(string Name, int Tokens);

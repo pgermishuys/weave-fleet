@@ -15,7 +15,8 @@ import { currentWindows, isNearLimit, percentLabel, resetLabel, windowLabel } fr
 import { Spinner } from "@/components/ui/spinner";
 import ContextBreakdown from "@/components/session/ContextBreakdown.vue";
 import { HARNESS_NAMES } from "@/lib/mission-control";
-import { CONTEXT_BREAKDOWN_PREFERENCE_KEY } from "@/lib/context-breakdown";
+import { CONTEXT_BREAKDOWN_PREFERENCE_KEY, type ContextBreakdownItem } from "@/lib/context-breakdown";
+import { runSessionCommand } from "@/lib/session-commands";
 import { useMachineTarget } from "@/lib/machine-target";
 import { usePreferencesStore } from "@/stores/preferences";
 import { usePreferenceSwitch } from "@/composables/use-preference-switch";
@@ -170,6 +171,12 @@ const compactHint = computed(() =>
     ? "The agent compacts on its own when it gets close."
     : "Compacting summarises earlier turns so the agent can keep going.",
 );
+/** An item in the list: close the popover and show its tool row in the conversation. */
+function jumpToItem(item: ContextBreakdownItem): void {
+  open.value = false;
+  runSessionCommand("show-message", props.sessionId, { messageId: item.messageId, toolCallId: item.toolCallId });
+}
+
 const error = computed(() => requestError.value ?? context.value?.compactionError ?? null);
 </script>
 
@@ -307,6 +314,7 @@ const error = computed(() => requestError.value ?? context.value?.compactionErro
           :session-id="sessionId"
           :compacts-at-percent="compactsAtPercent"
           :harness-name="session ? HARNESS_NAMES[session.harnessType] : undefined"
+          @jump="jumpToItem"
         />
 
         <dl
