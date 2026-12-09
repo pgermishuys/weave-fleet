@@ -4,11 +4,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type Ref } from "react";
 import { Alert, AppState, View, type StyleProp, type ViewStyle } from "react-native";
 import { WebView, type WebViewMessageEvent } from "react-native-webview";
-import { FleetError } from "~/fleet/api";
-import { manager } from "~/fleet/hooks";
+import { manager, useResource, useSession } from "~/fleet/hooks";
+import { errorText } from "~/fleet/resource";
 import {
   joinChunks, phoneTerminalTheme, readControl, readPageMessage, shouldReconnect, terminalPage, terminalSocketUrl, toBase64, utf8,
-  withControl, type AppMessage, type TerminalKey, type TerminalSummary,
+  withControl, type AppMessage, type TerminalKey,
 } from "~/fleet/terminal-core";
 import { xtermSources } from "~/fleet/xterm-source";
 import { Button, EmptyState, Text, TerminalKeys, TerminalTabs } from "~/kit";
@@ -25,40 +25,26 @@ const FONT_SIZES = [10, 11, 12, 13, 14, 16, 18];
 const DEFAULT_FONT = 2;
 
 export function SessionTerminal({ machineId, sessionId }: { machineId: string; sessionId: string }) {
-  const api = manager.apiFor(machineId);
-  const [tabs, setTabs] = useState<TerminalSummary[] | null>(null);
-  const [active, setActive] = useState<string | null>(null);
+  // The session's store keeps its shells, live from `terminal.opened` and `terminal.closed`.
+  const { terminals, store } = useSession(machineId, sessionId);
+  useResource(store.terminals);
+  const tabs = terminals.value ?? null;
+  const [picked, setPicked] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [off, setOff] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-
-  const load = useCallback(async () => {
-    if (!api) return;
-    try {
-      const list = await api.terminals(sessionId);
-      setTabs(list);
-      setOff(null);
-      setActive((current) => (current && list.some((t) => t.id === current) ? current : list[list.length - 1]?.id ?? null));
-    } catch (e) {
-      // 404 is the machine with terminals off (or a session it doesn't have): say what it said.
-      if (e instanceof FleetError && e.status === 404) setOff(e.message);
-      else setError(e instanceof Error ? e.message : String(e));
-      setTabs((current) => current ?? []);
-    }
-  }, [api, sessionId]);
-  useEffect(() => void load(), [load]);
+  // The one you picked while it's there, else the newest.
+  const active = tabs?.some((t) => t.id === picked) ? picked : tabs?.[tabs.length - 1]?.id ?? null;
+  // 404 is a machine with terminals off (or a session it doesn't have): it says which.
+  const off = tabs === null && terminals.error ? terminals.error : null;
 
   async function open() {
-    if (!api) return;
     setBusy(true);
     setError(null);
     try {
       // The page sizes it to the phone as soon as it attaches; this is only the size it starts at.
-      const created = await api.openTerminal(sessionId, 60, 30);
-      setTabs((list) => [...(list ?? []), created]);
-      setActive(created.id);
+      setPicked((await store.openTerminal(60, 30)).id);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(errorText(e));
     } finally {
       setBusy(false);
     }
@@ -66,22 +52,16 @@ export function SessionTerminal({ machineId, sessionId }: { machineId: string; s
 
   function close() {
     const tab = tabs?.find((t) => t.id === active);
-    if (!api || !tab) return;
+    if (!tab) return;
     Alert.alert(`Close ${tab.title}?`, "This ends the shell and what it's running, on the desktop too.", [
       { text: "Cancel", style: "cancel" },
-      {
-        text: "Close terminal", style: "destructive", onPress: () => {
-          setTabs((list) => (list ?? []).filter((t) => t.id !== tab.id));
-          setActive(null);
-          void api.closeTerminal(sessionId, tab.id).catch((e: unknown) => setError(e instanceof Error ? e.message : String(e))).finally(() => void load());
-        },
-      },
+      { text: "Close terminal", style: "destructive", onPress: () => void store.closeTerminal(tab.id).catch((e: unknown) => setError(errorText(e))) },
     ]);
   }
 
-  if (off) return <View style={{ flex: 1, justifyContent: "center" }}><EmptyState title="No terminals here" body={off} /></View>;
-  if (tabs === null) return <View style={{ flex: 1, justifyContent: "center" }}><Text tone="muted" style={{ textAlign: "center" }}>Loading…</Text></View>;
-  if (tabs.length === 0) {
+  if (off) return <View style={{ flex: 1, justifyContent: "center" }}><EmptyState title="Terminals aren't available" body={off} /></View>;
+  if (tabs === null && !terminals.error) return <View style={{ flex: 1, justifyContent: "center" }}><Text tone="muted" style={{ textAlign: "center" }}>Loading…</Text></View>;
+  if (!tabs || tabs.length === 0) {
     return (
       <View testID="terminal-empty" style={{ flex: 1, justifyContent: "center" }}>
         <EmptyState
@@ -96,9 +76,9 @@ export function SessionTerminal({ machineId, sessionId }: { machineId: string; s
 
   return (
     <View style={{ flex: 1 }} testID="terminal">
-      <TerminalTabs tabs={tabs} value={active} onChange={setActive} onNew={() => void open()} onClose={close} busy={busy} />
+      <TerminalTabs tabs={tabs} value={active} onChange={setPicked} onNew={() => void open()} onClose={close} busy={busy} />
       {error ? <Text tone="error" size={13} style={{ paddingHorizontal: 12, paddingBottom: 6 }}>{error}</Text> : null}
-      {active ? <TerminalPane key={active} machineId={machineId} sessionId={sessionId} terminalId={active} onEnded={() => void load()} /> : null}
+      {active ? <TerminalPane key={active} machineId={machineId} sessionId={sessionId} terminalId={active} onEnded={() => void store.terminals.load()} /> : null}
     </View>
   );
 }

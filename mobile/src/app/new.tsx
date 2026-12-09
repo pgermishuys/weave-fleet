@@ -6,9 +6,8 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import type { HarnessInfo, ScannedRepository } from "@fleet/api/client";
 import { buildCreateSessionRequest, type NewSessionWorkspace } from "@fleet/lib/new-session-request";
-import { manager, useFleet } from "~/fleet/hooks";
+import { manager, useFleet, useMachineData, useResource } from "~/fleet/hooks";
 import { newSessionRecents } from "~/fleet/new-session";
 import { inProject, NO_PROJECT } from "~/fleet/projects-core";
 import { blockerOf, canStart as canStartOf, chooseFolder, chooseHarness, chooseMachine, folderFor, folderLabel, noHarnessReason, readyHarnesses, recentFolders, type RepositoriesState } from "~/fleet/new-session-core";
@@ -35,9 +34,6 @@ export default function NewSession() {
   const [sheet, setSheet] = useState<SheetName>(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [repositories, setRepositories] = useState<ScannedRepository[]>([]);
-  const [reposState, setReposState] = useState<RepositoriesState>("pending");
-  const [harnesses, setHarnesses] = useState<HarnessInfo[] | null>(null);
 
   useEffect(() => { void newSessionRecents.load(machines.map((m) => m.machineId)).finally(() => setRecentsReady(true)); }, [machines.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -47,20 +43,14 @@ export default function NewSession() {
   const api = machineId ? manager.apiFor(machineId) : undefined;
   const connected = machine?.state === "connected";
 
-  // What the machine has: its repositories and harnesses, read again when the machine changes or comes back.
-  const readRepositories = () => {
-    if (!api) return;
-    setReposState("pending");
-    void api.repositories().then((answer) => { setRepositories(answer.repositories); setReposState("loaded"); }).catch(() => setReposState("failed"));
-  };
-  useEffect(() => {
-    setRepositories([]);
-    setReposState("pending");
-    setHarnesses(null);
-    if (!api || !connected) return;
-    readRepositories();
-    void api.harnesses().then(setHarnesses).catch(() => {});
-  }, [api, connected]); // eslint-disable-line react-hooks/exhaustive-deps
+  // What the machine has: its repositories and harnesses, kept by the machine's store (read again when it reconnects).
+  const data = useMachineData(machineId);
+  const repos = useResource(connected ? data?.repositories : undefined);
+  const harnessRead = useResource(connected ? data?.harnesses : undefined);
+  const repositories = repos.value ?? [];
+  const reposState: RepositoriesState = repos.value ? "loaded" : repos.error ? "failed" : "pending";
+  const harnesses = harnessRead.value ?? null;
+  const readRepositories = () => void data?.repositories.load();
 
   const sessions = useMemo(() => sections.flatMap((section) => section.data).filter((entry) => entry.machineId === machineId).map((entry) => entry.item), [sections, machineId]);
   // A project belongs to one machine: picking another machine leaves the project behind.
@@ -141,9 +131,9 @@ export default function NewSession() {
       </Panel>
       <MachineSheet open={sheet === "machine"} onClose={() => setSheet(null)} machines={machines} current={machineId ?? ""} onPick={pickMachine} />
       <FolderSheet open={sheet === "folder"} onClose={() => setSheet(null)} onOpen={() => { if (reposState === "failed") readRepositories(); }} machineName={machine?.machineName ?? ""} recent={recentFolders([...projectFolders, ...phoneFolders], sessions)} repositories={repositories} current={folder} onPick={pickFolder} />
-      <WorktreeSheet open={sheet === "worktree"} onClose={() => setSheet(null)} api={api} folder={isRepository && folderPath ? { path: folderPath, name: folderLabel(folder, repositories) } : null} workspace={workspace} onPick={(next) => { setWorkspace(next); setSheet(null); }} />
+      <WorktreeSheet open={sheet === "worktree"} onClose={() => setSheet(null)} data={data} folder={isRepository && folderPath ? { path: folderPath, name: folderLabel(folder, repositories) } : null} workspace={workspace} onPick={(next) => { setWorkspace(next); setSheet(null); }} />
       <ModelSheet
-        open={sheet === "model"} onClose={() => setSheet(null)} api={api} harnesses={ready}
+        open={sheet === "model"} onClose={() => setSheet(null)} data={data} harnesses={ready}
         empty={!machine ? undefined : !connected ? `${machine.machineName} isn't connected. Its harnesses and models show here once it is.` : harnesses ? (noHarnessReason(harnesses) ?? undefined) : undefined} harness={harness} directory={folderPath || undefined} model={model}
         last={(type) => (machineId && folderPath ? newSessionRecents.model(machineId, folderPath, type) : undefined)}
         onPick={(type, picked) => { setHarnessPick(type); setModel(picked); setSheet(null); }}

@@ -7,6 +7,8 @@ import { machineApi, type MachineApi, type SessionListItem } from "~/fleet/api";
 import { MachineHub, type ConnectionState } from "~/fleet/hub";
 import { phoneTailnet, type PhoneTailnet } from "@fleet/lib/phone-reach";
 import type { Machine, MachinesStore } from "~/fleet/machines-core";
+import { MachineData } from "~/fleet/machine-data";
+import { SessionStore } from "~/fleet/session-store";
 import { machineFromGrant, machinesToJoin, Roster, type JoinedNotice, type WantingNotice } from "~/fleet/your-fleet-core";
 import {
   adoptOrder, betterAddress, canUse, isBest, learnAddresses, orderForHome, pickAddress, probeFor, recordOutcomes, RECHECK_MS,
@@ -69,10 +71,13 @@ interface Conn {
   outcomesAt: Date | null;
   /** The paired machine that lists this one as its own (home), and home's order, when there is one. */
   home: { machineId: string; order: string[] } | null;
+  /** Its harnesses, repositories, projects' sessions, worktrees and models, as screens have read them. */
+  data: MachineData;
 }
 
 export class FleetManager {
   private conns = new Map<string, Conn>();
+  private sessionStores = new Map<string, SessionStore>();
   private listeners = new Set<() => void>();
   private foreground = true;
   private cached: FleetSnapshot = { machines: [], tailnet: "unknown", everOnTailnet: false, sections: [], projects: [], pinned: [], listVersion: 0, interrupted: [], loading: false, joined: [], wanting: [] };
@@ -128,6 +133,7 @@ export class FleetManager {
       outcomes: {},
       outcomesAt: null,
       home: null,
+      data: new MachineData(() => this.conns.get(machine.machineId)?.api),
       api: machineApi(route, () => conn.hub.markSignedOut(), () => this.pick(conn)),
       // Each time it's (back) up: read the list, learn the addresses, and look for a better one (the phone may have
       // joined another network while it was in the background).
@@ -138,6 +144,7 @@ export class FleetManager {
         this.publish();
       }, () => {
         void this.refetch(conn);
+        conn.data.refreshAll();
         void this.learn(conn).then(() => this.tryBetter(conn));
         void this.joinFleet(conn);
       }, async () => void (await this.pick(conn))),
@@ -369,6 +376,8 @@ export class FleetManager {
     ]);
     if (items) conn.items = items;
     if (projects) conn.projects = projects;
+    // A project's older sessions are read when the list is: on a reconnect, coming back to the app, a pull to refresh.
+    conn.data.projectSessions.refreshAll();
     conn.loaded = true;
     this.listVersion += 1;
     this.publish();
@@ -404,6 +413,22 @@ export class FleetManager {
   /** Where the machine answers now and the phone's token there, for a socket the api doesn't make (a terminal's). */
   routeOf(machineId: string): { baseUrl: string; token: string } | undefined {
     return this.conns.get(machineId)?.route;
+  }
+
+  /** What the app has read from the machine beyond its sessions list. */
+  dataOf(machineId: string): MachineData | undefined {
+    return this.conns.get(machineId)?.data;
+  }
+
+  /** The one store for a session, made on first use and kept (with what it read) while the app runs. */
+  sessionStore(machineId: string, sessionId: string): SessionStore {
+    const key = `${machineId}\n${sessionId}`;
+    let store = this.sessionStores.get(key);
+    if (!store) {
+      store = new SessionStore(sessionId, () => this.conns.get(machineId)?.hub, () => this.conns.get(machineId)?.api);
+      this.sessionStores.set(key, store);
+    }
+    return store;
   }
 
   apiFor(machineId: string): MachineApi | undefined {

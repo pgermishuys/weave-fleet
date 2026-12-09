@@ -1,16 +1,14 @@
-// React side of the fleet modules: the app-wide manager, foreground/background, and the session stream.
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+// React side of the fleet modules: the app-wide manager and foreground/background, and the hooks screens read the
+// stores through. Screens keep no data of their own: what they show is in the manager, a session's store or a machine's.
+import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 import { foregroundChange } from "~/fleet/foreground-core";
-import { applyDomainEvent, createSessionStreamState, type SessionStreamState } from "@fleet/lib/domain-event-reducer";
-import { isCanvasEvent, type DomainEvent } from "@fleet/lib/domain-events";
-import type { SessionSnapshot } from "@fleet/lib/session-snapshot";
 import { FleetManager } from "~/fleet/manager";
 import { machines, storage } from "~/fleet/machines";
 import { Roster } from "~/fleet/your-fleet-core";
-import { applyCanvasEvent, pagesFromCanvases, type SessionPage } from "~/fleet/pages";
-import { inProject, NO_PROJECT } from "~/fleet/projects-core";
-import type { SessionListItem } from "~/fleet/api";
+import type { MachineData } from "~/fleet/machine-data";
+import { mergeProjectItems } from "~/fleet/projects-core";
+import type { Resource, ResourceState } from "~/fleet/resource";
 
 export const manager = new FleetManager(machines, undefined, undefined, new Roster(storage));
 
@@ -40,89 +38,32 @@ export function useSessionActivity(machineId: string, sessionId: string, streamS
 }
 
 /**
- * A session's live conversation: the web client's own reducer (client/src/lib/domain-event-reducer.ts), fed by the
- * machine's hub, with events applied once per frame like the web client does.
+ * One session as its store keeps it: the conversation (the web client's reducer, fed by the machine's hub), the pages,
+ * the asks, the terminals and what fills the context. Screens showing the same session share the one store.
  */
-export function useSessionStream(machineId: string, sessionId: string, onEvent?: (event: DomainEvent) => void, onSnapshot?: () => void) {
-  const [state, setState] = useState<SessionStreamState | null>(null);
-  const [title, setTitle] = useState("");
-  const pending = useRef<DomainEvent[]>([]);
-  const frame = useRef<number | null>(null);
-  const onEventRef = useRef(onEvent);
-  onEventRef.current = onEvent;
-  const onSnapshotRef = useRef(onSnapshot);
-  onSnapshotRef.current = onSnapshot;
-
-  useEffect(() => {
-    const hub = manager.hubFor(machineId);
-    if (!hub) return;
-    const flush = () => {
-      frame.current = null;
-      const events = pending.current.splice(0);
-      setState((current) => {
-        if (!current) return current;
-        let next = current;
-        for (const event of events) {
-          try {
-            next = applyDomainEvent(next, event);
-          } catch (error) {
-            console.warn(`Skipped a ${event.type} event:`, error);
-          }
-        }
-        return next;
-      });
-    };
-    const onSnapshot = (snapshot: SessionSnapshot) => {
-      pending.current.length = 0;
-      setTitle(snapshot.session.title);
-      setState(createSessionStreamState(snapshot));
-      onSnapshotRef.current?.();
-    };
-    const onLive = (event: DomainEvent) => {
-      onEventRef.current?.(event);
-      pending.current.push(event);
-      if (frame.current === null) frame.current = requestAnimationFrame(flush);
-    };
-    const unsubscribe = hub.subscribeSession(sessionId, onSnapshot, onLive);
-    return () => {
-      unsubscribe();
-      if (frame.current !== null) cancelAnimationFrame(frame.current);
-      frame.current = null;
-    };
-  }, [machineId, sessionId]);
-
-  return { state, title };
+export function useSession(machineId: string, sessionId: string) {
+  const store = useMemo(() => manager.sessionStore(machineId, sessionId), [machineId, sessionId]);
+  const view = useSyncExternalStore(store.subscribe, store.snapshot);
+  return { ...view, store };
 }
 
-/**
- * A session's page canvases, kept live: read from GET …/canvases, then changed by the canvas events on the session's
- * topic. Pass `onEvent` every session event and call `reload` on each snapshot (first load, and after a reconnect,
- * when events may have been missed).
- */
-export function useSessionPages(machineId: string, sessionId: string) {
-  const [pages, setPages] = useState<SessionPage[]>([]);
-  const generation = useRef(0);
-  const reading = useRef(false);
-  const reload = useCallback(() => {
-    const api = manager.apiFor(machineId);
-    if (!api) return;
-    const mine = ++generation.current;
-    reading.current = true;
-    void api.canvases(sessionId).then((canvases) => {
-      if (mine === generation.current) setPages(pagesFromCanvases(canvases));
-    }).catch(() => {}).finally(() => {
-      if (mine === generation.current) reading.current = false;
-    });
-  }, [machineId, sessionId]);
-  const onEvent = useCallback((event: DomainEvent) => {
-    if (!isCanvasEvent(event)) return;
-    setPages((current) => applyCanvasEvent(current, event));
-    // A read on its way may predate the event and would undo it when it lands: read again instead.
-    if (reading.current) reload();
-  }, [reload]);
-  useEffect(reload, [reload]);
-  return { pages, reload, onEvent };
+const noSubscription = () => () => {};
+const noVersion = () => -1;
+
+/** What the app has read from a machine beyond its sessions list (harnesses, repositories, …); undefined for one it doesn't know. */
+export function useMachineData(machineId: string | undefined): MachineData | undefined {
+  useFleet();
+  const data = machineId ? manager.dataOf(machineId) : undefined;
+  useSyncExternalStore(data?.subscribe ?? noSubscription, data?.snapshot ?? noVersion);
+  return data;
 }
+
+/** A resource's state, read the first time a screen shows it. */
+export function useResource<T>(resource: Resource<T> | undefined): ResourceState<T> {
+  useEffect(() => resource?.ensure(), [resource]);
+  return resource?.state ?? IDLE;
+}
+const IDLE: ResourceState<never> = { value: undefined, loading: false, error: null };
 
 /** The session's cut-off mark (Continue / Dismiss clear it through `session.interrupted`), live from the sessions list. */
 export function useSessionInterruption(machineId: string, sessionId: string) {
@@ -131,36 +72,14 @@ export function useSessionInterruption(machineId: string, sessionId: string) {
 }
 
 /**
- * One project's sessions on one machine: read from the machine (more than the newest 100 the app keeps across projects),
- * read again whenever the app reads its lists again, and kept live in between from those lists (a status change moves a
- * session between Needs you, Working and Recent at once).
+ * One project's sessions on one machine: the older ones its store read, with the newest from the app's live list (a
+ * status change moves a session between Needs you, Working and Recent at once).
  */
 export function useProjectSessions(machineId: string, projectId: string) {
-  const { listVersion } = useFleet();
-  const [read, setRead] = useState<SessionListItem[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    const api = manager.apiFor(machineId);
-    if (!api) return;
-    let current = true;
-    const fetch = projectId === NO_PROJECT ? Promise.resolve(null) : api.projectSessions(projectId);
-    void fetch.then((items) => {
-      if (!current) return;
-      setRead(items);
-      setError(null);
-    }).catch((e: unknown) => {
-      if (current) setError(e instanceof Error ? e.message : String(e));
-    });
-    return () => { current = false; };
-  }, [machineId, projectId, listVersion]);
+  useFleet();
+  const data = useMachineData(machineId);
+  const read = useResource(data?.projectSessions.get(projectId));
   const live = manager.itemsOf(machineId);
-  const items = useMemo(() => {
-    const byId = new Map(live.map((item) => [item.session.id, item]));
-    // The newest sessions are in the app's own list, which events keep current: use those, add the older ones read here.
-    const merged = new Map<string, SessionListItem>();
-    for (const item of live) if (inProject(item, projectId)) merged.set(item.session.id, item);
-    for (const item of read ?? []) if (!merged.has(item.session.id) && !byId.has(item.session.id)) merged.set(item.session.id, item);
-    return [...merged.values()];
-  }, [live, read, projectId]);
-  return { items, loading: read === null && projectId !== NO_PROJECT && !error, error };
+  const items = useMemo(() => mergeProjectItems(live, read.value ?? [], projectId), [live, read.value, projectId]);
+  return { items, loading: read.value === undefined && !read.error, error: read.error };
 }

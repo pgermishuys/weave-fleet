@@ -12,11 +12,10 @@ import { foldMessages, groupTools, stepDetail, stepRow, type FoldedStep, type Ph
 import { headerStatus, type HeaderTone } from "@fleet/lib/phone/session-status";
 import { formatElapsedSince, formatRelative, formatTimestamp } from "@fleet/lib/format";
 import { dontAskAgainWording, permissionHeading } from "@fleet/lib/tools/permission-wording";
-import { manager, useFleet, useSessionActivity, useSessionInterruption, useSessionPages, useSessionStream } from "~/fleet/hooks";
+import { manager, useFleet, useSessionActivity, useSession, useSessionInterruption } from "~/fleet/hooks";
 import { conversationPages, waitingPage, type SessionPage } from "~/fleet/pages";
 import { drafts } from "~/fleet/drafts";
 import { pagesSeen, usePagesSeen } from "~/fleet/pages-seen";
-import type { PermissionAsk } from "~/fleet/api";
 import {
   Composer, EmptyState, Icon, InterruptedCard, Panel, Markdown, PageCard, PagePickCard, PageRow, PermissionCard, QuestionCard, SectionHeader,
   SessionTabBar, StatusGlyph, Text, ToolBox, ToolRow, UserBubble, type GlyphStatus, type SessionTab,
@@ -42,7 +41,6 @@ export default function Session() {
   const machineName = machines.find((m) => m.machineId === machine)?.machineName ?? "";
   const api = manager.apiFor(machine);
   const list = useRef<FlatList<PhoneItem>>(null);
-  const [permissions, setPermissions] = useState<PermissionAsk[]>([]);
   const [draft, setDraftText] = useState("");
   // What was typed before the app was killed or reloaded comes back (kept per machine and session, cleared on send).
   const draftLoaded = useRef(false);
@@ -77,15 +75,11 @@ export default function Session() {
   const seenAt = seen === undefined ? "\uffff" : seen?.at ?? pagesSeen.since;
   const [now, setNow] = useState(Date.now());
 
-  const refreshAsks = useCallback(() => void api?.permissions(id).then(setPermissions).catch(() => {}), [api, id]);
-  const sessionPages = useSessionPages(machine, id);
-  const { state, title } = useSessionStream(machine, id, (event) => {
-    if (event.type.startsWith("permission.")) refreshAsks();
-    sessionPages.onEvent(event);
-  }, sessionPages.reload);
+  // The session's store keeps the conversation, the pages and the asks live (and reads the asks again on each status
+  // change and permission event); answering one reads them again at once.
+  const { stream: state, title, pages, permissions, store } = useSession(machine, id);
+  const refreshAsks = () => void store.permissions.load();
   const streamStatus = state?.sessionStatus ?? null;
-  // A snapshot (first load, or after a reconnect) and every status change may bring or settle an ask.
-  useEffect(refreshAsks, [refreshAsks, streamStatus]);
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
@@ -107,7 +101,6 @@ export default function Session() {
   const working = state ? isStreamWorking(state.sessionStatus) : false;
   const dock = chooseDock({ permissions, question: pendingQuestion(messages), later: new Set() });
   const inConversation = useMemo(() => conversationPages(messages), [messages]);
-  const pages = sessionPages.pages;
   const allPages = useMemo(() => [...pages, ...inConversation], [pages, inConversation]);
   const activity = useSessionActivity(machine, id, streamStatus ?? undefined);
   const pick = waitingPage(pages, activity);
@@ -224,7 +217,7 @@ export default function Session() {
       ) : view === "terminal" ? (
         <SessionTerminal machineId={machine} sessionId={id} />
       ) : view === "usage" ? (
-        <SessionUsage machineId={machine} sessionId={id} item={sessions.find((s) => s.session.id === id)} context={state?.context ?? null} messages={messages} />
+        <SessionUsage machineId={machine} sessionId={id} item={sessions.find((s) => s.session.id === id)} />
       ) : view === "sessions" ? (
         <SessionLineage machineId={machine} sessionId={id} sessions={sessions} work={work} now={now} />
       ) : (

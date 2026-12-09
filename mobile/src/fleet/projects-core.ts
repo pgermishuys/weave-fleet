@@ -148,3 +148,15 @@ export function childrenSummary(children: readonly NestedRow[]): string {
   const forks = children.filter((child) => child.kind === "fork").length;
   return [started ? `${started} started` : "", forks ? `${forks} ${forks === 1 ? "fork" : "forks"}` : ""].filter(Boolean).join(" · ");
 }
+
+/**
+ * A project's sessions: those in the app's live list (which events keep current), then the older ones read for the
+ * project that the live list doesn't have.
+ */
+export function mergeProjectItems(live: readonly SessionListItem[], read: readonly SessionListItem[], projectId: string): SessionListItem[] {
+  const merged = new Map<string, SessionListItem>();
+  for (const item of live) if (inProject(item, projectId)) merged.set(item.session.id, item);
+  const liveIds = new Set(live.map((item) => item.session.id));
+  for (const item of read) if (!merged.has(item.session.id) && !liveIds.has(item.session.id)) merged.set(item.session.id, item);
+  return [...merged.values()];
+}
