@@ -45,11 +45,15 @@ internal static class OpenCode2ContextSplits
         var parts = new Dictionary<string, int>(StringComparer.Ordinal);
         var setup = new List<ContextSetupRow>();
         var chat = 0;
+        var items = new List<ContextSplitItem>();
         foreach (var bucket in buckets.EnumerateArray())
         {
             if (!bucket.TryGetProperty("id", out var idElement) || idElement.GetString() is not { } id
                 || !bucket.TryGetProperty("tokens", out var tokensElement) || !tokensElement.TryGetInt32(out var tokens) || tokens <= 0)
                 continue;
+
+            if (id != "chat" && PartOf.ContainsKey(id))
+                items.AddRange(ItemsOf(bucket));
 
             if (id == "chat")
                 chat += tokens;
@@ -70,7 +74,25 @@ internal static class OpenCode2ContextSplits
             parts[SessionContextBreakdownEstimator.Agent] = parts.GetValueOrDefault(SessionContextBreakdownEstimator.Agent) + chat - user;
 
         // What the last call wrote isn't in the next call's prompt yet: it's the agent's.
-        return new ContextSplit { Parts = parts, Setup = setup, Remainder = SessionContextBreakdownEstimator.Agent };
+        return new ContextSplit { Parts = parts, Setup = setup, Remainder = SessionContextBreakdownEstimator.Agent, Items = items };
+    }
+
+    /// <summary>A bucket's biggest items that name the message part they are (<c>ref.messageID</c>, <c>ref.partID</c>); others are left out.</summary>
+    private static IEnumerable<ContextSplitItem> ItemsOf(JsonElement bucket)
+    {
+        if (!bucket.TryGetProperty("items", out var items) || items.ValueKind != JsonValueKind.Array)
+            yield break;
+
+        foreach (var item in items.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.Object || !item.TryGetProperty("tokens", out var tokens) || !tokens.TryGetInt32(out var count) || count <= 0
+                || !item.TryGetProperty("ref", out var reference) || reference.ValueKind != JsonValueKind.Object)
+                continue;
+            var messageId = reference.TryGetProperty("messageID", out var m) && m.ValueKind == JsonValueKind.String ? m.GetString() : null;
+            var partId = reference.TryGetProperty("partID", out var p) && p.ValueKind == JsonValueKind.String ? p.GetString() : null;
+            if (messageId is not null || partId is not null)
+                yield return new ContextSplitItem(messageId, partId, count);
+        }
     }
 
     /// <summary>The tokens of the user's chat text, or null when the raw parts aren't there.</summary>

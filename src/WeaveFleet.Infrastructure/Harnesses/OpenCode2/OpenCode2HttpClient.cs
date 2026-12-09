@@ -222,7 +222,7 @@ internal sealed partial class OpenCode2HttpClient(HttpClient http, HttpClient ev
     public async Task<ContextSplit?> GetContextSplitAsync(string sessionId, CancellationToken ct)
     {
         var id = Uri.EscapeDataString(sessionId);
-        using var usage = await GetJsonOrNullAsync($"api/experimental/session/{id}/context/usage?topItems=1", ct).ConfigureAwait(false);
+        using var usage = await GetJsonOrNullAsync($"api/experimental/session/{id}/context/usage?topItems=20", ct).ConfigureAwait(false);
         if (usage is null)
             return null;
 
