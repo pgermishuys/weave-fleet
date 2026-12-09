@@ -954,6 +954,22 @@ public static class SessionEndpoints
         .Produces<WeaveFleet.Domain.Events.SessionContextUsage>(200)
         .WithName("GetSessionContext");
 
+        // GET /api/sessions/{id}/context/breakdown — what fills the context: setup, the user's messages, the agent's
+        // replies, tool results and a summary, estimated from the transcript and scaled to the harness's own total.
+        // 204 when the harness hasn't measured the context yet. Fetched only while the ring's popover is open.
+        group.MapGet("/{id}/context/breakdown", async Task<IResult> (string id, SessionService sessionService, SessionContextBreakdownReader breakdowns, CancellationToken ct) =>
+        {
+            var result = await sessionService.GetSessionAsync(id);
+            if (result.IsFailure)
+                return result.Error.ToSessionApiResult();
+
+            return await breakdowns.GetAsync(id, ct) is { } breakdown
+                ? Results.Json(breakdown, ApiJsonContext.Default.ContextBreakdown)
+                : Results.NoContent();
+        })
+        .Produces<ContextBreakdown>(200)
+        .WithName("GetSessionContextBreakdown");
+
         // POST /api/sessions/{id}/compact — Compact now: the harness summarises the conversation so far. 202 once the
         // harness has taken it; the compaction's progress and end arrive as context.updated.
         group.MapPost("/{id}/compact", async (string id, SessionCompaction sessionCompaction, HttpContext http, CancellationToken ct) =>

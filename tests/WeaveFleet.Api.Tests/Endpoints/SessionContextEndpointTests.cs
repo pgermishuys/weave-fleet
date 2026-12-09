@@ -58,6 +58,36 @@ public sealed class SessionContextEndpointTests : IClassFixture<SessionContextEn
     }
 
     [Fact]
+    public async Task GetBreakdown_AddsUpToTheHarnessTotal_AndMarksItEstimated()
+    {
+        var response = await _client.GetAsync("/api/sessions/session-with-context/context/breakdown");
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var breakdown = await response.Content.ReadFromJsonAsync<JsonElement>(JsonSerializerOptions.Web);
+        breakdown.GetProperty("used").GetInt32().ShouldBe(76_000);
+        breakdown.GetProperty("free").GetInt32().ShouldBe(124_000);
+        var parts = breakdown.GetProperty("parts").EnumerateArray().ToList();
+        parts.Sum(p => p.GetProperty("tokens").GetInt32()).ShouldBe(76_000);
+        parts.ShouldAllBe(p => p.GetProperty("estimated").GetBoolean());
+    }
+
+    [Fact]
+    public async Task GetBreakdown_ReturnsNoContent_WhenTheHarnessHasntSaid()
+    {
+        var response = await _client.GetAsync("/api/sessions/session-without-context/context/breakdown");
+
+        response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+    }
+
+    [Fact]
+    public async Task GetBreakdown_ReturnsNotFound_ForSomeoneElsesSession()
+    {
+        var response = await _client.GetAsync("/api/sessions/their-session/context/breakdown");
+
+        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
     public async Task Compact_ReturnsNotFound_ForSomeoneElsesSession()
     {
         var response = await _client.PostAsync("/api/sessions/their-session/compact", content: null);

@@ -145,3 +145,23 @@ describe("LabsSection: what a switch adds", () => {
     expect(toggle.attributes("aria-checked")).toBe("true");
   });
 });
+
+describe("LabsSection: what fills the context", () => {
+  it("offers it, off, and saves the choice", async () => {
+    localStorage.clear();
+    setActivePinia(createPinia());
+    getMock.mockResolvedValue({ data: {} });
+    putMock.mockResolvedValue({});
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 404 })));
+    const wrapper = mount(LabsSection);
+    await flushPromises();
+    const toggle = wrapper.get("[data-testid='context-breakdown-switch']");
+    expect(toggle.attributes("aria-checked")).toBe("false");
+
+    await toggle.trigger("click");
+    await flushPromises();
+
+    expect(putMock).toHaveBeenCalledWith("/api/preferences/{key}", { params: { path: { key: "ContextBreakdown" } }, body: { value: "true" } });
+    vi.unstubAllGlobals();
+  });
+});

@@ -68,6 +68,7 @@ internal sealed record ErrorResponse(string Error);
 [JsonSerializable(typeof(WsHistoryPayload))]
 [JsonSerializable(typeof(SessionSnapshot))]
 [JsonSerializable(typeof(SessionContextUsage))]
+[JsonSerializable(typeof(WeaveFleet.Application.Sessions.ContextBreakdown))]
 [JsonSerializable(typeof(List<WeaveFleet.Application.Harnesses.HarnessUsage>))]
 [JsonSerializable(typeof(WeaveFleet.Application.Usage.UsageLimitsSnapshot))]
 [JsonSerializable(typeof(WeaveFleet.Api.Hubs.SessionHistoryPage))]
