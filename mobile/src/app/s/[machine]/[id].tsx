@@ -182,8 +182,8 @@ export default function Session() {
   }
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={{ flex: 1, paddingTop: insets.top + 4, paddingBottom: typing ? insets.bottom + 6 : 0 }}>
-      <Panel style={{ flex: 1, marginHorizontal: 6, marginBottom: 6 }}>
+    <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={{ flex: 1, backgroundColor: color.panel, paddingTop: insets.top + 4, paddingBottom: typing ? insets.bottom : 0 }}>
+      <Panel style={{ flex: 1 }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8, paddingVertical: 8 }}>
         <Pressable testID="session-back" accessibilityLabel="Back" hitSlop={8} onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
           <Icon name="back" size={22} color={color.text} />

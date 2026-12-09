@@ -196,7 +196,7 @@ export function SessionTabBar<T extends string>({ tabs, value, onChange, bottomI
   // White reads on the accent; the green and amber need dark numerals (the darkest ink each scheme has).
   const ink = (tone: SessionTab<T>["badgeTone"]) => (!tone || tone === "accent" ? color.onAccent : scheme === "dark" ? color.chrome : color.text);
   return (
-    <View accessibilityRole="tablist" style={{ flexDirection: "row", paddingBottom: bottomInset, backgroundColor: color.chrome, borderTopWidth: 1, borderTopColor: color.border }}>
+    <View accessibilityRole="tablist" style={{ flexDirection: "row", paddingBottom: bottomInset, backgroundColor: color.panel, borderTopWidth: 1, borderTopColor: color.border }}>
       {tabs.map((tab) => {
         const on = tab.value === value;
         const tint = on ? color.accent : color.muted;
