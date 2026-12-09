@@ -3,7 +3,7 @@
 // a pick on a page) when there is one. Canvas: the pages the agent showed. Terminal: the session's shells. Usage: what
 // it cost and what fills its context. Sessions: what it started and runs.
 import { router, useLocalSearchParams } from "expo-router";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FlatList, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { isStreamWorking } from "@fleet/lib/domain-event-reducer";
@@ -24,6 +24,7 @@ import { runningCount, SessionLineage } from "~/ui/session-lineage";
 import { SessionTerminal } from "~/ui/session-terminal";
 import { SessionUsage } from "~/ui/session-usage";
 import { useTheme } from "~/theme";
+import { Ticking } from "~/ui/clock";
 
 const GLYPH: Record<HeaderTone, GlyphStatus> = { working: "working", "needs-you": "needs-you", finished: "done", error: "error", unreachable: "idle", idle: "idle" };
 const TOOL = { read: "read", edit: "edit", run: "bash", search: "search", other: "other" } as const;
@@ -73,17 +74,12 @@ export default function Session() {
   usePagesSeen();
   const seen = pagesSeen.get(machine, id);
   const seenAt = seen === undefined ? "\uffff" : seen?.at ?? pagesSeen.since;
-  const [now, setNow] = useState(Date.now());
 
   // The session's store keeps the conversation, the pages and the asks live (and reads the asks again on each status
   // change and permission event); answering one reads them again at once.
   const { stream: state, title, pages, permissions, store } = useSession(machine, id);
   const refreshAsks = () => void store.permissions.load();
   const streamStatus = state?.sessionStatus ?? null;
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, []);
 
   const messages = useMemo(() => state?.messages ?? [], [state]);
   const interruption = useSessionInterruption(machine, id);
@@ -122,10 +118,13 @@ export default function Session() {
     { value: "usage", label: "Usage", icon: "chart" },
     { value: "sessions", label: "Sessions", icon: "tree", badge: running || undefined, badgeTone: "running" },
   ];
-  const openPage = (page: SessionPage) => router.push({ pathname: "/page/[machine]/[session]", params: { machine, session: id, key: page.key } });
+  const openPage = useCallback((page: SessionPage) => router.push({ pathname: "/page/[machine]/[session]", params: { machine, session: id, key: page.key } }), [machine, id]);
+  const renderItem = useCallback(({ item }: { item: PhoneItem }) => (
+    <Item item={item} pages={allPages} waiting={pick} onOpen={openPage} sentBy={item.kind === "user" ? sentBy.get(item.messageId) : undefined} />
+  ), [allPages, pick, openPage, sentBy]);
   const lastUser = [...messages].reverse().find((m) => m.role === "user");
   const lastMessage = messages[messages.length - 1];
-  const status = headerStatus({
+  const statusOf = (now: number) => headerStatus({
     sessionStatus: dock.kind !== "composer" || pick ? "waiting_input" : null,
     streamStatus,
     turnStartedAt: lastUser?.createdAt ?? null,
@@ -135,7 +134,6 @@ export default function Session() {
     unreachableSince: null,
     now,
   });
-  const statusLine = [status.state, status.detail, machineName].filter(Boolean).join(" · ");
 
   async function act(run: () => Promise<unknown> | undefined) {
     try {
@@ -183,10 +181,15 @@ export default function Session() {
         </Pressable>
         <View style={{ flex: 1, gap: 2 }}>
           <Text weight="semibold" size={16} numberOfLines={1}>{title || " "}</Text>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 7 }}>
-            <StatusGlyph status={GLYPH[status.tone]} size={10} />
-            <Text tone={status.tone === "needs-you" ? "waiting" : status.tone === "error" ? "error" : "muted"} size={13} numberOfLines={1} style={{ flexShrink: 1 }}>{statusLine}</Text>
-          </View>
+          <Ticking every={1000}>{(now) => {
+            const status = statusOf(now);
+            return (
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 7 }}>
+                <StatusGlyph status={GLYPH[status.tone]} size={10} />
+                <Text tone={status.tone === "needs-you" ? "waiting" : status.tone === "error" ? "error" : "muted"} size={13} numberOfLines={1} style={{ flexShrink: 1 }}>{[status.state, status.detail, machineName].filter(Boolean).join(" · ")}</Text>
+              </View>
+            );
+          }}</Ticking>
         </View>
       </View>
 
@@ -219,7 +222,7 @@ export default function Session() {
       ) : view === "usage" ? (
         <SessionUsage machineId={machine} sessionId={id} item={sessions.find((s) => s.session.id === id)} />
       ) : view === "sessions" ? (
-        <SessionLineage machineId={machine} sessionId={id} sessions={sessions} work={work} now={now} />
+        <Ticking every={30_000}>{(now) => <SessionLineage machineId={machine} sessionId={id} sessions={sessions} work={work} now={now} />}</Ticking>
       ) : (
       <>
         <FlatList
@@ -228,7 +231,9 @@ export default function Session() {
           inverted
           data={items}
           keyExtractor={(item) => item.key}
-          renderItem={({ item }) => <Item item={item} pages={allPages} waiting={pick} onOpen={openPage} sentBy={item.kind === "user" ? sentBy.get(item.messageId) : undefined} />}
+          renderItem={renderItem}
+          // Three screens either side, not ten: opening a long session draws what's near the bottom and stops.
+          windowSize={7}
           ItemSeparatorComponent={Gap}
           onScroll={(e) => setFollowing(e.nativeEvent.contentOffset.y <= FOLLOW_THRESHOLD)}
           maintainVisibleContentPosition={keepPlace}
@@ -245,7 +250,7 @@ export default function Session() {
           ) : working && dock.kind === "composer" && !pick ? (
             <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingTop: 14 }}>
               <StatusGlyph status="working" size={10} />
-              <Text tone="muted" size={13}>Working · {formatElapsedSince(lastUser?.createdAt ?? null, now)}</Text>
+              <Ticking every={1000}>{(now) => <Text tone="muted" size={13}>Working · {formatElapsedSince(lastUser?.createdAt ?? null, now)}</Text>}</Ticking>
             </View>
           ) : undefined}
           ListFooterComponent={state ? undefined : <Text tone="muted">Loading…</Text>}
@@ -258,7 +263,7 @@ export default function Session() {
 
         <View style={{ padding: 12 }}>
           {dock.kind === "permission" ? (
-            <PermissionCard
+            <Ticking every={30_000}>{(now) => <PermissionCard
               testID="permission"
               title={permissionHeading(dock.ask)}
               session={title}
@@ -269,7 +274,7 @@ export default function Session() {
               onAllow={() => void act(() => api?.replyPermission(id, dock.ask.id, "once"))}
               onDeny={() => void act(() => api?.replyPermission(id, dock.ask.id, "reject"))}
               onAlways={() => void act(() => api?.replyPermission(id, dock.ask.id, "always"))}
-            />
+            />}</Ticking>
           ) : dock.kind === "question" ? (
             <QuestionCard
               question={dock.pending.question.question}
@@ -334,7 +339,7 @@ function stepPage(step: FoldedStep, pages: readonly SessionPage[]): SessionPage 
     ?? pages.find((page) => page.place === "tab" && page.title === state.input?.title);
 }
 
-function Item({ item, pages, waiting, onOpen, sentBy }: { sentBy?: string; item: PhoneItem; pages: readonly SessionPage[]; waiting: SessionPage | null; onOpen: (page: SessionPage) => void }) {
+function ItemRow({ item, pages, waiting, onOpen, sentBy }: { sentBy?: string; item: PhoneItem; pages: readonly SessionPage[]; waiting: SessionPage | null; onOpen: (page: SessionPage) => void }) {
   switch (item.kind) {
     case "user":
       return <UserBubble text={item.text} sentBy={sentBy} />;
@@ -375,3 +380,17 @@ function Item({ item, pages, waiting, onOpen, sentBy }: { sentBy?: string; item:
       return <Text tone={item.limit ? "waiting" : "error"}>{item.text}</Text>;
   }
 }
+
+// The conversation is folded again on every event, so a row's item is a new object even when nothing in it changed.
+// Rows compare what they draw instead: only the streaming one, or one whose page changed, draws again.
+const prints = new WeakMap<object, string>();
+const printOf = (value: object) => {
+  let print = prints.get(value);
+  if (print === undefined) { print = JSON.stringify(value); prints.set(value, print); }
+  return print;
+};
+const pagesPrint = (pages: readonly SessionPage[]) => pages.map((p) => `${p.key}@${p.shownAt}:${p.title}`).join("|");
+const Item = memo(ItemRow, (a, b) =>
+  a.onOpen === b.onOpen && a.sentBy === b.sentBy && a.waiting?.key === b.waiting?.key &&
+  (a.item === b.item || printOf(a.item) === printOf(b.item)) &&
+  (a.pages === b.pages || pagesPrint(a.pages) === pagesPrint(b.pages)));

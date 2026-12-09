@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { AccessibilityInfo, Animated, Platform, View } from "react-native";
 import Svg, { Circle, Polygon } from "react-native-svg";
 import { useTheme } from "~/theme";
@@ -18,36 +18,47 @@ export function glyphStatusOf(activityStatus?: string | null, sessionStatus?: st
   return "idle";
 }
 
-// One 200ms clock for every working glyph on screen: the missing dot steps clockwise, as on desktop.
-let step = 0;
-let timer: ReturnType<typeof setInterval> | undefined;
-const listeners = new Set<(s: number) => void>();
+// One 800 ms loop for every working glyph on screen, run on the native side: the missing dot steps clockwise, as on
+// desktop, and nothing re-renders as it does.
+const native = Platform.OS !== "web";
+const clock = new Animated.Value(0);
+let users = 0;
+let loop: Animated.CompositeAnimation | undefined;
+let reduced = false;
+AccessibilityInfo.isReduceMotionEnabled().then((v) => { reduced = v; }).catch(() => {});
 
-function useQuadStep(): number {
-  const [s, setS] = useState(step);
+function useQuadClock() {
   useEffect(() => {
-    let reduced = false;
-    AccessibilityInfo.isReduceMotionEnabled().then((v) => { reduced = v; }).catch(() => {});
-    const on = (next: number) => setS(reduced ? 0 : next);
-    listeners.add(on);
-    timer ??= setInterval(() => { step = (step + 1) % 4; listeners.forEach((l) => l(step)); }, 200);
+    users += 1;
+    if (!loop && !reduced) {
+      clock.setValue(0);
+      loop = Animated.loop(Animated.timing(clock, { toValue: 4, duration: 800, easing: (t) => t, useNativeDriver: native }));
+      loop.start();
+    }
     return () => {
-      listeners.delete(on);
-      if (!listeners.size && timer) { clearInterval(timer); timer = undefined; }
+      users -= 1;
+      if (!users && loop) { loop.stop(); loop = undefined; }
     };
   }, []);
-  return s;
 }
 
+// Slot n is dim while the clock is in [n, n + 1).
+const dimAt = (slot: number) => clock.interpolate({
+  inputRange: [0, slot, slot, slot + 1, slot + 1, 4].map((v, i) => v + i * 0.0001),
+  outputRange: [1, 1, 0.16, 0.16, 1, 1],
+  extrapolate: "clamp",
+});
+const DIM = [0, 1, 2, 3].map(dimAt);
+
 function Quad({ size, color }: { size: number; color: string }) {
-  const dim = useQuadStep();
+  useQuadClock();
   const dot = (size * 3) / 8;
   // Row-major cells hold clockwise slots 0, 1, 3, 2.
   const slots = [0, 1, 3, 2];
   return (
     <View style={{ width: size, height: size, flexDirection: "row", flexWrap: "wrap", gap: size / 4 }}>
       {slots.map((slot) => (
-        <View key={slot} style={{ width: dot, height: dot, borderRadius: dot / 2, backgroundColor: color, opacity: slot === dim ? 0.16 : 1 }} />
+        <Animated.View key={slot} style={{ width: dot, height: dot, borderRadius: dot / 2, backgroundColor: color, opacity: reduced ? (slot === 0 ? 0.16 : 1) : DIM[slot] }} />
       ))}
     </View>
   );
