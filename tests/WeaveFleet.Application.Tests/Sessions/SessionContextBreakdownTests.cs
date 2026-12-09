@@ -231,6 +231,23 @@ public sealed class SessionContextBreakdownTests
     }
 
     [Fact]
+    public void An_item_whose_ref_names_the_tool_call_id_is_exact_too()
+    {
+        // OpenCode 2.5.0's ref.partID is the call's id (call_…), not the part's own id (prt_…).
+        var messages = new[] { MessageWithId("m1", Call("shell", """{"command":"seq 1 6000"}""", 9_000, "call_1", "prt_1")) };
+        var split = new ContextSplit
+        {
+            Parts = new Dictionary<string, int> { ["tools"] = 2_300 },
+            Items = [new ContextSplitItem("m1", "call_1", 2_300)],
+        };
+
+        var item = SessionContextBreakdownEstimator.Estimate("s1", 5_000, null, null, messages, split).Items.ShouldNotBeNull().Single();
+
+        item.Tokens.ShouldBe(2_300);
+        item.Estimated.ShouldBeFalse();
+    }
+
+    [Fact]
     public void A_session_without_tool_calls_has_no_items()
     {
         SessionContextBreakdownEstimator.Estimate("s1", 100, null, null, [Message("user", new TextPart("hi"))]).Items.ShouldBeEmpty();
