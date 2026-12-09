@@ -81,9 +81,13 @@ public static class SessionContextBreakdownEstimator
                 exact[item.PartId] = exact.GetValueOrDefault(item.PartId) + item.Tokens;
 
         return calls
-            .Select(call => (Call: call,
-                Tokens: call.PartId is not null && exact.TryGetValue(call.PartId, out var measured) ? measured : (int)Math.Round(call.Characters / toolCharacters * toolTokens),
-                Estimated: call.PartId is null || !exact.ContainsKey(call.PartId)))
+            .Select(call =>
+            {
+                // A harness names the part by its own id or, as OpenCode 2 does, by the call's id.
+                var measured = call.PartId is not null && exact.TryGetValue(call.PartId, out var byPart) ? byPart
+                    : exact.TryGetValue(call.ToolCallId, out var byCall) ? byCall : (int?)null;
+                return (Call: call, Tokens: measured ?? (int)Math.Round(call.Characters / toolCharacters * toolTokens), Estimated: measured is null);
+            })
             .Where(entry => entry.Tokens > 0)
             .GroupBy(entry => entry.Call.Label, StringComparer.Ordinal)
             .Select(group =>
