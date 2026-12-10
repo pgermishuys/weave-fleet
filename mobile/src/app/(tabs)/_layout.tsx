@@ -8,7 +8,7 @@ import { Icon, Text, type IconName } from "~/kit";
 import { useTheme } from "~/theme";
 
 const TABS: { name: string; href: "/" | "/workflows" | "/automations" | "/machines"; label: string; icon: IconName }[] = [
-  { name: "index", href: "/", label: "Sessions", icon: "sessions" },
+  { name: "index", href: "/", label: "Projects", icon: "folder" },
   { name: "workflows", href: "/workflows", label: "Workflows", icon: "workflows" },
   { name: "automations", href: "/automations", label: "Automations", icon: "automations" },
   { name: "machines", href: "/machines", label: "Machines", icon: "machines" },
@@ -39,7 +39,7 @@ export default function TabsLayout() {
   return (
     <Tabs>
       <TabSlot />
-      <TabList style={{ paddingBottom: insets.bottom, backgroundColor: color.chrome, borderTopWidth: 1, borderTopColor: color.border }}>
+      <TabList style={{ paddingBottom: insets.bottom, backgroundColor: color.panel, borderTopWidth: 1, borderTopColor: color.border }}>
         {TABS.map((tab) => (
           <TabTrigger key={tab.name} name={tab.name} href={tab.href} asChild>
             <TabButton label={tab.label} icon={tab.icon} dot={tab.name === "index" && waiting} />

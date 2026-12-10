@@ -99,3 +99,26 @@ export function SearchField({ value, onChangeText, placeholder, testID }: { valu
     </View>
   );
 }
+
+/** A labelled text box: a project's name, its description. */
+export function TextField({ label, value, onChangeText, placeholder, autoFocus, multiline, testID, onSubmitEditing }: {
+  label: string; value: string; onChangeText: (text: string) => void; placeholder?: string; autoFocus?: boolean; multiline?: boolean;
+  testID?: string; onSubmitEditing?: () => void;
+}) {
+  const { color, font, radius } = useTheme();
+  return (
+    <View style={{ gap: 6 }}>
+      <Text size={13} weight="medium" tone="muted">{label}</Text>
+      <TextInput
+        testID={testID} value={value} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor={color.muted}
+        autoFocus={autoFocus} multiline={multiline} onSubmitEditing={onSubmitEditing} accessibilityLabel={label}
+        returnKeyType={multiline ? "default" : "done"}
+        style={{
+          minHeight: multiline ? 88 : 44, paddingHorizontal: 12, paddingVertical: multiline ? 10 : 0, borderRadius: radius.card,
+          borderWidth: 1, borderColor: color.border, backgroundColor: color.panel, color: color.text, fontFamily: font.regular, fontSize: 15,
+          textAlignVertical: multiline ? "top" : "center",
+        }}
+      />
+    </View>
+  );
+}

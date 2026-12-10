@@ -1,5 +1,5 @@
-# Starts a session from the phone against the scratch Fleet: New session, the sheets, a message, Send, and the new
-# session working in a new worktree of demo-app; Back lands on the list with it. Run once per colour scheme, after the
+# Starts a session from the phone against the scratch Fleet: a project's New session, the sheets, a message, Send, and
+# the new session working in a new worktree of demo-app; Back lands on the project with it. Run once per colour scheme, after the
 # walk (the app is already paired).
 # maestro test --test-output-dir shots flows/start-session.yaml
 appId: io.tryweave.fleet
@@ -7,15 +7,20 @@ appId: io.tryweave.fleet
 - launchApp
 - extendedWaitUntil:
     visible:
-      id: "new-session"
+      id: "new-project"
     timeout: 60000
-- takeScreenshot: 20-sessions-new-button
+- tapOn: "Scratch"
+- extendedWaitUntil:
+    visible:
+      id: "project-new-session"
+    timeout: 30000
+- takeScreenshot: 20-project-new-button
 - tapOn:
-    id: "new-session"
+    id: "project-new-session"
 - extendedWaitUntil:
     visible: "What should we work on?"
     timeout: 30000
-# The defaults are in: the folder of the newest session, a new worktree, the machine's default harness.
+# The defaults are in: the folder of the project's newest session, a new worktree, the machine's default harness.
 - extendedWaitUntil:
     visible:
       id: "where-worktree"
@@ -63,7 +68,7 @@ appId: io.tryweave.fleet
     timeout: 240000
 - takeScreenshot: 25-started
 
-# Back goes to the list, not to an empty New session screen, and the session is on it.
+# Back goes to the project, not to an empty New session screen, and the session is in it.
 - retry:
     maxRetries: 3
     commands:
@@ -71,9 +76,9 @@ appId: io.tryweave.fleet
           id: "session-back"
       - extendedWaitUntil:
           visible:
-            id: "new-session"
+            id: "project-new-session"
           timeout: 10000
 - extendedWaitUntil:
     visible: ".*make the upload retry on a timeout.*"
     timeout: 30000
-- takeScreenshot: 26-list-with-new-session
+- takeScreenshot: 26-project-with-new-session

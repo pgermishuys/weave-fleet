@@ -14,6 +14,7 @@ const SHIMS = {
 };
 
 config.watchFolders = [clientSrc];
+config.transformer.babelTransformerPath = require.resolve("./metro-raw-transformer.js");
 config.resolver.nodeModulesPaths = [path.resolve(__dirname, "node_modules")];
 
 const upstream = config.resolver.resolveRequest;

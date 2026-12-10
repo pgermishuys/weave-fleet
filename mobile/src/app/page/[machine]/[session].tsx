@@ -10,7 +10,7 @@ import { WebView, type WebViewMessageEvent } from "react-native-webview";
 import { keepPageState, pageStateMessage } from "@fleet/lib/page-bridge";
 import { isChoiceLive, pageChoiceBar } from "@fleet/lib/page-choice";
 import { pageThemeMessage } from "@fleet/lib/page-theme-core";
-import { manager, useFleet, useSessionActivity, useSessionPages, useSessionStream } from "~/fleet/hooks";
+import { manager, useFleet, useSession, useSessionActivity } from "~/fleet/hooks";
 import { conversationPages, pagePrompt, pageShim, pageTheme, pageUrl, postToPage, readBridgeMessage } from "~/fleet/pages";
 import { Button, Composer, Icon, PageChoiceBar, PageReplyBar, Sheet, Text } from "~/kit";
 import { useTheme } from "~/theme";
@@ -30,8 +30,7 @@ export default function PageScreen() {
   const { machines } = useFleet();
   const machineView = machines.find((m) => m.machineId === machine);
   const api = manager.apiFor(machine);
-  const { pages: canvasPages, reload, onEvent } = useSessionPages(machine, session);
-  const { state, title: sessionTitle } = useSessionStream(machine, session, onEvent, reload);
+  const { stream: state, title: sessionTitle, pages: canvasPages } = useSession(machine, session);
   const pages = useMemo(() => [...canvasPages, ...conversationPages(state?.messages ?? [])], [canvasPages, state]);
   const [currentKey, setCurrentKey] = useState(key);
   const index = Math.max(0, pages.findIndex((p) => p.key === currentKey));

@@ -1,9 +1,10 @@
-// One session: the conversation (the web client's reducer + the phone's folded tool rows), and a dock that is the
-// composer, or the agent's pending ask (permission, question, or a pick on a page) when there is one. The strip above
-// the dock pulls up the session's Changes and Pages.
+// One session, with its own bottom bar in place of the app's tabs. Chat: the conversation (the web client's reducer +
+// the phone's folded tool rows), and a dock that is the composer, or the agent's pending ask (permission, question, or
+// a pick on a page) when there is one. Canvas: the pages the agent showed. Terminal: the session's shells. Usage: what
+// it cost and what fills its context. Sessions: what it started and runs.
 import { router, useLocalSearchParams } from "expo-router";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { FlatList, KeyboardAvoidingView, Platform, Pressable, View } from "react-native";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { FlatList, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { isStreamWorking } from "@fleet/lib/domain-event-reducer";
 import { chooseDock, pendingQuestion } from "@fleet/lib/phone/dock-state";
@@ -11,19 +12,25 @@ import { foldMessages, groupTools, stepDetail, stepRow, type FoldedStep, type Ph
 import { headerStatus, type HeaderTone } from "@fleet/lib/phone/session-status";
 import { formatElapsedSince, formatRelative, formatTimestamp } from "@fleet/lib/format";
 import { dontAskAgainWording, permissionHeading } from "@fleet/lib/tools/permission-wording";
-import { manager, useFleet, useSessionActivity, useSessionInterruption, useSessionPages, useSessionStream } from "~/fleet/hooks";
+import { manager, useFleet, useSessionActivity, useSession, useSessionInterruption } from "~/fleet/hooks";
 import { conversationPages, waitingPage, type SessionPage } from "~/fleet/pages";
 import { drafts } from "~/fleet/drafts";
 import { pagesSeen, usePagesSeen } from "~/fleet/pages-seen";
-import type { PermissionAsk } from "~/fleet/api";
 import {
-  Composer, Icon, InterruptedCard, Panel, Markdown, PageCard, PagePickCard, PageRow, PermissionCard, QuestionCard, SectionHeader, Segments, Sheet,
-  StatusGlyph, Text, ToolBox, ToolRow, UserBubble, type GlyphStatus,
+  Composer, EmptyState, Icon, InterruptedCard, Panel, Markdown, PageCard, PagePickCard, PageRow, PermissionCard, QuestionCard, SectionHeader,
+  SessionTabBar, StatusGlyph, Text, ToolBox, ToolRow, UserBubble, type GlyphStatus, type SessionTab,
 } from "~/kit";
+import { runningCount, SessionLineage } from "~/ui/session-lineage";
+import { SessionTerminal } from "~/ui/session-terminal";
+import { SessionUsage } from "~/ui/session-usage";
 import { useTheme } from "~/theme";
+import { Ticking } from "~/ui/clock";
 
 const GLYPH: Record<HeaderTone, GlyphStatus> = { working: "working", "needs-you": "needs-you", finished: "done", error: "error", unreachable: "idle", idle: "idle" };
 const TOOL = { read: "read", edit: "edit", run: "bash", search: "search", other: "other" } as const;
+/** The session's views, in the bar's order. */
+type View_ = "chat" | "canvas" | "terminal" | "usage" | "sessions";
+
 /** How close to the newest message the conversation still follows new ones (the web client's SCROLL_BOTTOM_THRESHOLD). */
 const FOLLOW_THRESHOLD = 80;
 
@@ -35,7 +42,6 @@ export default function Session() {
   const machineName = machines.find((m) => m.machineId === machine)?.machineName ?? "";
   const api = manager.apiFor(machine);
   const list = useRef<FlatList<PhoneItem>>(null);
-  const [permissions, setPermissions] = useState<PermissionAsk[]>([]);
   const [draft, setDraftText] = useState("");
   // What was typed before the app was killed or reloaded comes back (kept per machine and session, cleared on send).
   const draftLoaded = useRef(false);
@@ -55,28 +61,25 @@ export default function Session() {
   }, [machine, id]);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [panel, setPanel] = useState(false);
-  const [segment, setSegment] = useState<"changes" | "pages">("changes");
+  const [view, setView] = useState<View_>("chat");
+  // The bar steps aside while the keyboard is up: you don't switch views mid-sentence, and the composer gets the room.
+  const [typing, setTyping] = useState(false);
+  useEffect(() => {
+    const shown = Keyboard.addListener(Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow", () => setTyping(true));
+    const hidden = Keyboard.addListener(Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide", () => setTyping(false));
+    return () => { shown.remove(); hidden.remove(); };
+  }, []);
   // Pages shown after the phone last opened this session's Pages are new to you (kept on the phone, as the list's
   // "N new pages" reads it). Nothing is new until that's been read.
   usePagesSeen();
   const seen = pagesSeen.get(machine, id);
   const seenAt = seen === undefined ? "\uffff" : seen?.at ?? pagesSeen.since;
-  const [now, setNow] = useState(Date.now());
 
-  const refreshAsks = useCallback(() => void api?.permissions(id).then(setPermissions).catch(() => {}), [api, id]);
-  const sessionPages = useSessionPages(machine, id);
-  const { state, title } = useSessionStream(machine, id, (event) => {
-    if (event.type.startsWith("permission.")) refreshAsks();
-    sessionPages.onEvent(event);
-  }, sessionPages.reload);
+  // The session's store keeps the conversation, the pages and the asks live (and reads the asks again on each status
+  // change and permission event); answering one reads them again at once.
+  const { stream: state, title, pages, permissions, store } = useSession(machine, id);
+  const refreshAsks = () => void store.permissions.load();
   const streamStatus = state?.sessionStatus ?? null;
-  // A snapshot (first load, or after a reconnect) and every status change may bring or settle an ask.
-  useEffect(refreshAsks, [refreshAsks, streamStatus]);
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, []);
 
   const messages = useMemo(() => state?.messages ?? [], [state]);
   const interruption = useSessionInterruption(machine, id);
@@ -94,16 +97,34 @@ export default function Session() {
   const working = state ? isStreamWorking(state.sessionStatus) : false;
   const dock = chooseDock({ permissions, question: pendingQuestion(messages), later: new Set() });
   const inConversation = useMemo(() => conversationPages(messages), [messages]);
-  const pages = sessionPages.pages;
   const allPages = useMemo(() => [...pages, ...inConversation], [pages, inConversation]);
   const activity = useSessionActivity(machine, id, streamStatus ?? undefined);
   const pick = waitingPage(pages, activity);
   const newPages = allPages.filter((page) => page.shownAt > seenAt).length;
   const markPagesSeen = () => void pagesSeen.markSeen(machine, id, pages.length);
-  const openPage = (page: SessionPage) => router.push({ pathname: "/page/[machine]/[session]", params: { machine, session: id, key: page.key } });
+  const { listVersion } = useFleet();
+  const sessions = useMemo(() => manager.itemsOf(machine), [machine, listVersion, state]);
+  const work = useMemo(() => state?.runningWork ?? [], [state]);
+  const running = runningCount(id, sessions, work);
+  // Leaving Canvas marks its pages seen, as closing the old Pages sheet did.
+  const showView = (next: View_) => {
+    if (view === "canvas" && next !== "canvas") markPagesSeen();
+    setView(next);
+  };
+  const tabs: SessionTab<View_>[] = [
+    { value: "chat", label: "Chat", icon: "sessions" },
+    { value: "canvas", label: "Canvas", icon: "page", badge: newPages || undefined, badgeTone: "accent" },
+    { value: "terminal", label: "Terminal", icon: "terminal" },
+    { value: "usage", label: "Usage", icon: "chart" },
+    { value: "sessions", label: "Sessions", icon: "tree", badge: running || undefined, badgeTone: "running" },
+  ];
+  const openPage = useCallback((page: SessionPage) => router.push({ pathname: "/page/[machine]/[session]", params: { machine, session: id, key: page.key } }), [machine, id]);
+  const renderItem = useCallback(({ item }: { item: PhoneItem }) => (
+    <Item item={item} pages={allPages} waiting={pick} onOpen={openPage} sentBy={item.kind === "user" ? sentBy.get(item.messageId) : undefined} />
+  ), [allPages, pick, openPage, sentBy]);
   const lastUser = [...messages].reverse().find((m) => m.role === "user");
   const lastMessage = messages[messages.length - 1];
-  const status = headerStatus({
+  const statusOf = (now: number) => headerStatus({
     sessionStatus: dock.kind !== "composer" || pick ? "waiting_input" : null,
     streamStatus,
     turnStartedAt: lastUser?.createdAt ?? null,
@@ -113,7 +134,6 @@ export default function Session() {
     unreachableSince: null,
     now,
   });
-  const statusLine = [status.state, status.detail, machineName].filter(Boolean).join(" · ");
 
   async function act(run: () => Promise<unknown> | undefined) {
     try {
@@ -153,7 +173,7 @@ export default function Session() {
   }
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={{ flex: 1, paddingTop: insets.top + 4, paddingBottom: insets.bottom + 6, paddingHorizontal: 6 }}>
+    <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={{ flex: 1, backgroundColor: color.panel, paddingTop: insets.top + 4, paddingBottom: typing ? insets.bottom : 0 }}>
       <Panel style={{ flex: 1 }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8, paddingVertical: 8 }}>
         <Pressable testID="session-back" accessibilityLabel="Back" hitSlop={8} onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
@@ -161,124 +181,118 @@ export default function Session() {
         </Pressable>
         <View style={{ flex: 1, gap: 2 }}>
           <Text weight="semibold" size={16} numberOfLines={1}>{title || " "}</Text>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 7 }}>
-            <StatusGlyph status={GLYPH[status.tone]} size={10} />
-            <Text tone={status.tone === "needs-you" ? "waiting" : status.tone === "error" ? "error" : "muted"} size={13} numberOfLines={1} style={{ flexShrink: 1 }}>{statusLine}</Text>
-          </View>
+          <Ticking every={1000}>{(now) => {
+            const status = statusOf(now);
+            return (
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 7 }}>
+                <StatusGlyph status={GLYPH[status.tone]} size={10} />
+                <Text tone={status.tone === "needs-you" ? "waiting" : status.tone === "error" ? "error" : "muted"} size={13} numberOfLines={1} style={{ flexShrink: 1 }}>{[status.state, status.detail, machineName].filter(Boolean).join(" · ")}</Text>
+              </View>
+            );
+          }}</Ticking>
         </View>
       </View>
 
-      <FlatList
-        ref={list}
-        testID="conversation"
-        inverted
-        data={items}
-        keyExtractor={(item) => item.key}
-        renderItem={({ item }) => <Item item={item} pages={allPages} waiting={pick} onOpen={openPage} sentBy={item.kind === "user" ? sentBy.get(item.messageId) : undefined} />}
-        ItemSeparatorComponent={Gap}
-        onScroll={(e) => setFollowing(e.nativeEvent.contentOffset.y <= FOLLOW_THRESHOLD)}
-        maintainVisibleContentPosition={keepPlace}
-        // The header sits under the newest message; flex-end keeps a short conversation at the top, not the bottom.
-        ListHeaderComponent={interruption ? (
-          <View style={{ paddingTop: 14 }}>
-            <InterruptedCard
-              testID="interrupted-card" waiting={interruption.waiting} auto={interruption.auto} lastCall={interruption.lastCall}
-              changedFiles={interruption.changedFiles} busy={resolving}
-              onContinue={() => void resolveInterruption(() => api?.continueInterrupted(id))}
-              onDismiss={() => void resolveInterruption(() => api?.dismissInterruption(id))}
-            />
-          </View>
-        ) : working && dock.kind === "composer" && !pick ? (
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingTop: 14 }}>
-            <StatusGlyph status="working" size={10} />
-            <Text tone="muted" size={13}>Working · {formatElapsedSince(lastUser?.createdAt ?? null, now)}</Text>
-          </View>
-        ) : undefined}
-        ListFooterComponent={state ? undefined : <Text tone="muted">Loading…</Text>}
-        style={{ flex: 1 }}
-        contentContainerStyle={{ padding: 16, flexGrow: 1, justifyContent: "flex-end" }}
-      />
-
-      <Pressable
-        testID="panel-open" accessibilityRole="button" accessibilityLabel="Changes and pages" onPress={() => { setSegment(newPages ? "pages" : "changes"); setPanel(true); }}
-        style={{ flexDirection: "row", alignItems: "center", gap: 8, marginHorizontal: 12, paddingHorizontal: 12, height: 40, borderRadius: 10, backgroundColor: color.tint5 }}
-      >
-        <Icon name="file" size={16} color={color.muted} />
-        <Text weight="medium" size={14}>Changes</Text>
-        <View style={{ flex: 1 }} />
-        {allPages.length ? (
-          <View testID="pages-count" style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-            <Icon name="page" size={15} color={newPages ? color.accent : color.muted} />
-            <Text weight="medium" size={14} tone={newPages ? "accent" : "default"}>Pages</Text>
-            <Text size={14} tone={newPages ? "accent" : "muted"}>{allPages.length}</Text>
-          </View>
-        ) : null}
-        <Icon name="chevron-up" size={16} color={color.muted} />
-      </Pressable>
-
-      {error && <Text tone="error" size={13} style={{ paddingHorizontal: 16, paddingTop: 6 }}>{error}</Text>}
-
-      <View style={{ padding: 12 }}>
-        {dock.kind === "permission" ? (
-          <PermissionCard
-            testID="permission"
-            title={permissionHeading(dock.ask)}
-            session={title}
-            machine={machines.length > 1 ? machineName : undefined}
-            age={formatRelative(dock.ask.askedAt, { now, compact: true })}
-            command={dock.ask.title ?? undefined}
-            alwaysLabel={(({ lead, code }) => (code ? `${lead} ${code}` : lead))(dontAskAgainWording(dock.ask))}
-            onAllow={() => void act(() => api?.replyPermission(id, dock.ask.id, "once"))}
-            onDeny={() => void act(() => api?.replyPermission(id, dock.ask.id, "reject"))}
-            onAlways={() => void act(() => api?.replyPermission(id, dock.ask.id, "always"))}
-          />
-        ) : dock.kind === "question" ? (
-          <QuestionCard
-            question={dock.pending.question.question}
-            options={dock.pending.question.options.map((o) => ({ label: o.label, description: o.description || undefined }))}
-            onAnswer={(label) => void act(() => api?.answerQuestion(id, dock.pending.requestId, [[label]]))}
-          />
+      {view === "canvas" ? (
+        allPages.length === 0 ? (
+          <View style={{ flex: 1, justifyContent: "center" }}><EmptyState title="No pages yet" body="Pages the agent shows, a mockup or a report, open here." /></View>
         ) : (
-          <View style={{ gap: 10 }}>
-            {pick ? <PagePickCard title={pick.title} onOpen={() => openPage(pick)} /> : null}
-            <Composer value={draft} onChangeText={setDraft} onSend={() => void send()} sending={sending} working={working} machine={machines.length > 1 ? machineName : undefined} placeholder="Message the agent" />
-          </View>
-        )}
-      </View>
+          <ScrollView testID="canvas" contentContainerStyle={{ paddingBottom: 16 }}>
+            {pick ? <View style={{ padding: 12 }}><PagePickCard title={pick.title} onOpen={() => openPage(pick)} /></View> : null}
+            {pages.length ? <SectionHeader label="Pages" count={pages.length} /> : null}
+            {[...pages].reverse().map((page) => (
+              <PageRow
+                key={page.key} testID="page-row" title={page.title} age={clock(page.shownAt)} isNew={page.shownAt > seenAt}
+                waiting={page.key === pick?.key} detail={pageDetail(page, page.key === pick?.key)}
+                onPress={() => { markPagesSeen(); openPage(page); }}
+              />
+            ))}
+            {inConversation.length ? (
+              <>
+                <SectionHeader label="In the conversation" count={inConversation.length} />
+                {[...inConversation].reverse().map((page) => (
+                  <PageRow key={page.key} testID="page-row" title={page.title} age={clock(page.shownAt)} detail="Shown in the conversation" isNew={page.shownAt > seenAt} onPress={() => { markPagesSeen(); openPage(page); }} />
+                ))}
+              </>
+            ) : null}
+          </ScrollView>
+        )
+      ) : view === "terminal" ? (
+        <SessionTerminal machineId={machine} sessionId={id} />
+      ) : view === "usage" ? (
+        <SessionUsage machineId={machine} sessionId={id} item={sessions.find((s) => s.session.id === id)} />
+      ) : view === "sessions" ? (
+        <Ticking every={30_000}>{(now) => <SessionLineage machineId={machine} sessionId={id} sessions={sessions} work={work} now={now} />}</Ticking>
+      ) : (
+      <>
+        <FlatList
+          ref={list}
+          testID="conversation"
+          inverted
+          data={items}
+          keyExtractor={(item) => item.key}
+          renderItem={renderItem}
+          // Three screens either side, not ten: opening a long session draws what's near the bottom and stops.
+          windowSize={7}
+          ItemSeparatorComponent={Gap}
+          onScroll={(e) => setFollowing(e.nativeEvent.contentOffset.y <= FOLLOW_THRESHOLD)}
+          maintainVisibleContentPosition={keepPlace}
+          // The header sits under the newest message; flex-end keeps a short conversation at the top, not the bottom.
+          ListHeaderComponent={interruption ? (
+            <View style={{ paddingTop: 14 }}>
+              <InterruptedCard
+                testID="interrupted-card" waiting={interruption.waiting} auto={interruption.auto} lastCall={interruption.lastCall}
+                changedFiles={interruption.changedFiles} busy={resolving}
+                onContinue={() => void resolveInterruption(() => api?.continueInterrupted(id))}
+                onDismiss={() => void resolveInterruption(() => api?.dismissInterruption(id))}
+              />
+            </View>
+          ) : working && dock.kind === "composer" && !pick ? (
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingTop: 14 }}>
+              <StatusGlyph status="working" size={10} />
+              <Ticking every={1000}>{(now) => <Text tone="muted" size={13}>Working · {formatElapsedSince(lastUser?.createdAt ?? null, now)}</Text>}</Ticking>
+            </View>
+          ) : undefined}
+          ListFooterComponent={state ? undefined : <Text tone="muted">Loading…</Text>}
+          style={{ flex: 1 }}
+          contentContainerStyle={{ padding: 16, flexGrow: 1, justifyContent: "flex-end" }}
+        />
 
-      <Sheet open={panel} onClose={() => { setPanel(false); if (segment === "pages") markPagesSeen(); }} title={title} testID="panel">
-        <View style={{ gap: 12 }}>
-          <Segments
-            value={segment}
-            onChange={(next) => { if (segment === "pages") markPagesSeen(); setSegment(next); }}
-            options={[{ value: "changes", label: "Changes" }, { value: "pages", label: "Pages", count: allPages.length }]}
-          />
-          {segment === "changes" ? (
-            <Text tone="muted">Changes and Files come here</Text>
-          ) : allPages.length === 0 ? (
-            <Text tone="muted">Pages the agent shows come here.</Text>
+
+        {error && <Text tone="error" size={13} style={{ paddingHorizontal: 16, paddingTop: 6 }}>{error}</Text>}
+
+        <View style={{ padding: 12 }}>
+          {dock.kind === "permission" ? (
+            <Ticking every={30_000}>{(now) => <PermissionCard
+              testID="permission"
+              title={permissionHeading(dock.ask)}
+              session={title}
+              machine={machines.length > 1 ? machineName : undefined}
+              age={formatRelative(dock.ask.askedAt, { now, compact: true })}
+              command={dock.ask.title ?? undefined}
+              alwaysLabel={(({ lead, code }) => (code ? `${lead} ${code}` : lead))(dontAskAgainWording(dock.ask))}
+              onAllow={() => void act(() => api?.replyPermission(id, dock.ask.id, "once"))}
+              onDeny={() => void act(() => api?.replyPermission(id, dock.ask.id, "reject"))}
+              onAlways={() => void act(() => api?.replyPermission(id, dock.ask.id, "always"))}
+            />}</Ticking>
+          ) : dock.kind === "question" ? (
+            <QuestionCard
+              question={dock.pending.question.question}
+              options={dock.pending.question.options.map((o) => ({ label: o.label, description: o.description || undefined }))}
+              onAnswer={(label) => void act(() => api?.answerQuestion(id, dock.pending.requestId, [[label]]))}
+            />
           ) : (
-            <View>
-              {[...pages].reverse().map((page) => (
-                <PageRow
-                  key={page.key} testID="page-row" title={page.title} age={clock(page.shownAt)} isNew={page.shownAt > seenAt}
-                  waiting={page.key === pick?.key} detail={pageDetail(page, page.key === pick?.key)}
-                  onPress={() => { markPagesSeen(); setPanel(false); openPage(page); }}
-                />
-              ))}
-              {inConversation.length ? (
-                <>
-                  <View style={{ marginHorizontal: -16 }}><SectionHeader label="In the conversation" /></View>
-                  {[...inConversation].reverse().map((page) => (
-                    <PageRow key={page.key} testID="page-row" title={page.title} age={clock(page.shownAt)} detail="Shown in the conversation" isNew={page.shownAt > seenAt} onPress={() => { markPagesSeen(); setPanel(false); openPage(page); }} />
-                  ))}
-                </>
-              ) : null}
+            <View style={{ gap: 10 }}>
+              {pick ? <PagePickCard title={pick.title} onOpen={() => openPage(pick)} /> : null}
+              <Composer value={draft} onChangeText={setDraft} onSend={() => void send()} sending={sending} working={working} machine={machines.length > 1 ? machineName : undefined} placeholder="Message the agent" />
             </View>
           )}
         </View>
-      </Sheet>
+
+      </>
+      )}
       </Panel>
+      {typing ? null : <SessionTabBar tabs={tabs} value={view} onChange={showView} bottomInset={insets.bottom} />}
     </KeyboardAvoidingView>
   );
 }
@@ -325,7 +339,7 @@ function stepPage(step: FoldedStep, pages: readonly SessionPage[]): SessionPage 
     ?? pages.find((page) => page.place === "tab" && page.title === state.input?.title);
 }
 
-function Item({ item, pages, waiting, onOpen, sentBy }: { sentBy?: string; item: PhoneItem; pages: readonly SessionPage[]; waiting: SessionPage | null; onOpen: (page: SessionPage) => void }) {
+function ItemRow({ item, pages, waiting, onOpen, sentBy }: { sentBy?: string; item: PhoneItem; pages: readonly SessionPage[]; waiting: SessionPage | null; onOpen: (page: SessionPage) => void }) {
   switch (item.kind) {
     case "user":
       return <UserBubble text={item.text} sentBy={sentBy} />;
@@ -366,3 +380,17 @@ function Item({ item, pages, waiting, onOpen, sentBy }: { sentBy?: string; item:
       return <Text tone={item.limit ? "waiting" : "error"}>{item.text}</Text>;
   }
 }
+
+// The conversation is folded again on every event, so a row's item is a new object even when nothing in it changed.
+// Rows compare what they draw instead: only the streaming one, or one whose page changed, draws again.
+const prints = new WeakMap<object, string>();
+const printOf = (value: object) => {
+  let print = prints.get(value);
+  if (print === undefined) { print = JSON.stringify(value); prints.set(value, print); }
+  return print;
+};
+const pagesPrint = (pages: readonly SessionPage[]) => pages.map((p) => `${p.key}@${p.shownAt}:${p.title}`).join("|");
+const Item = memo(ItemRow, (a, b) =>
+  a.onOpen === b.onOpen && a.sentBy === b.sentBy && a.waiting?.key === b.waiting?.key &&
+  (a.item === b.item || printOf(a.item) === printOf(b.item)) &&
+  (a.pages === b.pages || pagesPrint(a.pages) === pagesPrint(b.pages)));

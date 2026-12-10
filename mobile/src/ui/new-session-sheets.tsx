@@ -4,7 +4,7 @@ import { View } from "react-native";
 import type { HarnessCatalog, HarnessInfo, ModelReference, ScannedRepository, WorktreeInfo } from "@fleet/api/client";
 import type { NewSessionFolder, NewSessionWorkspace } from "@fleet/lib/new-session-request";
 import { folderFor, folderLabel } from "~/fleet/new-session-core";
-import type { MachineApi } from "~/fleet/api";
+import type { MachineData } from "~/fleet/machine-data";
 import type { MachineView } from "~/fleet/manager";
 import { OptionRow, SearchField, SectionHeader, Segments, Sheet, Text } from "~/kit";
 
@@ -55,17 +55,15 @@ export function FolderSheet({ open, onClose, onOpen, machineName, recent, reposi
 }
 
 /** New worktree, this checkout, or a worktree the repository already has: the desktop's Workspace picker. */
-export function WorktreeSheet({ open, onClose, api, folder, workspace, onPick }: {
-  open: boolean; onClose: () => void; api: MachineApi | undefined; folder: { path: string; name: string } | null;
+export function WorktreeSheet({ open, onClose, data, folder, workspace, onPick }: {
+  open: boolean; onClose: () => void; data: MachineData | undefined; folder: { path: string; name: string } | null;
   workspace: NewSessionWorkspace; onPick: (workspace: NewSessionWorkspace) => void;
 }) {
-  const [worktrees, setWorktrees] = useState<WorktreeInfo[] | null>(null);
   const path = folder?.path;
-  useEffect(() => {
-    if (!open || !api || !path) return;
-    setWorktrees(null);
-    void api.worktrees(path).then((answer) => setWorktrees(answer.worktrees)).catch(() => setWorktrees([]));
-  }, [open, api, path]);
+  const read = path ? data?.worktrees.get(path) : undefined;
+  // What the machine's store read last shows at once; opening the sheet reads it again.
+  useEffect(() => { if (open) void read?.load(); }, [open, read]);
+  const worktrees: WorktreeInfo[] | null = read?.state.value ?? (read?.state.error ? [] : null);
   const checkout = worktrees?.find((worktree) => worktree.path === path);
   const others = (worktrees ?? []).filter((worktree) => worktree.path !== path);
   return (
@@ -83,20 +81,20 @@ export function WorktreeSheet({ open, onClose, api, folder, workspace, onPick }:
 export interface ModelPick { ref: ModelReference; name: string }
 
 /** The ready harnesses across the top; under them Default, the model last used in this folder, and every model. */
-export function ModelSheet({ open, onClose, api, harnesses, harness, directory, model, last, onPick }: {
-  open: boolean; onClose: () => void; api: MachineApi | undefined; harnesses: HarnessInfo[]; harness: HarnessInfo | undefined;
+export function ModelSheet({ open, onClose, data, harnesses, harness, directory, model, last, onPick, empty }: {
+  open: boolean; onClose: () => void; data: MachineData | undefined; harnesses: HarnessInfo[]; harness: HarnessInfo | undefined;
+  /** What the sheet says when there's no harness to pick: the machine isn't connected, none is ready, or they're loading. */
+  empty?: string;
   directory: string | undefined; model: ModelPick | null; last: (harnessType: string) => ModelReference | undefined;
   onPick: (harnessType: string, model: ModelPick | null) => void;
 }) {
   const [type, setType] = useState(harness?.type ?? "");
-  const [catalog, setCatalog] = useState<HarnessCatalog | null>(null);
   const [query, setQuery] = useState("");
   useEffect(() => { if (open) { setType(harness?.type ?? ""); setQuery(""); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    if (!open || !api || !type) return;
-    setCatalog(null);
-    void api.catalog(type, directory).then(setCatalog).catch(() => setCatalog({ supported: false, agents: [], providers: [], defaultAgent: null, defaultModel: null }));
-  }, [open, api, type, directory]);
+  const read = type ? data?.catalogs.get({ harnessType: type, directory }) : undefined;
+  useEffect(() => { if (open) void read?.load(); }, [open, read]);
+  // A harness that can't answer reads as one that can't list its models: it uses its default.
+  const catalog: HarnessCatalog | null = read?.state.value ?? (read?.state.error ? { supported: false, agents: [], providers: [], defaultAgent: null, defaultModel: null } : null);
 
   const all = (catalog?.providers ?? []).flatMap((provider) => provider.models.map((m) => ({ ref: { providerID: provider.id, modelID: m.id }, name: m.name, provider: provider.name })));
   const nameFor = (ref: ModelReference) => all.find((m) => m.ref.providerID === ref.providerID && m.ref.modelID === ref.modelID)?.name ?? ref.modelID;
@@ -107,6 +105,7 @@ export function ModelSheet({ open, onClose, api, harnesses, harness, directory, 
   const shown = all.filter((m) => matches(query, m.name, m.provider)).slice(0, 60);
   return (
     <Sheet open={open} onClose={onClose} title="Harness and model" testID="sheet-model">
+      {harnesses.length === 0 ? <Hint>{empty ?? "Loading harnesses…"}</Hint> : (<>
       <Segments value={type} options={harnesses.map((h) => ({ value: h.type, label: h.displayName }))} onChange={setType} />
       <SectionHeader label="Model" />
       <OptionRow testID="model-default" title="Default" detail={defaultName ? `${defaultName}, as ${harnesses.find((h) => h.type === type)?.displayName ?? "the harness"} is set there` : "Whatever the harness is set to there"} selected={onThis && !model} onPress={() => onPick(type, null)} />
@@ -117,6 +116,7 @@ export function ModelSheet({ open, onClose, api, harnesses, harness, directory, 
         <OptionRow key={`${m.ref.providerID}/${m.ref.modelID}`} title={m.name} detail={m.provider} selected={onThis && same(model?.ref, m.ref)} onPress={() => onPick(type, { ref: m.ref, name: m.name })} />
       ))}
       {!catalog ? <Hint>Loading models…</Hint> : null}
+      </>)}
     </Sheet>
   );
 }

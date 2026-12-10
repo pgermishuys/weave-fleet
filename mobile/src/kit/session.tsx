@@ -1,23 +1,30 @@
+import type { ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import { useTheme } from "~/theme";
 import { Button, Card } from "./controls";
 import { StatusGlyph, type GlyphStatus } from "./glyph";
-import { Icon } from "./icons";
-import { Text } from "./text";
+import { Icon, type IconName } from "./icons";
+import { alpha, Text } from "./text";
 
-/** `newPages`: pages the agent showed since the phone last opened the session's Pages, as an accent chip. */
-export function SessionRow({ title, detail, status, age, machine, newPages, onPress, onLongPress, testID }: {
+/**
+ * `newPages`: pages the agent showed since the phone last opened the session's Pages, as an accent chip. `depth` indents
+ * a session another one started (1 under its parent, 2 under that one, …), `tag` says how it came ("started", "fork"),
+ * `running` counts the work its agent left running (subagents, shells).
+ */
+export function SessionRow({ title, detail, status, age, machine, newPages, depth = 0, tag, running, onPress, onLongPress, testID }: {
   title: string; detail?: string; status: GlyphStatus; age?: string; machine?: string; newPages?: number;
+  depth?: number; tag?: string; running?: number;
   onPress: () => void; onLongPress?: () => void; testID?: string;
 }) {
   const { color } = useTheme();
   const quiet = status === "idle" || status === "done";
   const pagesLabel = newPages === 1 ? "1 new page" : `${newPages} new pages`;
+  const label = [title, newPages ? pagesLabel : "", running ? `${running} running` : "", tag ?? ""].filter(Boolean).join(", ");
   return (
     <Pressable
-      onPress={onPress} onLongPress={onLongPress} testID={testID} accessibilityRole="button" accessibilityLabel={newPages ? `${title}, ${pagesLabel}` : title}
+      onPress={onPress} onLongPress={onLongPress} testID={testID} accessibilityRole="button" accessibilityLabel={label}
       style={({ pressed }) => ({
-        minHeight: 56, paddingHorizontal: 16, paddingVertical: 9, flexDirection: "row", gap: 11, alignItems: "flex-start",
+        minHeight: depth ? 50 : 56, paddingLeft: 16 + Math.min(depth, 3) * 16, paddingRight: 16, paddingVertical: depth ? 7 : 9, flexDirection: "row", gap: 11, alignItems: "flex-start",
         backgroundColor: pressed ? color.tint5 : "transparent",
       })}
     >
@@ -27,8 +34,15 @@ export function SessionRow({ title, detail, status, age, machine, newPages, onPr
           <Text weight="medium" numberOfLines={1} style={{ flex: 1, color: quiet ? color.muted : color.rowText }}>{title}</Text>
           {age ? <Text size={12} tone="muted" style={{ fontVariant: ["tabular-nums"] }}>{age}</Text> : null}
         </View>
-        {detail || machine || newPages ? (
+        {detail || machine || newPages || running || tag ? (
           <View style={{ flexDirection: "row", alignItems: "center", gap: 7 }}>
+            {running ? (
+              <View testID="running-work" style={{ height: 18, paddingHorizontal: 7, borderRadius: 9, backgroundColor: alpha(color.running, 0.14), flexDirection: "row", alignItems: "center", gap: 4 }}>
+                <StatusGlyph status="working" size={8} />
+                <Text size={11} weight="medium" tone="running">{running}</Text>
+              </View>
+            ) : null}
+            {tag ? <Text size={10.5} weight="semibold" tone="muted" style={{ letterSpacing: 0.5, textTransform: "uppercase" }}>{tag}</Text> : null}
             {newPages ? (
               <View testID="new-pages" style={{ height: 18, paddingHorizontal: 7, borderRadius: 9, backgroundColor: color.accentDim, flexDirection: "row", alignItems: "center", gap: 4 }}>
                 <Icon name="page" size={11} color={color.accent} />
@@ -103,5 +117,107 @@ export function QuestionCard({ question, options, onAnswer, busy }: {
         </Pressable>
       ))}
     </Card>
+  );
+}
+
+/**
+ * A session the user started with the sessions its agents started under it, as one card. `children` are the rows;
+ * past `shown` of them the card folds the rest behind "N more", and `onMore` opens them.
+ */
+export function SessionGroup({ children, hidden, onMore, testID }: { children: ReactNode; hidden?: number; onMore?: () => void; testID?: string }) {
+  const { color, radius } = useTheme();
+  return (
+    <View testID={testID} style={{ marginHorizontal: 10, marginVertical: 5, borderRadius: radius.card, borderWidth: 1, borderColor: color.border, backgroundColor: color.card, overflow: "hidden" }}>
+      {children}
+      {hidden && onMore ? (
+        <Pressable onPress={onMore} accessibilityRole="button" testID="group-more" style={({ pressed }) => ({ minHeight: 40, paddingHorizontal: 16, justifyContent: "center", backgroundColor: pressed ? color.tint5 : "transparent" })}>
+          <Text size={13} tone="accent">{hidden === 1 ? "1 more" : `${hidden} more`}</Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+/** A project in the Projects list: what needs you and what's working in it, and when something last changed. */
+export function ProjectRow({ name, needsYou, working, age, machine, onPress, testID }: {
+  name: string; needsYou?: number; working?: number; age?: string; machine?: string; onPress: () => void; testID?: string;
+}) {
+  const { color } = useTheme();
+  const label = [name, needsYou ? `${needsYou} needs you` : "", working ? `${working} working` : "", machine ?? ""].filter(Boolean).join(", ");
+  return (
+    <Pressable
+      onPress={onPress} testID={testID} accessibilityRole="button" accessibilityLabel={label}
+      style={({ pressed }) => ({ minHeight: 60, paddingHorizontal: 16, paddingVertical: 10, flexDirection: "row", gap: 12, alignItems: "center", backgroundColor: pressed ? color.tint5 : "transparent" })}
+    >
+      <View style={{ width: 34, height: 34, borderRadius: 9, backgroundColor: color.accentDim, alignItems: "center", justifyContent: "center" }}>
+        <Text size={15} weight="semibold" tone="accent">{name.slice(0, 1).toUpperCase()}</Text>
+      </View>
+      <View style={{ flex: 1, gap: 3 }}>
+        <Text size={15.5} weight="semibold" numberOfLines={1}>{name}</Text>
+        {needsYou || working || machine ? (
+          <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
+            {needsYou ? (
+              <View style={{ height: 20, paddingHorizontal: 7, borderRadius: 10, backgroundColor: alpha(color.waiting, 0.14), flexDirection: "row", alignItems: "center", gap: 5 }}>
+                <StatusGlyph status="needs-you" size={8} />
+                <Text size={11.5} weight="medium" tone="waiting">{needsYou} needs you</Text>
+              </View>
+            ) : null}
+            {working ? (
+              <View style={{ height: 20, paddingHorizontal: 7, borderRadius: 10, backgroundColor: alpha(color.running, 0.14), flexDirection: "row", alignItems: "center", gap: 5 }}>
+                <StatusGlyph status="working" size={8} />
+                <Text size={11.5} weight="medium" tone="running">{working} working</Text>
+              </View>
+            ) : null}
+            {machine ? <Text size={12} tone="muted" numberOfLines={1}>{machine}</Text> : null}
+          </View>
+        ) : null}
+      </View>
+      {age ? <Text size={12} tone="muted" style={{ fontVariant: ["tabular-nums"] }}>{age}</Text> : null}
+      <Icon name="chevron-right" size={16} color={color.muted} />
+    </Pressable>
+  );
+}
+
+export interface SessionTab<T extends string> {
+  value: T;
+  label: string;
+  icon: IconName;
+  /** A count on the icon: new pages, sessions running. */
+  badge?: number;
+  /** The badge's colour: accent for something new, running for work going on. */
+  badgeTone?: "accent" | "running" | "waiting";
+}
+
+/** A session's own bottom bar, in place of the app's tabs: Chat, Canvas, Terminal, Usage, Sessions. */
+export function SessionTabBar<T extends string>({ tabs, value, onChange, bottomInset = 0 }: {
+  tabs: SessionTab<T>[]; value: T; onChange: (value: T) => void; bottomInset?: number;
+}) {
+  const { color, scheme } = useTheme();
+  // White reads on the accent; the green and amber need dark numerals (the darkest ink each scheme has).
+  const ink = (tone: SessionTab<T>["badgeTone"]) => (!tone || tone === "accent" ? color.onAccent : scheme === "dark" ? color.chrome : color.text);
+  return (
+    <View accessibilityRole="tablist" style={{ flexDirection: "row", paddingBottom: bottomInset, backgroundColor: color.panel, borderTopWidth: 1, borderTopColor: color.border }}>
+      {tabs.map((tab) => {
+        const on = tab.value === value;
+        const tint = on ? color.accent : color.muted;
+        return (
+          <Pressable
+            key={tab.value} testID={`view-${tab.value}`} onPress={() => onChange(tab.value)} accessibilityRole="tab"
+            accessibilityState={{ selected: on }} accessibilityLabel={tab.badge ? `${tab.label}, ${tab.badge}` : tab.label}
+            style={{ flex: 1, minHeight: 56, alignItems: "center", justifyContent: "center", gap: 3 }}
+          >
+            <View>
+              <Icon name={tab.icon} size={22} color={tint} />
+              {tab.badge ? (
+                <View style={{ position: "absolute", top: -5, left: 13, minWidth: 16, height: 16, paddingHorizontal: 4, borderRadius: 8, alignItems: "center", justifyContent: "center", backgroundColor: color[tab.badgeTone ?? "accent"] }}>
+                  <Text size={10} weight="semibold" style={{ color: ink(tab.badgeTone) }}>{tab.badge > 99 ? "99+" : tab.badge}</Text>
+                </View>
+              ) : null}
+            </View>
+            <Text size={11} weight={on ? "semibold" : "medium"} tone={on ? "accent" : "muted"}>{tab.label}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
   );
 }

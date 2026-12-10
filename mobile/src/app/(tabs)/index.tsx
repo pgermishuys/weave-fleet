@@ -1,24 +1,27 @@
-// Sessions across every paired machine: "Needs you", "Working", "Recent".
+// The first screen: what needs you across every paired machine, the pinned sessions, then the projects. A project opens
+// its sessions (p/[machine]/[project]).
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
-import { Pressable, RefreshControl, SectionList, View } from "react-native";
+import { Pressable, SectionList, View } from "react-native";
 import { manager, useFleet } from "~/fleet/hooks";
 import { newPagesOf, pagesSeen, usePagesSeen } from "~/fleet/pages-seen";
 import { joinedText, wantingText } from "~/fleet/your-fleet-core";
 import { interruptionBanner } from "~/fleet/interruption-core";
 import { rowAge, rowDetail } from "~/fleet/session-list";
-import { Button, EmptyState, FleetMark, InterruptionBanner, JoinedBanner, SectionHeader, SessionRow, Sheet, Text, glyphStatusOf } from "~/kit";
+import { formatRelative } from "@fleet/lib/format";
+import type { ProjectEntry } from "~/fleet/projects-core";
+import type { SessionEntry } from "~/fleet/session-list";
+import { Button, EmptyState, FleetMark, InterruptionBanner, JoinedBanner, ProjectRow, SectionHeader, SessionRow, Sheet, Text, glyphStatusOf } from "~/kit";
 import { Heading, PanelPage } from "~/ui/page";
 import { useTheme } from "~/theme";
 import type { ConnectionState } from "~/fleet/hub";
 
 export default function Sessions() {
   const { color } = useTheme();
-  const { machines, sections, loading, interrupted, joined, wanting } = useFleet();
+  const { machines, sections, projects, pinned, loading, interrupted, joined, wanting } = useFleet();
   const [cutOff, setCutOff] = useState(false);
   const [stopping, setStopping] = useState(false);
   const banner = interruptionBanner(interrupted);
-  const [refreshing, setRefreshing] = useState(false);
   const [now, setNow] = useState(Date.now());
   usePagesSeen();
   useEffect(() => {
@@ -29,7 +32,14 @@ export default function Sessions() {
   const dotColor = (state: ConnectionState) =>
     state === "connected" ? color.running : state === "signed-out" ? color.error : state === "offline" ? color.muted : color.waiting;
 
-  const count = sections.reduce((n, section) => n + section.data.length, 0);
+  type Row = { kind: "session"; entry: SessionEntry } | { kind: "project"; project: ProjectEntry };
+  const needsYou = sections.find((section) => section.key === "needs-you")?.data ?? [];
+  const rows: { key: string; label: string; count?: number; data: Row[] }[] = [
+    { key: "needs-you", label: "Needs you", count: needsYou.length, data: needsYou.map((entry) => ({ kind: "session" as const, entry })) },
+    { key: "pinned", label: "Pinned", data: pinned.map((entry) => ({ kind: "session" as const, entry })) },
+    { key: "projects", label: "Projects", data: projects.map((project) => ({ kind: "project" as const, project })) },
+  ].filter((section) => section.data.length > 0);
+  const openSession = (entry: SessionEntry) => router.push(`/s/${entry.machineId}/${entry.item.session.id}`);
   return (
     <PanelPage
       bar={
@@ -37,7 +47,7 @@ export default function Sessions() {
           <Pressable onLongPress={() => router.push("/kit")} delayLongPress={600} accessibilityLabel="Fleet" testID="fleet-mark" style={{ alignSelf: "flex-start" }}>
             <FleetMark height={22} />
           </Pressable>
-          <Button label="New session" icon="plus" variant="primary" size="sm" testID="new-session" onPress={() => router.push("/new")} disabled={machines.length === 0} />
+          <Button label="New project" icon="plus" variant="primary" size="sm" testID="new-project" onPress={() => router.push("/new-project")} disabled={machines.length === 0} />
         </View>
       }
     >
@@ -49,13 +59,13 @@ export default function Sessions() {
               <Text size={12.5} tone="muted" numberOfLines={1} ellipsizeMode="middle" style={{ flexShrink: 1 }}>{m.machineName}</Text>
             </View>
           ))}
-          <Text size={12.5} tone="muted">· {count} {count === 1 ? "session" : "sessions"}</Text>
+          <Text size={12.5} tone="muted">· {projects.length} {projects.length === 1 ? "project" : "projects"}</Text>
         </View>
       </Heading>
       <SectionList
         testID="sessions"
-        sections={sections}
-        keyExtractor={(entry) => entry.key}
+        sections={rows}
+        keyExtractor={(row) => (row.kind === "session" ? row.entry.key : row.project.key)}
         stickySectionHeadersEnabled={false}
         ListHeaderComponent={banner || joined.length > 0 || wanting.length > 0 ? (
           <View>
@@ -80,21 +90,30 @@ export default function Sessions() {
           </View>
         ) : undefined}
         contentContainerStyle={{ paddingBottom: 24 }}
-        refreshControl={<RefreshControl refreshing={refreshing} tintColor={color.muted} onRefresh={() => { setRefreshing(true); void manager.refresh().finally(() => setRefreshing(false)); }} />}
-        renderSectionHeader={({ section }) => <SectionHeader label={section.label} count={section.data.length} />}
-        renderItem={({ item: entry }) => (
+        renderSectionHeader={({ section }) => <SectionHeader label={section.label} count={section.count} />}
+        renderItem={({ item: row }) => row.kind === "session" ? (
           <SessionRow
             testID="session-row"
-            title={entry.item.session.title}
-            detail={rowDetail(entry.item)}
-            status={glyphStatusOf(entry.item.activityStatus, entry.item.sessionStatus)}
-            age={rowAge(entry.item, now)}
-            machine={machines.length > 1 ? entry.machineName : undefined}
-            newPages={entry.item.pageCount ? newPagesOf(entry.item, pagesSeen.get(entry.machineId, entry.item.session.id), pagesSeen.since) : 0}
-            onPress={() => router.push(`/s/${entry.machineId}/${entry.item.session.id}`)}
+            title={row.entry.item.session.title}
+            detail={[row.entry.item.projectName, rowDetail(row.entry.item)].filter(Boolean).join(" · ")}
+            status={glyphStatusOf(row.entry.item.activityStatus, row.entry.item.sessionStatus)}
+            age={rowAge(row.entry.item, now)}
+            machine={machines.length > 1 ? row.entry.machineName : undefined}
+            newPages={row.entry.item.pageCount ? newPagesOf(row.entry.item, pagesSeen.get(row.entry.machineId, row.entry.item.session.id), pagesSeen.since) : 0}
+            onPress={() => openSession(row.entry)}
+          />
+        ) : (
+          <ProjectRow
+            testID="project-row"
+            name={row.project.name}
+            needsYou={row.project.needsYou}
+            working={row.project.working}
+            age={row.project.lastActivity ? formatRelative(row.project.lastActivity, { now, compact: true }) : undefined}
+            machine={machines.length > 1 ? row.project.machineName : undefined}
+            onPress={() => router.push({ pathname: "/p/[machine]/[project]", params: { machine: row.project.machineId, project: row.project.projectId, name: row.project.name } })}
           />
         )}
-        ListEmptyComponent={loading ? undefined : <EmptyState title="No sessions yet" body="Start one in Fleet on a machine and it shows up here." />}
+        ListEmptyComponent={loading ? undefined : <EmptyState title="No projects yet" body="A project groups the sessions for one piece of work." action={machines.length ? { label: "New project", onPress: () => router.push("/new-project") } : undefined} />}
       />
       <Sheet open={cutOff && interrupted.length > 0} onClose={() => setCutOff(false)} title="Cut off by the restart" testID="interrupted-sheet">
         <View style={{ marginHorizontal: -16 }}>

@@ -32,16 +32,14 @@ export function Button({ label, onPress, variant = "secondary", size = "md", ico
   );
 }
 
-/** The rounded panel that sits on the window chrome: a hairline in dark, a soft lift in light. */
+/**
+ * A screen's surface, edge to edge. The desktop floats its panels on the window chrome; on a phone that drew a box
+ * inside the screen's own rounded corners, with chrome showing behind the status bar and the gesture bar, so the panel
+ * fills the screen instead.
+ */
 export function Panel({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
-  const { color, radius, scheme } = useTheme();
-  return (
-    <View style={[{
-      backgroundColor: color.panel, borderRadius: radius.panel, borderWidth: 1, borderColor: color.border, overflow: "hidden",
-    }, scheme === "light" && { borderColor: "transparent", shadowColor: "#1a1918", shadowOpacity: 0.1, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 2 }, style]}>
-      {children}
-    </View>
-  );
+  const { color } = useTheme();
+  return <View style={[{ backgroundColor: color.panel, overflow: "hidden" }, style]}>{children}</View>;
 }
 
 export function Card({ children, tone = "default", style, testID }: {

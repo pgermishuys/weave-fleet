@@ -171,7 +171,8 @@ describe("a machine with several addresses", () => {
     answering.add(LAN);
     await manager.refresh();
     expect(store.get(ID)?.baseUrl).toBe(LAN);
-    expect(requests.at(-1)?.url).toBe(`${LAN}/api/sessions?limit=100&offset=0`);
+    // The list is read again at the new address (the projects go alongside it).
+    expect(requests.filter((r) => r.url.includes("/api/sessions?")).at(-1)?.url).toBe(`${LAN}/api/sessions?limit=100&offset=0`);
   });
 });
 

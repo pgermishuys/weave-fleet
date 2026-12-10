@@ -14,13 +14,36 @@ There are two ways to use Fleet on a phone. Both look at the machines you've con
   machine separately and keeps a key for each, so connect it once per machine. It tries a machine's addresses in order
   and checks the machine's id before it sends a key. Besides `https://`, it uses plain `http://` to a Tailscale address
   (Tailscale encrypts it) or a private address on your home network, never to a name that could resolve anywhere.
-  The rest of this page, from [Pairing](#pairing) on, describes the web app.
+  [In the phone app](#in-the-phone-app) says what it shows; the rest of this page, from [Pairing](#pairing) on,
+  describes the web app.
 - **The web app**: Fleet opened in the phone's browser and added to the Home Screen. It needs `https://` to install and
   to send notifications, and gets keys for your other machines through the machine it paired with (see
   [One phone, every machine](#one-phone-every-machine-the-home-machine)).
 
 A machine with no screen (`fleet node up`) has no web app, so it has no Add your phone button: it prints its pairing
 link with `fleet node pair`, and the phone app takes that code.
+
+## In the phone app
+
+- **Projects** is the first screen and the first tab: what needs you on any machine at the top, then pinned sessions, then every
+  project, the ones with something waiting or working first. Each says how many sessions need you or are working.
+  Sessions with no project are in **Scratch**. **New project** at the top makes one: a name, an optional description and, with
+  more than one machine, the machine it goes on. It opens on the new project.
+- **A project** lists the sessions you started, newest first. What an agent started from one (subagents, forks,
+  tasks) is nested in its card, with a line such as "4 started · 1 fork"; the card shows five and **N more**.
+  **New session** at the top starts one in the project: on its machine, in the folder its newest session used.
+- **A session** has its own bar along the bottom in place of the app's tabs:
+  - **Chat**: the conversation, and the composer or the agent's ask.
+  - **Canvas**: the pages the agent showed, the newest first, with a count of the ones you haven't opened.
+  - **Terminal**: the session's shells, the same ones as the desktop's terminal drawer, in the session's folder.
+    **Open a terminal** starts one; **+** another; **×** closes the one shown (it ends the shell on the desktop too).
+    The row above the keyboard has Esc, Tab, Ctrl (held for the next key you type: Ctrl, then `c`) and the arrows,
+    and **A−** **A+** for the text size. A shell has one size: the screen you type on takes it, so the phone's
+    narrower lines last until you type in the desktop's drawer again. A machine with terminals turned off says so here.
+  - **Usage**: the session's cost (a list-price estimate), tokens, how long from the first message to the last, your
+    messages, the model, and how full the context is, with what fills it where the machine can say.
+  - **Sessions**: what this session started (running first) and, for one an agent started, the session it came from.
+  The bar steps aside while the keyboard is up.
 
 ## What you need
 
