@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { KeyValueStorage } from "./machines-core";
-import { PagesSeenStore, newPagesOf } from "./pages-seen-core";
+import { PagesSeenStore, isPageNew, newPagesOf } from "./pages-seen-core";
 
 function memory() {
   const data = new Map<string, string>();
@@ -35,6 +35,40 @@ describe("newPagesOf", () => {
   });
 });
 
+describe("one page at a time", () => {
+  const t1 = "2026-10-24T10:00:00.0000000+00:00";
+  const t2 = "2026-10-24T10:05:00.0000000+00:00";
+  const t3 = "2026-10-24T10:10:00.0000000+00:00";
+
+  test("opening one page clears only that page", () => {
+    const seen = { at: since, count: 0, opened: { a: t1 } };
+    expect(isPageNew({ key: "a", shownAt: t1 }, seen, since)).toBe(false);
+    expect(isPageNew({ key: "b", shownAt: t2 }, seen, since)).toBe(true);
+  });
+  test("a page shown again after it was opened is new again", () => {
+    const seen = { at: since, count: 0, opened: { a: t1 } };
+    expect(isPageNew({ key: "a", shownAt: t3 }, seen, since)).toBe(true);
+  });
+  test("pages shown before the phone kept track, or before `at`, aren't new", () => {
+    expect(isPageNew({ key: "a", shownAt: "2026-10-24T08:00:00.0000000+00:00" }, null, since)).toBe(false);
+    expect(isPageNew({ key: "a", shownAt: t1 }, { at: "2026-10-24T11:00:00.000Z", count: 2 }, since)).toBe(false);
+  });
+  test("the row counts the tabs not opened yet", () => {
+    // Three tabs, newest at t3; the one shown at t1 was opened.
+    expect(newPagesOf({ pageCount: 3, lastPageShownAt: t3 }, { at: since, count: 0, opened: { a: t1 } }, since)).toBe(2);
+    // All three opened: none new.
+    expect(newPagesOf({ pageCount: 3, lastPageShownAt: t3 }, { at: since, count: 0, opened: { a: t1, b: t2, c: t3 } }, since)).toBe(0);
+    // Only the newest opened: the other two are still new.
+    expect(newPagesOf({ pageCount: 3, lastPageShownAt: t3 }, { at: since, count: 0, opened: { c: t3 } }, since)).toBe(2);
+  });
+  test("pages opened in the conversation don't come off the row's count of tabs", () => {
+    expect(newPagesOf({ pageCount: 2, lastPageShownAt: t2 }, { at: since, count: 0, opened: { "call:x": t3 } }, since)).toBe(2);
+  });
+  test("a tab shown again after it was opened counts as new on the row", () => {
+    expect(newPagesOf({ pageCount: 1, lastPageShownAt: t3 }, { at: since, count: 0, opened: { a: t1 } }, since)).toBe(1);
+  });
+});
+
 describe("PagesSeenStore", () => {
   test("starts keeping track once, and keeps that time", async () => {
     const { storage } = memory();
@@ -60,12 +94,23 @@ describe("PagesSeenStore", () => {
     expect(heard).toBe(2);
   });
 
-  test("marking Pages seen keeps it per machine and session, under a key SecureStore accepts", async () => {
+  test("opening a page keeps it per machine and session, under a key SecureStore accepts", async () => {
     const { storage, data } = memory();
-    const store = new PagesSeenStore(storage, () => new Date("2026-10-24T12:00:00.000Z"));
-    await store.markSeen("https://box:5441", "s1", 3);
-    expect(store.get("https://box:5441", "s1")).toEqual({ at: "2026-10-24T12:00:00.000Z", count: 3 });
-    expect([...data.keys()]).toEqual(["fleet.pages-seen.https___box_5441.s1"]);
+    const store = new PagesSeenStore(storage);
+    await store.load();
+    const page = { key: "c1", shownAt: "2026-10-24T12:00:00.0000000+00:00" };
+    await store.markOpened("https://box:5441", "s1", page);
+    expect(store.get("https://box:5441", "s1")).toEqual({ at: store.since, count: 0, opened: { c1: page.shownAt } });
+    expect([...data.keys()]).toContain("fleet.pages-seen.https___box_5441.s1");
     expect(new PagesSeenStore(storage).get("https://box:5441", "s2")).toBeUndefined();
+  });
+
+  test("opening a page before the session's record is read keeps what was there", async () => {
+    const { storage } = memory();
+    await storage.set("fleet.pages-seen.box-1.s1", JSON.stringify({ at: "2026-10-24T11:00:00.000Z", count: 2, opened: { a: "2026-10-24T11:30:00.0000000+00:00" } }));
+    const store = new PagesSeenStore(storage);
+    const seen = await store.markOpened("box-1", "s1", { key: "b", shownAt: "2026-10-24T11:40:00.0000000+00:00" });
+    expect(seen).toEqual({ at: "2026-10-24T11:00:00.000Z", count: 2, opened: { a: "2026-10-24T11:30:00.0000000+00:00", b: "2026-10-24T11:40:00.0000000+00:00" } });
+    expect(JSON.parse((await storage.get("fleet.pages-seen.box-1.s1"))!)).toEqual(seen);
   });
 });

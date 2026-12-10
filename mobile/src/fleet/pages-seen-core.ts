@@ -1,12 +1,19 @@
-// When the phone last opened each session's Pages, kept on the phone: what makes a page "new" on the session's row
-// ("2 new pages") and in its Pages list. Pure: the storage (Keychain/Keystore on a phone) comes in from outside.
+// Which of each session's pages the phone has opened, kept on the phone: what makes a page "new" on the session's row
+// ("2 new pages") and in its Canvas. Pure: the storage (Keychain/Keystore on a phone) comes in from outside.
 import type { KeyValueStorage } from "~/fleet/machines-core";
 
-/** When the phone last opened a session's Pages, and how many page tabs the session had then. */
+/**
+ * What the phone has seen of a session's pages: everything shown up to `at` (when it had `count` page tabs), and each
+ * page opened since, by key, with the `shownAt` it had when opened (shown again, it's new again).
+ */
 export interface PagesSeen {
   at: string;
   count: number;
+  opened?: Record<string, string>;
 }
+
+// Enough for any session's pages; the oldest go first.
+const MAX_OPENED = 100;
 
 const SINCE_KEY = "fleet.pages-seen.since";
 // SecureStore keys allow letters, digits, ".", "-" and "_".
@@ -14,17 +21,28 @@ const safe = (value: string) => value.replace(/[^A-Za-z0-9._-]/g, "_");
 const keyOf = (machineId: string, sessionId: string) => `fleet.pages-seen.${safe(machineId)}.${safe(sessionId)}`;
 const cacheKey = (machineId: string, sessionId: string) => `${machineId}\n${sessionId}`;
 
+/** Whether one page is new to the phone: shown after `at`, and not opened since it was last shown. */
+export function isPageNew(page: { key: string; shownAt: string }, seen: PagesSeen | null, since: string): boolean {
+  if (page.shownAt <= (seen?.at ?? since)) return false;
+  const opened = seen?.opened?.[page.key];
+  return !(opened && opened >= page.shownAt);
+}
+
 /**
- * How many of a session's pages are new to the phone, from the session list's count and newest page: none when the
- * newest was shown before the phone last opened the session's Pages, else the pages added since, and at least one
- * (the agent showed a page again). A session the phone never opened counts from when it started keeping track.
+ * How many of a session's page tabs are new to the phone, from the session list's count and newest page: none when the
+ * newest was shown before `at`, else the tabs added since less the ones opened, and at least one while the newest
+ * hasn't been opened (the agent showed a page again). A session the phone never opened counts from when it started
+ * keeping track. Pages in the conversation (`call:` keys) aren't in the list's count.
  */
 export function newPagesOf(item: { pageCount?: number; lastPageShownAt?: string | null }, seen: PagesSeen | null | undefined, since: string): number {
   const count = item.pageCount ?? 0;
   const last = item.lastPageShownAt;
   if (!count || !last) return 0;
-  const { at, count: seenCount } = seen ?? { at: since, count: 0 };
-  return last > at ? Math.max(1, count - seenCount) : 0;
+  const at = seen?.at ?? since;
+  if (last <= at) return 0;
+  const opened = Object.entries(seen?.opened ?? {}).filter(([key, shownAt]) => !key.startsWith("call:") && shownAt > at);
+  const left = count - (seen?.count ?? 0) - opened.length;
+  return opened.some(([, shownAt]) => shownAt >= last) ? Math.max(0, left) : Math.max(1, left);
 }
 
 /**
@@ -65,10 +83,21 @@ export class PagesSeenStore {
     return undefined;
   }
 
-  /** The phone opened the session's Pages, which had `count` page tabs. */
-  async markSeen(machineId: string, sessionId: string, count: number): Promise<PagesSeen> {
-    const seen = { at: this.now().toISOString(), count };
-    this.seen.set(cacheKey(machineId, sessionId), seen);
+  /** The phone opened one page, as it was shown at `shownAt`; the session's other pages stay as they were. */
+  async markOpened(machineId: string, sessionId: string, page: { key: string; shownAt: string }): Promise<PagesSeen> {
+    const key = cacheKey(machineId, sessionId);
+    // Not read yet: read it first, so opening a page doesn't drop what was kept.
+    let before = this.seen.get(key);
+    if (before === undefined) {
+      const raw = await this.storage.get(keyOf(machineId, sessionId)).catch(() => null);
+      before = this.seen.get(key) ?? (raw ? (JSON.parse(raw) as PagesSeen) : null);
+    }
+    if (before?.opened?.[page.key] === page.shownAt) return before;
+    const opened = Object.entries({ ...before?.opened, [page.key]: page.shownAt })
+      .sort(([, a], [, b]) => (a < b ? 1 : a > b ? -1 : 0))
+      .slice(0, MAX_OPENED);
+    const seen: PagesSeen = { at: before?.at ?? this.since, count: before?.count ?? 0, opened: Object.fromEntries(opened) };
+    this.seen.set(key, seen);
     this.changed();
     await this.storage.set(keyOf(machineId, sessionId), JSON.stringify(seen));
     return seen;
