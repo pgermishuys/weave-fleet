@@ -27,6 +27,19 @@ public sealed class ClaudeTranscriptReaderTests
     }
 
     [Fact]
+    public void An_api_request_route_entry_is_metadata_and_not_a_format_change()
+    {
+        var transcript = ClaudeTranscriptReader.Read(
+        [
+            """{"type":"api-request-route","provider":"customEndpoint","credential":"key","sessionId":"62d8e9c7-59e0-4611-bc8f-70e3d23db283"}""",
+            """{"type":"user","uuid":"5b0e2b0e-0000-4000-8000-000000000001","sessionId":"62d8e9c7-59e0-4611-bc8f-70e3d23db283","cwd":"/work/orchard","message":{"role":"user","content":"Pears?"}}""",
+        ]);
+
+        Assert.Empty(transcript.Unknown);
+        Assert.Equal(["Pears?"], transcript.Messages.Select(m => m.TextContent));
+    }
+
+    [Fact]
     public void A_plain_conversation_is_its_prompts_and_replies_and_nothing_else()
     {
         var transcript = Read("plain.jsonl");
