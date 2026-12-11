@@ -35,7 +35,9 @@ public sealed class SessionDelegationsEndpointTests
             sessionRepo,
             new InMemoryProjectRepository(),
             builder.Retention,
-            builder.ActivityTracker);
+            builder.ActivityTracker,
+            builder.EventBroadcaster,
+            builder.UserContext);
 
         var delegationRepo = new InMemoryDelegationRepository();
         delegationRepo.Seed(new Delegation
@@ -71,7 +73,9 @@ public sealed class SessionDelegationsEndpointTests
             new InMemorySessionRepository(),
             new InMemoryProjectRepository(),
             builder.Retention,
-            builder.ActivityTracker);
+            builder.ActivityTracker,
+            builder.EventBroadcaster,
+            builder.UserContext);
 
         var delegationService = new DelegationService(
             new InMemoryDelegationRepository(),

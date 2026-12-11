@@ -4,8 +4,9 @@ namespace WeaveFleet.Application.DTOs;
 
 /// <summary>
 /// Response DTO for a session list item — matches the SessionListItem shape from the frontend api-types.ts.
+/// Not sealed: the session tree's rows (<see cref="SessionTreeItem"/>) are the same row with their counts.
 /// </summary>
-public sealed record SessionListResponse(
+public record SessionListResponse(
     string InstanceId,
     string WorkspaceId,
     string WorkspaceDirectory,
@@ -92,6 +93,41 @@ public sealed record SessionListResponse(
     /// <summary>A terminal has the session open now (its <c>fleet mcp</c> is reporting in): the list's "In terminal" chip.</summary>
     public bool InTerminal { get; init; }
 }
+
+/// <summary>
+/// A row of the sidebar's session tree (<c>GET /api/sessions/tree</c>): the session list's row, with its counts over
+/// the sessions below it and its parent in the tree.
+/// </summary>
+public sealed record SessionTreeItem : SessionListResponse
+{
+    public SessionTreeItem(SessionListResponse row) : base(row)
+    {
+    }
+
+    /// <summary>Its direct children in the tree.</summary>
+    public int ChildCount { get; init; }
+
+    /// <summary>Every session below it, at any depth.</summary>
+    public int DescendantCount { get; init; }
+
+    /// <summary>Sessions below it that are working.</summary>
+    public int LiveCount { get; init; }
+
+    /// <summary>Sessions below it that wait on the user.</summary>
+    public int WaitingCount { get; init; }
+
+    /// <summary>The latest last activity of it and every session below it (ISO 8601 UTC): what the tree orders by.</summary>
+    public string TreeActivityAt { get; init; } = "";
+
+    /// <summary>
+    /// Its parent in the tree (the session it was forked from or started by, in the same project), or null at the
+    /// project's top level.
+    /// </summary>
+    public string? TreeParentId { get; init; }
+}
+
+/// <summary>Rows of the session tree, and the cursor (<c>before</c>) for the next page of a project's roots, or null.</summary>
+public sealed record SessionTreeResponse(IReadOnlyList<SessionTreeItem> Items, string? NextBefore);
 
 /// <summary>A model as the harness names one.</summary>
 public sealed record SessionModelChoiceDto(string ProviderID, string ModelID)

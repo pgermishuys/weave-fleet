@@ -312,6 +312,14 @@ public sealed partial class SessionInterruptions(
         await BroadcastFailureAsync(sessionId, failure, ct).ConfigureAwait(false);
     }
 
+    /// <summary>A turn started: the session's last activity is now, and the sidebar's tree is told (<c>session_activity</c>).</summary>
+    internal async Task OnTurnStartedActivityAsync(string sessionId, CancellationToken ct = default)
+    {
+        var at = Tree.SessionActivityTime.Format(time.GetUtcNow());
+        await sessions.UpdateLastActivityAsync(sessionId, at).ConfigureAwait(false);
+        await Tree.SessionTreeEvents.BroadcastActivityAsync(broadcaster, sessionId, at, userContext.UserId, ct).ConfigureAwait(false);
+    }
+
     /// <summary>A new turn started: the failure before it is no longer the session's last word.</summary>
     internal async Task OnTurnStartedClearFailureAsync(string sessionId, CancellationToken ct = default)
     {
@@ -388,6 +396,7 @@ public sealed partial class TurnFlagger(IServiceScopeFactory scopeFactory, Fleet
         {
             Domain.Events.TurnStarted => async (service, ct) =>
             {
+                await service.OnTurnStartedActivityAsync(sessionId, ct).ConfigureAwait(false);
                 await service.OnTurnStartedClearFailureAsync(sessionId, ct).ConfigureAwait(false);
                 if (restart)
                     await service.OnTurnStartedAsync(sessionId, ct).ConfigureAwait(false);

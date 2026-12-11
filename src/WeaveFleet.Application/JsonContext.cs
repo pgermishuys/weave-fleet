@@ -142,6 +142,8 @@ internal sealed record QuickChatSourceInput;
 [JsonSerializable(typeof(CommittedFilePart))]
 [JsonSerializable(typeof(CommittedReasoningPart))]
 [JsonSerializable(typeof(SessionCreatedOutboxPayload))]
+[JsonSerializable(typeof(WeaveFleet.Application.Sessions.Tree.SessionChangedPayload))]
+[JsonSerializable(typeof(WeaveFleet.Application.Sessions.Tree.SessionActivityPayload))]
 [JsonSerializable(typeof(SessionArchivedOutboxPayload))]
 [JsonSerializable(typeof(WeaveFleet.Application.Workspaces.SessionCheckoutPayload))]
 [JsonSerializable(typeof(WeaveFleet.Application.Sessions.SessionBranchPayload))]

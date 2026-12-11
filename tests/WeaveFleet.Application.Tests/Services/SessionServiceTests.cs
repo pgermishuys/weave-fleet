@@ -36,7 +36,7 @@ public sealed class SessionServiceTests
         });
 
         _builder.Build();
-        _sut = new SessionService(_builder.SessionRepository, _builder.ProjectRepository, _builder.Retention, _builder.ActivityTracker);
+        _sut = new SessionService(_builder.SessionRepository, _builder.ProjectRepository, _builder.Retention, _builder.ActivityTracker, _builder.EventBroadcaster, _builder.UserContext);
     }
 
     [Fact]
@@ -271,6 +271,37 @@ public sealed class SessionServiceTests
         result.IsSuccess.ShouldBeTrue();
         result.Value.ActiveSessions.ShouldBe(2);
         result.Value.IdleSessions.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task Each_change_the_session_tree_shows_tells_the_sessions_topic()
+    {
+        var parent = MakeSession("parent");
+        var child = MakeSession("child");
+        child.SpawnedBySessionId = "parent";
+        _builder.SessionRepository.Seed(parent, child);
+        _builder.ProjectRepository.Seed(new Project
+        {
+            Id = "p1", Name = "P1", Type = "user", Position = 1,
+            CreatedAt = "2026-01-01", UpdatedAt = "2026-01-01"
+        });
+        _builder.EventBroadcaster.Broadcasts.Clear();
+
+        (await _sut.UpdateSessionTitleAsync("child", "Renamed")).IsSuccess.ShouldBeTrue();
+        (await _sut.MoveSessionToProjectAsync("child", "p1")).IsSuccess.ShouldBeTrue();
+        (await _sut.PinSessionAsync("child", null)).IsSuccess.ShouldBeTrue();
+        (await _sut.UnpinSessionAsync("child")).IsSuccess.ShouldBeTrue();
+        (await _sut.SetLineageDetachedAsync("child", true)).IsSuccess.ShouldBeTrue();
+        (await _sut.UpdateSessionTagsAsync("child", ["x"])).IsSuccess.ShouldBeTrue();
+        // Nothing changed: no event.
+        (await _sut.UnpinSessionAsync("child")).IsSuccess.ShouldBeTrue();
+
+        var changed = _builder.EventBroadcaster.Broadcasts.Where(b => b.Type == "session_changed").ToList();
+        changed.Count.ShouldBe(6);
+        changed.ShouldAllBe(b => b.Topic == "sessions" && b.UserId == "user-1");
+        changed.Select(b => b.Payload.GetProperty("sessionId").GetString()).ShouldAllBe(id => id == "child");
+        changed[0].Payload.GetProperty("projectId").ValueKind.ShouldBe(System.Text.Json.JsonValueKind.Null);
+        changed[1].Payload.GetProperty("projectId").GetString().ShouldBe("p1");
     }
 
     private static Session MakeSession(string id) => new()

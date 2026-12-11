@@ -86,6 +86,9 @@ public sealed class SessionOrchestratorBuilder
     // ── Overridable dependencies ─────────────────────────────────────────────
 
     private IUserContext _userContext = new TestUserContext("test-user");
+
+    /// <summary>The user the built services act as.</summary>
+    public IUserContext UserContext => _userContext;
     private FleetOptions _options = new();
     private GitDiffService? _gitDiffService;
     private ISessionAppCleanup? _sessionApps;
