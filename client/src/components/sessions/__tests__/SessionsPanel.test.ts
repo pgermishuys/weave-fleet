@@ -102,9 +102,20 @@ async function menuOf(view: ReturnType<typeof mountPanel>, selector: string): Pr
   return labels;
 }
 
-/** The hover buttons on a row: pin, archive. */
+/** The hover button on a row: ⋯, which opens the row's menu (pin and archive are in it). */
 function rowButtons(view: ReturnType<typeof mountPanel>, selector: string): string[] {
-  return view.get(selector).findAll(".session-row-action").map((button) => button.attributes("data-testid")!);
+  return view.get(selector).findAll(".session-more").map((button) => button.attributes("data-testid")!);
+}
+
+/** Opens a row's context menu and picks the item with that data-testid. */
+async function pickFromMenu(view: ReturnType<typeof mountPanel>, rowSelector: string, testId: string): Promise<void> {
+  await view.get(rowSelector).trigger("contextmenu", { clientX: 40, clientY: 40 });
+  await flushPromises();
+  const item = document.querySelector<HTMLElement>(`[role='menuitem'][data-testid='${testId}']`);
+  if (!item) throw new Error(`No menu item ${testId}`);
+  item.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+  item.click();
+  await flushPromises();
 }
 
 /** Keeps the requests that change something, and answers them; reads get a 404, as in the other tests. */
@@ -380,7 +391,7 @@ describe("SessionsPanel across machines", () => {
     const refresh = vi.spyOn(machines, "refreshMachine").mockResolvedValue();
     vi.spyOn(machines, "isAnswering").mockReturnValue(true);
     useSessionsStore().setSessions([item("home-1", "Local work", "p-fleet")]);
-    const view = mountPanel();
+    const view = mountPanel({ menus: true });
     await flushPromises();
     const row = () => view.get("[data-machine='hangar-id'] [data-session-id='hangar-1']");
 
@@ -393,10 +404,10 @@ describe("SessionsPanel across machines", () => {
     expect(machines.others[hangar.id].sessions[0].session.title).toBe("Index for faster search");
 
     // Pin, then unpin: it moves to hangar's Pinned and back.
-    await row().get("[data-testid='session-row-pin']").trigger("click");
+    await pickFromMenu(view, "[data-machine='hangar-id'] [data-session-id='hangar-1'] [data-testid='machine-session-row']", "session-context-pin");
     await flushPromises();
     expect(view.find("[data-machine='hangar-id'] [data-testid='pinned-group'] [data-session-id='hangar-1']").exists()).toBe(true);
-    await row().get("[data-testid='session-row-pin']").trigger("click");
+    await pickFromMenu(view, "[data-machine='hangar-id'] [data-session-id='hangar-1'] [data-testid='machine-session-row']", "session-context-pin");
     await flushPromises();
     expect(view.find("[data-machine='hangar-id'] [data-testid='pinned-group']").exists()).toBe(false);
 
@@ -407,7 +418,7 @@ describe("SessionsPanel across machines", () => {
     expect(machines.others[hangar.id].sessions[0].projectId).toBe("p-docs");
 
     // Archive: gone from hangar's tree at once, archived there when Undo runs out.
-    await row().get("[data-testid='session-row-archive']").trigger("click");
+    await pickFromMenu(view, "[data-machine='hangar-id'] [data-session-id='hangar-1'] [data-testid='machine-session-row']", "session-context-archive");
     expect(view.find("[data-machine='hangar-id'] [data-session-id='hangar-1']").exists()).toBe(false);
     await useArchiveQueueStore().flush();
     await flushPromises();
@@ -463,8 +474,8 @@ describe("SessionsPanel across machines", () => {
 
     const row = view.get("[data-machine='hangar-id'] [data-session-id='hangar-1']");
     expect(row.attributes("draggable")).toBe("false");
+    expect(row.find("[data-testid='session-row-more']").exists()).toBe(true);
     expect(row.find("[data-testid='session-row-pin']").exists()).toBe(false);
-    expect(row.find("[data-testid='session-row-archive']").exists()).toBe(false);
     view.unmount();
   });
 
@@ -583,13 +594,13 @@ describe("SessionsPanel with no other machines", () => {
     expect(view.findAll("[data-testid='machine-header']")).toHaveLength(0);
     expect(view.findAll("[data-testid='machine-group']")).toHaveLength(0);
     expect(view.findAll("[data-testid='machine-session-row']")).toHaveLength(0);
-    expect(rowButtons(view, "[data-session-id='home-1']")).toEqual(["session-row-pin", "session-row-archive"]);
+    expect(rowButtons(view, "[data-session-id='home-1']")).toEqual(["session-row-more"]);
 
     const menu = await menuOf(view, "[data-session-id='home-1'] [data-testid='session-row']");
     expect(menu).toContain("Open in");
     expect(menu).not.toContain("Copy path");
 
-    await view.get("[data-session-id='home-1'] [data-testid='session-row-pin']").trigger("click");
+    await pickFromMenu(view, "[data-session-id='home-1'] [data-testid='session-row']", "session-context-pin");
     await flushPromises();
     expect(view.find("[data-testid='pinned-group'] [data-session-id='home-1']").exists()).toBe(true);
 

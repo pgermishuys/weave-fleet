@@ -2,6 +2,7 @@
 import { computed, nextTick, shallowRef, useTemplateRef } from "vue";
 import StatusGlyph from "./StatusGlyph.vue";
 import ProgressRing from "./ProgressRing.vue";
+import { Button } from "@/components/ui/button";
 import { useRouter } from "@tanstack/vue-router";
 import { requestAddTag } from "@/composables/use-tag-request";
 import {
@@ -11,19 +12,20 @@ import {
   ArrowUp,
   Check,
   ChevronRight,
-  LoaderCircle,
   Copy,
   CornerDownRight,
   CornerLeftUp,
+  Ellipsis,
   FolderOpen,
   GitFork,
+  GitPullRequest,
+  MessageCircleQuestion,
   Paperclip,
   Pencil,
   Pin,
   PinOff,
   Plus,
   Repeat,
-  SquareTerminal,
   Sparkles,
   Tag,
   Trash2,
@@ -66,8 +68,7 @@ import { isPinned, pinnedNeighbourFor } from "@/lib/session-pins";
 import { movableBackUnder, movableOutOf } from "@/lib/session-lineage";
 import { useSessionSelectionStore } from "@/stores/session-selection";
 import OpenToolContextSubmenu from "@/components/sessions/OpenToolContextSubmenu.vue";
-import PrBadge from "@/components/github/PrBadge.vue";
-import { prState, prWords } from "@/lib/pr-state";
+import { blockReasons, prState, prWords } from "@/lib/pr-state";
 import { linkNumber, linkPrFacts } from "@/lib/smart-links";
 import { useSmartLinksStore } from "@/stores/smart-links";
 import { confirmAction } from "@/components/ui/confirm";
@@ -75,6 +76,7 @@ import { clearSessionAttachments } from "@/api/session-attachments";
 import { useMachineTarget } from "@/lib/machine-target";
 import { useMachinesStore } from "@/stores/machines";
 import { useSessionListOn } from "@/stores/session-list-on";
+import { useSessionUnreadStore } from "@/stores/session-unread";
 import { plainTerminalText } from "@/lib/tool-output";
 
 interface Props {
@@ -177,15 +179,11 @@ const rowDim = computed(() => (props.active ? 0 : sessionRowDim(props.session, n
 const progress = computed(() => {
   const summary = props.session.progress;
   if (!summary || summary.total <= 0) return null;
-  // A quiet session that finished its list shows nothing; its age comes back.
-  if (rowStatus.value.tone === "quiet" && summary.done >= summary.total) return null;
-  return summary;
+  // Progress shows in the row's one slot only while the session works; a quiet session's is in its tooltip.
+  return rowStatus.value.tone === "working" ? summary : null;
 });
-// Only a working session's count replaces its age. A quiet session with unfinished items keeps the ring next to its
-// age, without the number; words the user has to act on stay next to the ring.
-const showProgressCount = computed(() => progress.value !== null && rowStatus.value.tone === "working");
 const progressDescription = computed(() => {
-  const summary = progress.value;
+  const summary = props.session.progress;
   if (!summary) return "";
   const counts = `${summary.done} of ${summary.total} done`;
   return summary.current ? `${counts}. Now: ${summary.current}` : counts;
@@ -197,8 +195,71 @@ const prBadge = computed(() => {
   const number = link ? linkNumber(link) : null;
   if (!link || number === null || link.enrichmentStatus !== "resolved") return null;
   const facts = linkPrFacts(link);
-  return { number, state: prState(facts), checks: facts.checks, description: `Pull request #${number} · ${prWords(facts)}` };
+  const reasons = blockReasons(facts);
+  return {
+    number,
+    state: prState(facts),
+    // Only failing checks or a conflict ask for the user's attention on the row; the rest is in the tooltip.
+    attention: reasons.includes("checks") || reasons.includes("conflict"),
+    description: `Pull request #${number} · ${prWords(facts)}`,
+  };
 });
+const unread = useSessionUnreadStore();
+/** Finished while it wasn't the open session: the blue dot, until it's opened. */
+const isUnread = computed(() => !props.active && unread.isUnread(sessionId.value));
+/** What the 16px slot on the left holds: working, waiting, failed, an interrupted turn, or finished and unread. Idle is empty. */
+const mark = computed<"live" | "waiting" | "failed" | "cut" | "unread" | null>(() => {
+  if (isLive.value) return props.session.sessionStatus === "waiting_input" ? "waiting" : "live";
+  if (rowStatus.value.tone === "error") return "failed";
+  if (props.session.interrupted || rowStatus.value.tone === "retry") return "cut";
+  return isUnread.value ? "unread" : null;
+});
+/**
+ * The one slot on the right, only when something needs saying: a pull request that needs attention, else progress
+ * while it works, else an open pull request as a quiet number, else the way a nested session came from its parent.
+ */
+const slot = computed<"pr-attention" | "progress" | "pr" | "kind" | null>(() => {
+  const pr = prBadge.value;
+  if (pr?.attention) return "pr-attention";
+  if (progress.value) return "progress";
+  if (pr && (pr.state === "open" || pr.state === "draft" || pr.state === "blocked")) return "pr";
+  if (props.kindLabel) return "kind";
+  return null;
+});
+/** What the row left out, with the full title: its tooltip (ages in the user's own format). */
+const rowTooltip = computed(() => {
+  if (readOnly.value) {
+    const why = props.machineNotAnswering && props.session.sessionStatus === "active" ? `\n${rowStatus.value.description}` : "";
+    return `${displayTitle.value}\nOpen on ${props.openOnMachine}${why}`;
+  }
+  const status = rowStatus.value;
+  const lines = [displayTitle.value];
+  if (props.stepNote) lines.push(props.stepNote);
+  if (status.tone === "quiet" && status.title) lines.push(`Last active ${status.title}`);
+  else if (status.description) lines.push(status.description);
+  if (props.kindLabel) lines.push(props.kindLabel);
+  if (props.session.inTerminal) lines.push("A terminal has this session open");
+  else if (fromTerminal.value) lines.push("Started in a terminal");
+  if (props.runningCount) lines.push(runningChipLabel.value);
+  if (progress.value === null && props.session.progress && props.session.progress.total > 0) lines.push(progressDescription.value);
+  if (prBadge.value) lines.push(prBadge.value.description);
+  return lines.join("\n");
+});
+
+/** ⋯ opens the row's context menu, the same items, under the button. */
+function openMenuFromButton(event: MouseEvent): void {
+  const target = event.currentTarget as HTMLElement | null;
+  const shell = target?.closest<HTMLElement>(".session-item-shell");
+  if (!target || !shell) return;
+  const box = target.getBoundingClientRect();
+  shell.dispatchEvent(new MouseEvent("contextmenu", {
+    bubbles: true,
+    cancelable: true,
+    clientX: box.left,
+    clientY: box.bottom + 2,
+  }));
+}
+
 const isArchivedSession = computed(() => props.session.retentionStatus === "archived");
 /** On another machine: its row acts there, and the list it's in is that machine's. */
 const onOtherMachine = computed(() => Boolean(props.openOnMachine));
@@ -668,14 +729,13 @@ function removeSessionFromStore(): void {
               active,
               'session-item--top': topLevel,
               'session-item--selected': isSelected,
-              'session-item--has-action': (canArchive || canRestore || canPin) && !isSelecting,
-              'session-item--has-two-actions': canArchive && canPin && !isSelecting,
+              'session-item--unread': mark === 'unread',
               [`session-item--dim-${rowDim}`]: rowDim > 0,
             }"
             :aria-current="active ? 'true' : undefined"
             :aria-pressed="isSelecting ? isSelected : undefined"
             :aria-expanded="hasChildren ? Boolean(childrenExpanded) : undefined"
-            :title="readOnly ? `Open on ${openOnMachine}` : 'Double-click to rename'"
+            :title="rowTooltip"
             :data-testid="openOnMachine ? 'machine-session-row' : 'session-row'"
             @click="handleSelect"
             @dblclick="startRename"
@@ -706,131 +766,94 @@ function removeSessionFromStore(): void {
             >
               <Check v-if="isSelected" />
             </span>
-            <StatusGlyph
-              v-else-if="isLive"
-              :status="session.sessionStatus"
-              :activity="session.activityStatus"
-              :label="rowStatus.description"
-            />
             <span
               v-else
-              class="session-glyph-slot"
-              :class="{ 'session-glyph-slot--cut': session.interrupted }"
-              aria-hidden="true"
-            />
+              class="session-mark"
+              :class="{ 'session-mark--cut': mark === 'cut' }"
+              :data-mark="mark ?? undefined"
+            >
+              <StatusGlyph
+                v-if="mark === 'live' || mark === 'failed'"
+                :status="mark === 'failed' ? 'error' : session.sessionStatus"
+                :activity="session.activityStatus"
+                :label="rowStatus.description"
+              />
+              <MessageCircleQuestion
+                v-else-if="mark === 'waiting'"
+                class="session-mark__ask"
+                role="img"
+                :aria-label="rowStatus.description"
+              />
+              <span
+                v-else-if="mark === 'cut'"
+                class="session-mark__dot session-mark__dot--cut"
+                role="img"
+                :aria-label="rowStatus.description"
+              />
+              <span
+                v-else-if="mark === 'unread'"
+                class="session-mark__dot session-mark__dot--unread"
+                role="img"
+                aria-label="Finished while you were away"
+                data-testid="session-unread-dot"
+              />
+            </span>
 
             <span class="session-copy">
               <span class="session-title" dir="auto">{{ displayTitle }}</span>
             </span>
 
             <span
-              v-if="runningCount"
-              class="session-running-chip"
-              :title="runningChipLabel"
-              data-testid="session-running-chip"
+              class="session-slot"
+              :data-slot="slot ?? undefined"
             >
-              <LoaderCircle aria-hidden="true" />
-              {{ runningCount }}
-              <span class="sr-only">{{ runningChipLabel }}</span>
-            </span>
-
-            <PrBadge
-              v-if="prBadge"
-              v-bind="prBadge"
-            />
-
-            <span
-              v-if="progress"
-              class="session-progress"
-              :title="progressDescription"
-            >
-              <ProgressRing
-                :done="progress.done"
-                :total="progress.total"
-              />
               <span
-                v-if="showProgressCount"
-                class="session-progress__count"
-                aria-hidden="true"
-              >{{ progress.done }}/{{ progress.total }}</span>
-              <span class="sr-only">{{ progressDescription }}</span>
+                v-if="slot === 'pr-attention' || slot === 'pr'"
+                class="session-slot__pr"
+                :class="{ 'session-slot__pr--attention': slot === 'pr-attention' }"
+                :data-pr-state="prBadge?.state"
+                data-testid="session-pr"
+              >
+                <GitPullRequest aria-hidden="true" />
+                #{{ prBadge?.number }}
+                <span class="sr-only">{{ prBadge?.description }}</span>
+              </span>
+              <span
+                v-else-if="slot === 'progress' && progress"
+                class="session-progress"
+                :title="progressDescription"
+                data-testid="session-progress"
+              >
+                <ProgressRing
+                  :done="progress.done"
+                  :total="progress.total"
+                  :size="12"
+                />
+                <span
+                  class="session-progress__count"
+                  aria-hidden="true"
+                >{{ progress.done }}/{{ progress.total }}</span>
+                <span class="sr-only">{{ progressDescription }}</span>
+              </span>
+              <span
+                v-else-if="slot === 'kind'"
+                class="session-kind"
+                data-testid="session-kind"
+              >{{ kindLabel }}</span>
             </span>
-
-            <span
-              v-if="stepNote"
-              class="session-meta session-meta--with"
-              data-testid="session-step-note"
-            >{{ stepNote }}</span>
-            <span
-              v-else-if="session.inTerminal"
-              class="session-terminal-chip"
-              title="A terminal has this session open"
-              data-testid="session-terminal-chip"
-            >
-              <SquareTerminal aria-hidden="true" />
-              In terminal
-            </span>
-            <span
-              v-else-if="kindLabel"
-              class="session-kind"
-              data-testid="session-kind"
-            >{{ kindLabel }}</span>
-            <span
-              v-else-if="fromTerminal && (!rowStatus.label || rowStatus.tone === 'quiet')"
-              class="session-kind"
-              :title="rowStatus.title ? `Started in a terminal. Updated ${rowStatus.title}` : 'Started in a terminal'"
-              data-testid="session-from-terminal"
-            >From terminal</span>
-            <span
-              v-else-if="rowStatus.label && !showProgressCount"
-              class="session-meta"
-              :class="`session-meta--${rowStatus.tone}`"
-              :title="rowStatus.title"
-            >{{ rowStatus.label }}</span>
           </button>
-          <button
-            v-if="canPin && !isSelecting"
-            type="button"
-            class="session-row-action session-row-action--pin"
-            :class="{ 'session-row-action--second': canArchive, 'session-row-action--on': pinned }"
-            :aria-label="pinned ? `Unpin ${displayTitle}` : `Pin ${displayTitle}`"
-            :title="pinned ? 'Unpin' : 'Pin to top'"
-            data-testid="session-row-pin"
-            @click.stop="handleTogglePin"
+          <Button
+            v-if="!isSelecting"
+            variant="toolbar-icon"
+            size="toolbar"
+            class="session-more"
+            :aria-label="`More actions for ${displayTitle}`"
+            title="More"
+            data-testid="session-row-more"
+            @click.stop="openMenuFromButton"
           >
-            <PinOff
-              v-if="pinned"
-              aria-hidden="true"
-            />
-            <Pin
-              v-else
-              aria-hidden="true"
-            />
-          </button>
-          <button
-            v-if="canRestore && !isSelecting"
-            type="button"
-            class="session-row-action"
-            :aria-label="`Restore ${displayTitle}`"
-            title="Restore"
-            data-testid="session-row-restore"
-            :disabled="isAnyActionPending"
-            @click.stop="handleRestore"
-          >
-            <ArchiveRestore aria-hidden="true" />
-          </button>
-          <button
-            v-else-if="canArchive && !isSelecting"
-            type="button"
-            class="session-row-action"
-            :aria-label="`Archive ${displayTitle}`"
-            title="Archive"
-            data-testid="session-row-archive"
-            :disabled="isAnyActionPending"
-            @click.stop="handleArchive"
-          >
-            <Archive aria-hidden="true" />
-          </button>
+            <Ellipsis aria-hidden="true" />
+          </Button>
         </template>
 
         <div
@@ -843,18 +866,7 @@ function removeSessionFromStore(): void {
             class="session-caret-slot"
             aria-hidden="true"
           />
-          <StatusGlyph
-            v-if="isLive"
-            :status="session.sessionStatus"
-            :activity="session.activityStatus"
-            :label="rowStatus.description"
-          />
-          <span
-            v-else
-            class="session-glyph-slot"
-            :class="{ 'session-glyph-slot--cut': session.interrupted }"
-            aria-hidden="true"
-          />
+          <span class="session-mark" />
 
           <span class="session-copy">
             <input
@@ -1165,19 +1177,20 @@ function removeSessionFromStore(): void {
   pointer-events: none;
 }
 
+/* A row is 32px and says one thing: a mark, the title, and one slot only when something needs you. */
 .session-item {
   width: 100%;
   min-width: 0;
   min-height: 32px;
   display: flex;
   align-items: center;
-  gap: 9px;
-  padding: 0 10px;
+  gap: 8px;
+  padding: 0 8px 0 10px;
   cursor: pointer;
   border: 0;
-  border-radius: var(--radius-btn);
+  border-radius: calc(var(--radius-btn) - 2px);
   background: transparent;
-  color: color-mix(in srgb, var(--text) 86%, transparent);
+  color: var(--text);
   text-align: left;
   transition: background var(--transition), color var(--transition);
 }
@@ -1193,13 +1206,13 @@ function removeSessionFromStore(): void {
   color: var(--text);
 }
 
-/* Picking rows swaps the status glyph for a checkbox in the same slot. */
+/* Picking rows swaps the status mark for a checkbox in the same slot. */
 .session-check {
   display: grid;
   place-items: center;
   width: 14px;
   height: 14px;
-  margin-inline: -3px;
+  margin-inline: 1px;
   flex-shrink: 0;
   border: 1.5px solid color-mix(in srgb, var(--muted) 70%, transparent);
   border-radius: 4px;
@@ -1217,73 +1230,37 @@ function removeSessionFromStore(): void {
   stroke-width: 3;
 }
 
-/* Archive (or Restore) takes the time's place while the row is hovered. */
-.session-row-action {
+/* ⋯ takes the right-hand slot's place while the row is hovered or focused: the slot's width never changes. */
+.session-more {
   position: absolute;
   top: 50%;
-  right: 5px;
+  right: 4px;
   display: none;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--muted);
-  cursor: pointer;
   transform: translateY(-50%);
-  transition: background var(--transition), color var(--transition);
 }
 
-.session-row-action svg {
-  width: 14px;
-  height: 14px;
+.session-more svg {
+  width: 16px;
+  height: 16px;
 }
 
-/* Pin sits left of Archive; it stays lit on a pinned row. */
-.session-row-action--second {
-  right: 31px;
-}
+@media (hover: hover) {
+  .session-item-shell:hover .session-more,
+  .session-more:focus-visible {
+    display: inline-flex;
+  }
 
-.session-row-action--on {
-  color: var(--accent);
-}
-
-.session-row-action:hover {
-  background: color-mix(in srgb, var(--text) 8%, transparent);
-  color: var(--text);
-}
-
-.session-item-shell:hover .session-row-action,
-.session-row-action:focus-visible {
-  display: grid;
-}
-
-.session-row-action:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
-
-.session-item-shell:hover .session-item--has-action .session-meta,
-.session-item-shell:hover .session-item--has-action .session-kind,
-.session-item-shell:hover .session-item--has-action .session-terminal-chip,
-.session-item-shell:hover .session-item--has-action .session-progress,
-.session-item-shell:hover .session-item--has-two-actions .pr-badge,
-.session-item-shell:hover .session-item--has-two-actions .session-running-chip,
-.session-item-shell:has(.session-row-action:focus-visible) .session-meta,
-.session-item-shell:has(.session-row-action:focus-visible) .session-kind,
-.session-item-shell:has(.session-row-action:focus-visible) .session-terminal-chip,
-.session-item-shell:has(.session-row-action:focus-visible) .session-progress {
-  visibility: hidden;
+  .session-item-shell:hover .session-slot,
+  .session-item-shell:has(.session-more:focus-visible) .session-slot {
+    visibility: hidden;
+  }
 }
 
 .session-item:hover {
   background: color-mix(in srgb, var(--text) 5%, transparent);
-  color: var(--text);
 }
 
-/* A row at the top of its project leads with the fold caret, under the project's chevron, then its status dot. */
+/* A row at the top of its project leads with the fold caret, under the project's chevron, then its status mark. */
 .session-item--top {
   padding-left: 6px;
 }
@@ -1293,8 +1270,7 @@ function removeSessionFromStore(): void {
 }
 
 .session-item.active {
-  background: color-mix(in srgb, var(--text) 9%, transparent);
-  color: var(--text);
+  background: color-mix(in srgb, var(--text) 10%, transparent);
   font-weight: 500;
 }
 
@@ -1303,33 +1279,45 @@ function removeSessionFromStore(): void {
   outline-offset: -2px;
 }
 
-/* Quiet sessions fade back: after a day without activity, and further after
-   three. Hover, the open session and a picked row restore full contrast. Each theme
-   sets how far (--row-dim-1/2 in main.css), so a title never drops below 4.5:1. */
-.session-item--dim-1:where(:not(.session-item--selected)) {
+/* Quiet sessions fade back, gently: after a day without activity, and further after three. Hover, the open session
+   and a picked row restore full contrast. Each theme sets how far (--row-dim-1/2 in main.css), so a title never
+   drops below 4.5:1. */
+.session-item--dim-1:where(:not(.session-item--selected, :hover)) {
   color: color-mix(in srgb, var(--text) var(--row-dim-1), transparent);
 }
 
-.session-item--dim-2:where(:not(.session-item--selected)) {
+.session-item--dim-2:where(:not(.session-item--selected, :hover)) {
   color: color-mix(in srgb, var(--text) var(--row-dim-2), transparent);
 }
 
-/* The quietest rows' age fades with the title, to the same floor: --row-meta is already the least that reads on a
-   hovered or picked row, so there is no room below it. */
-.session-item--dim-2:where(:not(:hover, .session-item--selected)) .session-meta--quiet {
-  color: color-mix(in srgb, var(--text) var(--row-dim-2), transparent);
-}
-
-/* Idle rows show no glyph; the slot keeps titles on one left edge. */
-.session-glyph-slot {
-  width: 8px;
-  height: 8px;
+/* The status mark: a fixed 16px slot on the left. Idle rows leave it empty so titles share one left edge. */
+.session-mark {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
   flex-shrink: 0;
 }
 
-/* A Fleet restart cut the session's turn off. */
-.session-glyph-slot--cut {
+.session-mark__ask {
+  width: 14px;
+  height: 14px;
+  color: var(--status-waiting);
+}
+
+.session-mark__dot {
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
+}
+
+/* Finished while it wasn't the open session. */
+.session-mark__dot--unread {
+  background: var(--complete);
+}
+
+/* A Fleet restart or a limit stopped the turn, and nobody has carried on yet. */
+.session-mark__dot--cut {
   background: var(--status-waiting);
 }
 
@@ -1338,7 +1326,6 @@ function removeSessionFromStore(): void {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
 }
 
 .session-title {
@@ -1346,72 +1333,48 @@ function removeSessionFromStore(): void {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 0.92857rem;
-  line-height: 1.3;
+  line-height: 1.43;
 }
 
-.session-meta {
+/* The one right-hand slot. It keeps room for ⋯ so a title never changes length on hover. */
+.session-slot {
   flex-shrink: 0;
+  min-width: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
   font-size: 0.85714rem;
-  font-weight: 400;
   line-height: 1.3;
-  /* Each theme's least share of --text that reads at 4.5:1 on every row background (main.css). */
-  color: color-mix(in srgb, var(--text) var(--row-meta), transparent);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
+.session-slot__pr {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: color-mix(in srgb, var(--text) var(--row-meta), transparent);
+}
+
+.session-slot__pr svg {
+  width: 12px;
+  height: 12px;
+}
+
+/* A pull request that needs attention (failing checks, a conflict) speaks in the waiting colour. */
+.session-slot__pr--attention {
+  color: color-mix(in srgb, var(--status-waiting) var(--row-waiting), var(--text));
+}
+
 /* Under its parent: how the session came from it. */
 .session-kind {
-  flex-shrink: 0;
   /* Lineage stays quiet in every state (#573): the row's meta colour, which reads at 4.5:1 on all of them. */
   color: color-mix(in srgb, var(--text) var(--row-meta), transparent);
   font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-}
-
-/* A terminal has the session open: quiet, in the row's meta colour (the session is still the user's to read here). */
-.session-terminal-chip {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 4px;
-  height: 18px;
-  padding: 0 6px;
-  border-radius: var(--radius-btn);
-  background: color-mix(in srgb, var(--text) 8%, transparent);
-  color: color-mix(in srgb, var(--text) var(--row-meta), transparent);
-  font-size: 0.78571rem;
-  font-weight: 600;
-}
-
-.session-terminal-chip svg {
-  width: 11px;
-  height: 11px;
-  stroke-width: 2.25;
-}
-
-/* What the session's agent has running: subagents, background shells, monitors. */
-.session-running-chip {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 3px;
-  height: 18px;
-  padding: 0 6px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--running) 14%, transparent);
-  color: color-mix(in srgb, var(--running) var(--row-running), var(--text));
-  font-size: 0.78571rem;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.session-running-chip svg {
-  width: 11px;
-  height: 11px;
-  stroke-width: 2.25;
 }
 
 .session-caret {
@@ -1444,40 +1407,16 @@ function removeSessionFromStore(): void {
   transform: rotate(90deg);
 }
 
-.session-meta--retry {
-  color: color-mix(in srgb, var(--status-waiting) var(--row-waiting), var(--text));
-}
-
 .session-progress {
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
 }
 
 .session-progress__count {
-  font-size: 0.85714rem;
-  line-height: 1.3;
   color: color-mix(in srgb, var(--text) var(--row-meta), transparent);
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.session-meta--attention {
-  padding: 1px 7px;
-  border-radius: var(--radius-btn);
-  background: color-mix(in srgb, var(--status-waiting) 14%, transparent);
-  color: color-mix(in srgb, var(--status-waiting) var(--row-waiting), var(--text));
-  font-weight: 500;
-}
-
-/* A status colour as row text keeps as much of itself as still reads at 4.5:1 (--row-<colour> in main.css). */
-.session-meta--error {
-  color: color-mix(in srgb, var(--error) var(--row-error), var(--text));
-}
-
-.session-meta--with {
-  color: color-mix(in srgb, var(--accent) var(--row-accent), var(--text));
 }
 
 .session-title--editing {
@@ -1504,10 +1443,4 @@ function removeSessionFromStore(): void {
 .session-title--editing:focus {
   outline: none;
 }
-
-
-.session-inline-edit {
-  width: 100%;
-}
-
 </style>

@@ -25,8 +25,8 @@
   --muted: #8e8e9a;
   /* How much of --text a quiet session's row keeps: a day without activity, then three. The deeper one is the
      least that still reads at 4.5:1 on --main-bg and --panel-bg, so each theme sets its own. */
-  --row-dim-1: 66%;
-  --row-dim-2: 51%;
+  --row-dim-1: 78%;
+  --row-dim-2: 62%;
   /* A session row's other text: its age and labels take --row-meta of --text, the least that reads at 4.5:1 on
      every row background (resting, hovered, open, picked); a status colour keeps --row-<colour> of itself and
      takes the rest from --text, the most that still reads at 4.5:1 there. */
@@ -133,7 +133,7 @@
   --menu-shadow: 0 16px 40px -12px rgba(26, 25, 24, 0.22), 0 2px 6px rgba(26, 25, 24, 0.06);
   --text: #1A1918;
   --muted: #67645F;
-  --row-dim-1: 77%;
+  --row-dim-1: 78%;
   --row-dim-2: 62%;
   --row-meta: 63%;
   --row-error: 71%;
@@ -172,8 +172,8 @@
   --border-strong: rgba(255, 255, 255, 0.16);
   --text: #F8FAFC;
   --muted: #94A3B8;
-  --row-dim-1: 65%;
-  --row-dim-2: 50%;
+  --row-dim-1: 78%;
+  --row-dim-2: 62%;
   --row-meta: 56%;
   --row-error: 57%;
   --row-waiting: 86%;
@@ -212,8 +212,8 @@
   --border-strong: rgba(255, 255, 255, 0.15);
   --text: #FAFAFA;
   --muted: #A1A1AA;
-  --row-dim-1: 62%;
-  --row-dim-2: 47%;
+  --row-dim-1: 78%;
+  --row-dim-2: 62%;
   --row-meta: 48%;
   --row-error: 83%;
   --row-waiting: 100%;
@@ -292,8 +292,8 @@
   --border-strong: rgba(248, 248, 242, 0.18);
   --text: #F8F8F2;
   --muted: #BFBFBF;
-  --row-dim-1: 71%;
-  --row-dim-2: 56%;
+  --row-dim-1: 78%;
+  --row-dim-2: 62%;
   --row-meta: 63%;
   --row-error: 45%;
   --row-waiting: 100%;
@@ -332,8 +332,8 @@
   --text: #FDF6E3;
   /* Solarized's #839496 lifted to 4.5:1 on its surfaces and the tints muted words sit on (--accent-dim, 3–6% --text). */
   --muted: #9EABAD;
-  --row-dim-1: 69%;
-  --row-dim-2: 54%;
+  --row-dim-1: 78%;
+  --row-dim-2: 62%;
   --row-meta: 60%;
   --row-error: 48%;
   --row-waiting: 58%;
@@ -414,8 +414,8 @@
   --border-strong: rgba(248, 248, 242, 0.18);
   --text: #F8F8F2;
   --muted: #C6C6BC;
-  --row-dim-1: 73%;
-  --row-dim-2: 58%;
+  --row-dim-1: 78%;
+  --row-dim-2: 62%;
   --row-meta: 70%;
   --row-error: 32%;
   --row-waiting: 67%;
@@ -454,8 +454,8 @@
   --border-strong: rgba(240, 246, 252, 0.18);
   --text: #E6EDF3;
   --muted: #8E97A1;
-  --row-dim-1: 66%;
-  --row-dim-2: 51%;
+  --row-dim-1: 78%;
+  --row-dim-2: 62%;
   --row-meta: 55%;
   --row-error: 70%;
   --row-waiting: 92%;

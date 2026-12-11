@@ -4,6 +4,7 @@ import { useArchiveQueueStore } from "@/stores/archive-queue";
 import { useLineageMovesStore } from "@/stores/lineage-moves";
 import { useSessionPinsStore } from "@/stores/session-pins";
 import { useSessionsStore } from "@/stores/sessions";
+import { useSessionUnreadStore } from "@/stores/session-unread";
 import { useSessionSelectionStore } from "@/stores/session-selection";
 import SessionItem from "@/components/sessions/SessionItem.vue";
 import type { SessionListItem } from "@/api/client";
@@ -113,20 +114,20 @@ function mountSessionItem(session: SessionListItem, active = false) {
 
 describe("SessionItem", () => {
   describe("a session from a terminal", () => {
-    it("shows the quiet In terminal chip while a terminal has it open", () => {
+    it("says in the tooltip, not on the row, that a terminal has it open", () => {
       const wrapper = mountSessionItem(createSession({ harnessType: "claude-code", spawnKind: "terminal", inTerminal: true }));
 
-      expect(wrapper.get("[data-testid='session-terminal-chip']").text()).toBe("In terminal");
-      expect(wrapper.find("[data-testid='session-from-terminal']").exists()).toBe(false);
+      expect(wrapper.get("button.session-item").attributes("title")).toContain("A terminal has this session open");
+      expect(wrapper.find("[data-testid='session-terminal-chip']").exists()).toBe(false);
     });
 
-    it("keeps a muted From terminal marker once the terminal has closed", () => {
+    it("says in the tooltip that it started in a terminal once the terminal has closed", () => {
       const wrapper = mountSessionItem(createSession({
         harnessType: "claude-code", spawnKind: "terminal", inTerminal: false, activityStatus: "idle", sessionStatus: "stopped",
       }));
 
-      expect(wrapper.find("[data-testid='session-terminal-chip']").exists()).toBe(false);
-      expect(wrapper.get("[data-testid='session-from-terminal']").text()).toBe("From terminal");
+      expect(wrapper.get("button.session-item").attributes("title")).toContain("Started in a terminal");
+      expect(wrapper.find("[data-testid='session-from-terminal']").exists()).toBe(false);
     });
 
     it("shows neither on a session started in Fleet", () => {
@@ -137,26 +138,25 @@ describe("SessionItem", () => {
     });
   });
 
-  it("shows a progress ring and count instead of the status word while working", () => {
+  it("shows a progress ring and count in the one slot while working", () => {
     const wrapper = mountSessionItem(createSession({
       progress: { sessionId: "session-1", kind: "todos", done: 3, total: 7, current: "Drop the indexes" },
     }));
 
     expect(wrapper.find(".progress-ring").exists()).toBe(true);
     expect(wrapper.get(".session-progress__count").text()).toBe("3/7");
-    expect(wrapper.find(".session-meta").exists()).toBe(false);
     expect(wrapper.get(".session-progress").attributes("title")).toBe("3 of 7 done. Now: Drop the indexes");
   });
 
-  it("keeps words the user has to act on next to the ring", () => {
+  it("shows no ring while the session waits on you: the question mark says it", () => {
     const wrapper = mountSessionItem(createSession({
       sessionStatus: "waiting_input",
       progress: { sessionId: "session-1", kind: "todos", done: 5, total: 8, current: null },
     }));
 
-    expect(wrapper.find(".progress-ring").exists()).toBe(true);
-    expect(wrapper.find(".session-progress__count").exists()).toBe(false);
-    expect(wrapper.get(".session-meta").text()).toBe("Needs input");
+    expect(wrapper.find(".progress-ring").exists()).toBe(false);
+    expect(wrapper.get(".session-mark").attributes("data-mark")).toBe("waiting");
+    expect(wrapper.get("button.session-item").attributes("title")).toContain("Needs input");
   });
 
   it("shows no ring for a session without progress or with an empty list", () => {
@@ -169,44 +169,26 @@ describe("SessionItem", () => {
     for (const wrapper of [withoutProgress, emptyList]) {
       expect(wrapper.find(".progress-ring").exists()).toBe(false);
       expect(wrapper.find(".session-progress__count").exists()).toBe(false);
-      expect(wrapper.find(".session-meta").exists()).toBe(false);
     }
   });
 
-  it("keeps the ring but shows the age instead of the count for a quiet session with unfinished items", () => {
+  it("shows no ring and no age on a quiet row: both are in the tooltip", () => {
     const wrapper = mountSessionItem(createSession({
       sessionStatus: "idle",
       activityStatus: "idle",
       progress: { sessionId: "session-1", kind: "plan", done: 11, total: 17, current: "Add migration" },
     }));
 
-    expect(wrapper.find(".progress-ring").exists()).toBe(true);
-    expect(wrapper.find(".session-progress__count").exists()).toBe(false);
-    expect(wrapper.get(".session-progress").attributes("title")).toBe("11 of 17 done. Now: Add migration");
-    expect(wrapper.get(".session-meta").classes()).toContain("session-meta--quiet");
-    expect(wrapper.get(".session-meta").text()).not.toBe("");
+    expect(wrapper.find(".progress-ring").exists()).toBe(false);
+    expect(wrapper.find(".session-slot").text()).toBe("");
+    expect(wrapper.get("button.session-item").attributes("title")).toContain("11 of 17 done. Now: Add migration");
   });
 
-  it("shows no progress once a quiet session has finished its list, and its status label comes back", () => {
-    const idle = mountSessionItem(createSession({
-      sessionStatus: "idle",
-      activityStatus: "idle",
-      progress: { sessionId: "session-1", kind: "todos", done: 2, total: 2, current: null },
-    }));
-    const completed = mountSessionItem(createSession({
-      sessionStatus: "completed",
-      activityStatus: "idle",
-      progress: { sessionId: "session-1", kind: "plan", done: 5, total: 5, current: null },
-    }));
+  it("puts the idle age in the tooltip, never on the row", () => {
+    const wrapper = mountSessionItem(createSession({ sessionStatus: "idle", activityStatus: null }));
 
-    for (const wrapper of [idle, completed]) {
-      expect(wrapper.find(".session-progress").exists()).toBe(false);
-      expect(wrapper.find(".progress-ring").exists()).toBe(false);
-      expect(wrapper.find(".session-progress__count").exists()).toBe(false);
-      expect(wrapper.get(".session-meta").classes()).toContain("session-meta--quiet");
-    }
-    expect(idle.get(".session-meta").text()).not.toBe("");
-    expect(completed.get(".session-meta").text()).toBe("Done");
+    expect(wrapper.get(".session-slot").text()).toBe("");
+    expect(wrapper.get("button.session-item").attributes("title")).toContain("Last active");
   });
 
   it("still shows the count while a session works through its last item", () => {
@@ -216,7 +198,6 @@ describe("SessionItem", () => {
 
     expect(wrapper.find(".progress-ring").exists()).toBe(true);
     expect(wrapper.get(".session-progress__count").text()).toBe("2/2");
-    expect(wrapper.find(".session-meta").exists()).toBe(false);
   });
 
   it("renders the session title and current status", () => {
@@ -226,7 +207,6 @@ describe("SessionItem", () => {
     expect(wrapper.get("button").attributes("aria-current")).toBe("true");
     expect(wrapper.get("button").classes()).toContain("active");
     expect(wrapper.get(".status-glyph").attributes("aria-label")).toBe("Working");
-    expect(wrapper.find(".session-meta").exists()).toBe(false);
   });
 
   it("names delegation and retries on the glyph, and shows the retry attempt", () => {
@@ -236,20 +216,33 @@ describe("SessionItem", () => {
     const retrying = mountSessionItem(createSession({ activityStatus: "retry", retryAttempt: 2 }));
     expect(retrying.get(".status-glyph").classes()).toContain("status-glyph--retry");
     expect(retrying.get(".status-glyph").attributes("aria-label")).toBe("Retrying · attempt 2");
-    expect(retrying.get(".session-meta").text()).toBe("Retry 2");
+    expect(retrying.get("button.session-item").attributes("title")).toContain("Retry");
   });
 
-  it("shows no status glyph on an idle row, and keeps its slot so titles line up", () => {
+  it("shows no mark on an idle row, and keeps its 16px slot so titles line up", () => {
     const wrapper = mountSessionItem(createSession({ sessionStatus: "idle", activityStatus: null }));
 
     expect(wrapper.find(".status-glyph").exists()).toBe(false);
-    expect(wrapper.find(".session-glyph-slot").exists()).toBe(true);
-    expect(wrapper.get(".session-meta").text()).not.toBe("");
+    expect(wrapper.get(".session-mark").attributes("data-mark")).toBeUndefined();
   });
 
-  it("keeps the glyph for sessions that are waiting or stopped by an error", () => {
-    expect(mountSessionItem(createSession({ sessionStatus: "waiting_input" })).find(".status-glyph").exists()).toBe(true);
+  it("marks sessions that are waiting (a question) or stopped by an error (the error glyph)", () => {
+    const waiting = mountSessionItem(createSession({ sessionStatus: "waiting_input" }));
+    expect(waiting.get(".session-mark").attributes("data-mark")).toBe("waiting");
+    expect(waiting.find(".session-mark__ask").exists()).toBe(true);
     expect(mountSessionItem(createSession({ sessionStatus: "error" })).find(".status-glyph").exists()).toBe(true);
+  });
+
+  it("shows a blue dot on a session that finished while it wasn't open, until it is opened", async () => {
+    const wrapper = mountSessionItem(createSession({ sessionStatus: "idle", activityStatus: null }));
+    expect(wrapper.find("[data-testid='session-unread-dot']").exists()).toBe(false);
+
+    useSessionUnreadStore().markUnread("session-1");
+    await wrapper.vm.$nextTick();
+    expect(wrapper.find("[data-testid='session-unread-dot']").exists()).toBe(true);
+
+    await wrapper.setProps({ active: true });
+    expect(wrapper.find("[data-testid='session-unread-dot']").exists()).toBe(false);
   });
 
   it("dims a quiet row by its last activity, but not a live or open one", () => {
@@ -418,11 +411,11 @@ describe("SessionItem", () => {
     expect(text).not.toContain("Resume");
   });
 
-  it("archives_from_the_hover_button_through_the_undo_queue", async () => {
+  it("archives_from_the_menu_through_the_undo_queue", async () => {
     const wrapper = mountSessionItem(createSession());
     const queue = useArchiveQueueStore();
 
-    await wrapper.get("[data-testid='session-row-archive']").trigger("click");
+    await wrapper.get("[data-testid='session-context-archive']").trigger("click");
 
     expect(queue.pending?.ids).toEqual(["session-1"]);
     expect(wrapper.emitted("select")).toBeUndefined();
@@ -435,8 +428,8 @@ describe("SessionItem", () => {
       capabilities: createCapabilities({ canArchive: false, canUnarchive: true }),
     }));
 
-    expect(wrapper.find("[data-testid='session-row-archive']").exists()).toBe(false);
-    expect(wrapper.find("[data-testid='session-row-restore']").exists()).toBe(true);
+    expect(wrapper.find("[data-testid='session-context-archive']").exists()).toBe(false);
+    expect(wrapper.find("[data-testid='session-context-restore']").exists()).toBe(true);
     expect(wrapper.get("[data-testid='context-menu-content']").text()).toContain("Restore");
   });
 
@@ -474,20 +467,18 @@ describe("SessionItem", () => {
       });
     }
 
-    it("shows a green chip counting the work its agent has running", () => {
+    it("says in the tooltip, not on the row, how much work its agent has running", () => {
       const wrapper = mountWith({ runningCount: 3 });
-      const chip = wrapper.get("[data-testid='session-running-chip']");
 
-      expect(chip.text()).toContain("3");
-      expect(chip.attributes("title")).toBe("3 things running in the background");
-      expect(mountWith({ runningCount: 0 }).find("[data-testid='session-running-chip']").exists()).toBe(false);
+      expect(wrapper.find("[data-testid='session-running-chip']").exists()).toBe(false);
+      expect(wrapper.get("button.session-item").attributes("title")).toContain("3 things running in the background");
+      expect(mountWith({ runningCount: 0 }).get("button.session-item").attributes("title")).not.toContain("running in the background");
     });
 
     it("under its parent, says how it came from it instead of its status", () => {
       const wrapper = mountWith({ kindLabel: "fork" });
 
       expect(wrapper.get("[data-testid='session-kind']").text()).toBe("fork");
-      expect(wrapper.find(".session-meta").exists()).toBe(false);
     });
 
     describe("moving it out of its parent", () => {
@@ -556,7 +547,7 @@ describe("SessionItem", () => {
 
     it("leads a top-level row with the caret, so the status dot sits beside the title", () => {
       const leading = (props: Record<string, unknown>) => [...mountWith(props).get("[data-testid='session-row']").element.children]
-        .slice(0, 3).map((el) => el.className.split(" ")[0].replace(/^(status-glyph|session-glyph-slot)$/, "dot"));
+        .slice(0, 3).map((el) => el.className.split(" ")[0].replace(/^session-mark$/, "dot"));
 
       expect(leading({ topLevel: true, hasChildren: true })).toEqual(["session-caret", "dot", "session-copy"]);
       expect(leading({ topLevel: true })).toEqual(["session-caret-slot", "dot", "session-copy"]);
@@ -570,21 +561,32 @@ describe("SessionItem", () => {
       return createSession({ session: { id, title: id, time: { created: 1, updated: 2 }, tags: [] }, pinOrder });
     }
 
-    it("pins from the hover button and the menu, next to Archive", async () => {
+    it("pins from the menu", async () => {
       const wrapper = mountSessionItem(createSession());
       const pin = vi.spyOn(useSessionPinsStore(), "pin").mockResolvedValue();
 
-      const button = wrapper.get("[data-testid='session-row-pin']");
-      expect(button.attributes("aria-label")).toBe("Pin Fix auth bug");
-      expect(button.classes()).toContain("session-row-action--second");
-      await button.trigger("click");
-      expect(pin).toHaveBeenCalledWith("session-1", null, expect.objectContaining({ isLive: true }));
-      expect(wrapper.emitted("select")).toBeUndefined();
-
+      expect(wrapper.find("[data-testid='session-row-pin']").exists()).toBe(false);
       const item = wrapper.get("[data-testid='session-context-pin']");
       expect(item.text()).toBe("Pin to top");
       await item.trigger("click");
-      expect(pin).toHaveBeenCalledTimes(2);
+      expect(pin).toHaveBeenCalledWith("session-1", null, expect.objectContaining({ isLive: true }));
+      expect(wrapper.emitted("select")).toBeUndefined();
+    });
+
+    it("opens the row's menu from the ⋯ button, under the button", async () => {
+      const wrapper = mount(SessionItem, {
+        props: { active: false, session: createSession() },
+        global: { stubs: contextMenuStubs },
+        attachTo: document.body,
+      });
+      const seen: MouseEvent[] = [];
+      wrapper.get(".session-item-shell").element.addEventListener("contextmenu", (event) => seen.push(event as MouseEvent));
+
+      await wrapper.get("[data-testid='session-row-more']").trigger("click");
+
+      expect(seen).toHaveLength(1);
+      expect(wrapper.emitted("select")).toBeUndefined();
+      wrapper.unmount();
     });
 
     it("unpins a pinned session, and offers to move it up or down", async () => {
@@ -594,7 +596,7 @@ describe("SessionItem", () => {
       const unpin = vi.spyOn(pins, "unpin").mockResolvedValue();
       const move = vi.spyOn(pins, "move").mockResolvedValue();
 
-      expect(wrapper.get("[data-testid='session-row-pin']").attributes("aria-label")).toBe("Unpin a");
+      expect(wrapper.get("[data-testid='session-context-pin']").text()).toBe("Unpin");
       expect(wrapper.get("[data-testid='session-context-pin-up']").attributes("disabled")).toBeDefined();
       await wrapper.get("[data-testid='session-context-pin-down']").trigger("click");
       expect(move).toHaveBeenCalledWith("a", 1, expect.objectContaining({ isLive: true }));
@@ -621,7 +623,6 @@ describe("SessionItem", () => {
         capabilities: createCapabilities({ canArchive: false, canUnarchive: true }),
       }));
 
-      expect(wrapper.find("[data-testid='session-row-pin']").exists()).toBe(false);
       expect(wrapper.find("[data-testid='session-context-pin']").exists()).toBe(false);
     });
   });
