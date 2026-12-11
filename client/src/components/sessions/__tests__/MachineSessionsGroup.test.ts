@@ -132,7 +132,7 @@ describe("MachineSessionsGroup", () => {
     const view = mountGroup({ state });
 
     expect(rowIds(view)).toEqual(["parent", "fork", "other"]);
-    expect(view.get("[data-session-id='parent'] [data-testid='session-running-chip']").text()).toContain("2");
+    expect(view.get("[data-session-id='parent'] [data-testid='machine-session-row']").attributes("title")).toContain("2 things running in the background");
     expect(view.get("[data-session-id='fork'] [data-testid='session-kind']").text()).toBe("fork");
   });
 
@@ -170,9 +170,8 @@ describe("MachineSessionsGroup", () => {
     const view = mountGroup({ state });
 
     const row = view.get("[data-testid='machine-session-row']");
-    expect(row.attributes("title")).toBe("Double-click to rename");
-    expect(view.find("[data-testid='session-row-pin']").exists()).toBe(true);
-    expect(view.find("[data-testid='session-row-archive']").exists()).toBe(true);
+    expect(row.attributes("title")).toContain("Paint the fence");
+    expect(view.find("[data-testid='session-row-more']").exists()).toBe(true);
     expect(view.get("[data-session-id='lh-1']").attributes("draggable")).toBe("true");
 
     await row.trigger("click", { ctrlKey: true });
@@ -204,7 +203,7 @@ describe("MachineSessionsGroup on a machine that isn't answering", () => {
     const view = quiet();
 
     const row = view.get("[data-testid='machine-session-row']");
-    expect(row.text()).toContain("Not answering");
+    expect(row.attributes("title")).toContain("isn't answering");
     expect(row.find(".status-glyph--working").exists()).toBe(false);
   });
 
@@ -212,9 +211,8 @@ describe("MachineSessionsGroup on a machine that isn't answering", () => {
     const view = quiet();
 
     const row = view.get("[data-testid='machine-session-row']");
-    expect(row.attributes("title")).toBe("Open on macbook");
+    expect(row.attributes("title")).toContain("Open on macbook");
     expect(view.find("[data-testid='session-row-pin']").exists()).toBe(false);
-    expect(view.find("[data-testid='session-row-archive']").exists()).toBe(false);
     expect(view.get("[data-session-id='s-work']").attributes("draggable")).toBe("false");
 
     await row.trigger("dblclick");
