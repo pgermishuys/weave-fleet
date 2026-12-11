@@ -1471,6 +1471,17 @@ function handleKeydown(event: KeyboardEvent): void {
     min-width: 0;
   }
 
+  /* The selector's own phone rule tints agent and model into boxes (made for the old in-frame toolbar). Under the pill they
+     stay quiet text like the desktop's, with a touch-sized hit area. */
+  .composer-under :deep(.selector-dropdown-root > .selector-btn) {
+    height: 36px;
+    background: transparent;
+  }
+
+  .composer-under :deep(.selector-dropdown-root > .selector-btn:active) {
+    background: color-mix(in srgb, var(--text) 6%, transparent);
+  }
+
   /* Idle, the Interrupt button is only a greyed-out icon taking room from the chips. */
   .composer-interrupt:disabled {
     display: none;
