@@ -18,7 +18,7 @@ import WorkflowFinishBar from "@/components/workflows/WorkflowFinishBar.vue";
 import WorkflowRunCard from "@/components/workflows/WorkflowRunCard.vue";
 import WorkflowStepper from "@/components/workflows/WorkflowStepper.vue";
 import TerminalToggleButton from "@/components/terminal/TerminalToggleButton.vue";
-import RightPanelSheetButton from "@/components/layout/RightPanelSheetButton.vue";
+import RightPanelButton from "@/components/layout/RightPanelButton.vue";
 import { closeExportMarkdown, openExportMarkdown, useExportMarkdown } from "@/composables/use-export-markdown";
 import { useDiffs } from "@/composables/use-diffs";
 import { useSidebarStore } from "@/stores/sidebar";
@@ -510,7 +510,6 @@ const SessionDetailPage = defineComponent({
               actions: () => (
                 <>
                 <TerminalToggleButton sessionId={params.value.id} class="session-detail-header__desktop-only" />
-                <RightPanelSheetButton />
                 <SessionActionToolbar
                   sessionId={params.value.id}
                   totalTokens={selectedSession.value?.totalTokens ?? remoteSession.value?.totalTokens ?? null}
@@ -538,6 +537,7 @@ const SessionDetailPage = defineComponent({
                   onArchive={handleArchive}
                   onRestore={() => void handleRestore()}
                 />
+                <RightPanelButton sessionId={params.value.id} />
                 </>
               ),
             }}

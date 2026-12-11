@@ -10,7 +10,6 @@ const SHELL_FILES = [
   "layout/ContextPanel.vue",
   "layout/CenterContent.vue",
   "layout/RightPanelTabs.vue",
-  "layout/CollapsedRightRail.vue",
   "settings/SettingsNavPanel.vue",
   "automations/AutomationsNavPanel.vue",
   "workflows/WorkflowsNavPanel.vue",

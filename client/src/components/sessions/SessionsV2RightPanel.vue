@@ -5,7 +5,6 @@ import { PanelRightClose, X } from "lucide-vue-next";
 import { Button } from "@/components/ui/button";
 import AnnotationPopover from "@/components/annotations/AnnotationPopover.vue";
 import CanvasHost from "@/components/canvas/CanvasHost.vue";
-import CollapsedRightRail from "@/components/layout/CollapsedRightRail.vue";
 import SessionMetadataHeader from "@/components/session/SessionMetadataHeader.vue";
 import { useSessionProgress } from "@/composables/use-session-progress";
 import { useAnnotation } from "@/composables/use-annotation";
@@ -184,7 +183,7 @@ const tabBadges = computed<Record<string, CanvasTabBadge>>(() => {
   };
 });
 
-const { showRightPanel, hideRightPanel } = useSidebarMobile();
+const { hideRightPanel } = useSidebarMobile();
 
 // Animate the width only when Widen is toggled, never while the gutter is dragged.
 const isResizingForWiden = ref(false);
@@ -237,15 +236,9 @@ provideCanvasAnnotate((anchor: AnnotationAnchor, position: { x: number; y: numbe
 </script>
 
 <template>
-  <CollapsedRightRail
-    v-if="rightPanelCollapsed && !props.inSheet"
-    :done="progress?.done ?? 0"
-    :total="progress?.total ?? 0"
-    @expand="showRightPanel"
-  />
-
+  <!-- Collapsed on a wide window the panel draws nothing: the header's panel button opens it. -->
   <aside
-    v-else
+    v-if="!rightPanelCollapsed || props.inSheet"
     class="right-panel"
     :class="{ 'right-panel--widening': isResizingForWiden, 'right-panel--sheet': props.inSheet }"
     :style="props.inSheet ? undefined : { width: `${props.width}px`, minWidth: '280px' }"

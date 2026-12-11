@@ -95,7 +95,7 @@ const sidebarStore = useSidebarStore();
 const { isMobileNav, mobileDrawerOpen, openDrawer, closeDrawer } = useSidebarMobile();
 const { isBoardFeatureEnabled } = useBoardFeature();
 
-const { panelCollapsed, activeRail, rightPanelSheetOpen } = storeToRefs(sidebarStore);
+const { panelCollapsed, activeRail, rightPanelSheetOpen, rightPanelCollapsed } = storeToRefs(sidebarStore);
 
 // Some views own the whole context area (a switched-off Board, a route no rail owns): no panel, no gutter.
 const { panel: contextPanel } = useContextPanel();
@@ -410,7 +410,7 @@ function onGutterPointerDown(e: PointerEvent): void {
         </MachineScope>
 
         <div
-          v-if="showInlineRightPanel"
+          v-if="showInlineRightPanel && !rightPanelCollapsed"
           class="resize-gutter"
           :class="{ active: isGutterDragging }"
           @pointerdown.prevent="onGutterPointerDown"

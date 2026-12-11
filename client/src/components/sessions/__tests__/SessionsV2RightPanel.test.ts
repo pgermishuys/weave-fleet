@@ -25,7 +25,7 @@ vi.mock("@/composables/use-draft-state", () => ({ useDraftState: () => ({ draft:
 vi.mock("@/composables/use-annotation", () => ({ useAnnotation: () => ({ annotation: shallowRef(null) }) }));
 vi.mock("@/stores/smart-links", () => ({ useSmartLinksStore: () => ({ ensureLoaded: vi.fn(), visibleLinks: () => [] }) }));
 
-const stubs = { CanvasHost: true, CollapsedRightRail: true, SessionMetadataHeader: true, AnnotationPopover: true };
+const stubs = { CanvasHost: true, SessionMetadataHeader: true, AnnotationPopover: true };
 
 describe("SessionsV2RightPanel diffs", () => {
   beforeEach(() => {

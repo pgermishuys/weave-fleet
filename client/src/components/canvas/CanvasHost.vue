@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, inject, nextTick, onBeforeUnmount, ref, watch } from "vue";
-import { Globe, Maximize2, Minimize2, Pin, Plus, Puzzle, X } from "lucide-vue-next";
+import { Maximize2, Minimize2, Pin, Plus, X } from "lucide-vue-next";
 import { useResizeObserver } from "@vueuse/core";
 import {
   DropdownMenu,
@@ -19,25 +19,19 @@ import { closeServerCanvas } from "@/composables/use-server-canvases";
 import { useMachineTarget } from "@/lib/machine-target";
 import {
   canvasType,
-  PICKABLE_CANVAS_KINDS,
   canvasIcon,
   canvasTitle,
-  visualIcon,
   type CanvasTabBadge,
 } from "@/lib/canvas-registry";
-import type { VisualPayload } from "@/lib/visual-payload";
 import {
   isCanvasClosable,
-  modPaneCanvasId,
   useCanvasesStore,
-  visualCanvasId,
-  visualCanvasTitle,
   type CanvasInstance,
 } from "@/stores/canvases";
-import { modIcon } from "@/components/mods/mod-icons";
 import { isDraftView, modPanes, modPaneViewId } from "@/lib/mods/points";
-import { openAndDrawModPane } from "@/lib/mods/pane-renders";
-import { declaredModPanes, watchModSession } from "@/lib/mods/renders";
+import { useCanvasLauncher } from "@/composables/use-canvas-launcher";
+import CanvasLauncher from "@/components/canvas/CanvasLauncher.vue";
+import { hasExtraTabs } from "@/lib/panel-content";
 import { useFileBuffersStore } from "@/stores/file-buffers";
 
 const props = withDefaults(defineProps<{
@@ -63,22 +57,18 @@ const activeCanvas = computed<CanvasInstance>(
 const changedCount = computed(() => sharedDiffs?.diffs.value.length ?? 0);
 const openIds = computed(() => new Set(canvases.value.map((canvas) => canvas.id)));
 
-// Panes the session's mods declare in mod.json: listed under "From mods", off mods included.
-watch(() => props.sessionId, (id) => watchModSession(machine, id), { immediate: true });
-const modMenuPanes = computed(() => declaredModPanes(props.sessionId));
+// The + menu and the empty panel's launcher draw this one list.
+const launcher = useCanvasLauncher(() => props.sessionId);
+const { browserDialogOpen } = launcher;
 
-// Visuals from the conversation, newest first, one entry per canvas title.
-const conversationVisuals = computed(() => {
-  const seen = new Set<string>();
-  const result: VisualPayload[] = [];
-  for (const payload of [...state.value.knownVisuals].reverse()) {
-    const id = visualCanvasId(payload);
-    if (seen.has(id)) continue;
-    seen.add(id);
-    result.push(payload);
-  }
-  return result;
-});
+// Nothing to show yet: no changes, no tab beyond the two every session has. The panel then opens as a launcher.
+const launcherShown = computed(() =>
+  activeCanvas.value.kind === "changes"
+  && !hasExtraTabs(canvases.value)
+  && changedCount.value === 0
+  && sharedDiffs?.hasLoaded?.value === true
+  && !sharedDiffs.error?.value,
+);
 
 function domId(canvas: CanvasInstance): string {
   return canvas.id.replace(/[^a-zA-Z0-9_-]/g, "-");
@@ -234,20 +224,6 @@ function onTabKeydown(event: KeyboardEvent): void {
   activate(next);
   focusTab(next);
 }
-
-function openBuiltIn(kind: (typeof PICKABLE_CANVAS_KINDS)[number]): void {
-  store.open(props.sessionId, kind);
-}
-
-function openModPaneFromMenu(pane: { mod: string; id: string; title: string }): void {
-  openAndDrawModPane(machine, props.sessionId, pane.mod, pane.id, pane.title);
-}
-
-function openVisual(payload: VisualPayload): void {
-  store.openVisual(props.sessionId, payload);
-}
-
-const browserDialogOpen = ref(false);
 
 // A tab whose page updated itself (a hot reload) pulses once. The class comes off and back on so a second
 // update restarts the animation.
@@ -427,82 +403,32 @@ const activeProps = computed(() => {
           align="end"
           class="canvas-picker w-80"
         >
-          <DropdownMenuLabel class="canvas-picker__group">
-            Built in
-          </DropdownMenuLabel>
-          <DropdownMenuItem
-            v-for="kind in PICKABLE_CANVAS_KINDS"
-            :key="kind"
-            class="canvas-picker__item"
-            @select="openBuiltIn(kind)"
+          <template
+            v-for="(group, index) in launcher.groups.value"
+            :key="group.id"
           >
-            <component
-              :is="canvasType(kind).icon"
-              aria-hidden="true"
-            />
-            <span>{{ canvasType(kind).label }}</span>
-            <span
-              v-if="openIds.has(kind)"
-              class="canvas-picker__hint"
-            >Open</span>
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            class="canvas-picker__item"
-            data-testid="canvas-picker-browser"
-            @select="browserDialogOpen = true"
-          >
-            <Globe aria-hidden="true" />
-            <span>Browser…</span>
-            <span class="canvas-picker__hint">Run or open a page</span>
-          </DropdownMenuItem>
-          <template v-if="modMenuPanes.length > 0">
-            <DropdownMenuSeparator />
+            <DropdownMenuSeparator v-if="index > 0" />
             <DropdownMenuLabel class="canvas-picker__group">
-              From mods
+              {{ group.label }}
             </DropdownMenuLabel>
             <DropdownMenuItem
-              v-for="pane in modMenuPanes"
-              :key="`${pane.mod}:${pane.id}`"
+              v-for="item in group.items"
+              :key="item.key"
               class="canvas-picker__item"
-              :data-testid="`canvas-picker-mod-${pane.mod}-${pane.id}`"
-              @select="openModPaneFromMenu(pane)"
+              :data-testid="item.testId"
+              @select="item.select()"
             >
               <component
-                :is="modIcon(pane.icon) ?? Puzzle"
+                :is="item.icon"
                 aria-hidden="true"
               />
-              <span class="canvas-picker__label">{{ pane.title }}</span>
-              <ModDraftMark v-if="pane.draft" />
+              <span class="canvas-picker__label">{{ item.label }}</span>
+              <ModDraftMark v-if="item.draft" />
               <span
-                v-if="pane.off || openIds.has(modPaneCanvasId(pane.mod, pane.id))"
+                v-if="item.hint"
                 class="canvas-picker__hint"
-              >{{ pane.off ? "Off" : "Open" }}</span>
-              <span
-                v-else
-                class="canvas-picker__hint canvas-picker__hint--name"
-              >{{ pane.mod }}</span>
-            </DropdownMenuItem>
-          </template>
-          <template v-if="conversationVisuals.length > 0">
-            <DropdownMenuSeparator />
-            <DropdownMenuLabel class="canvas-picker__group">
-              From this conversation
-            </DropdownMenuLabel>
-            <DropdownMenuItem
-              v-for="payload in conversationVisuals"
-              :key="visualCanvasId(payload)"
-              class="canvas-picker__item"
-              @select="openVisual(payload)"
-            >
-              <component
-                :is="visualIcon(payload)"
-                aria-hidden="true"
-              />
-              <span class="canvas-picker__label">{{ visualCanvasTitle(payload) }}</span>
-              <span
-                v-if="openIds.has(visualCanvasId(payload))"
-                class="canvas-picker__hint"
-              >Open</span>
+                :class="{ 'canvas-picker__hint--name': item.hintIsName }"
+              >{{ item.hint }}</span>
             </DropdownMenuItem>
           </template>
         </DropdownMenuContent>
@@ -548,7 +474,15 @@ const activeProps = computed(() => {
     />
 
     <div class="canvas-host__body">
-      <KeepAlive :max="8">
+      <CanvasLauncher
+        v-if="launcherShown"
+        :session-id="sessionId"
+        :launcher="launcher"
+      />
+      <KeepAlive
+        v-else
+        :max="8"
+      >
         <component
           :is="canvasType(activeCanvas.kind).component"
           :id="panelId(activeCanvas)"
