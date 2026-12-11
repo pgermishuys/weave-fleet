@@ -72,6 +72,14 @@
   --radius-composer: 14px;
   --transition: 150ms ease-out;
   --transition-pulse: 2s;
+  /* The live line (WorkingIndicator) and the pulse of a row arriving mid-turn (MessageToolList). */
+  --live-breath: 1.2s;
+  --live-breath-delay-2: 0.15s;
+  --live-breath-delay-3: 0.45s;
+  --live-breath-delay-4: 0.3s;
+  --live-shimmer: 1.8s;
+  --live-ticker: 220ms;
+  --live-arrive: 900ms;
   /* Lift for the conversation sheet; dark themes rely on the surface step instead. */
   --sheet-shadow: none;
   /* Lift for menus: they open over panels of the same colour in most themes, so the shadow sets them apart. */

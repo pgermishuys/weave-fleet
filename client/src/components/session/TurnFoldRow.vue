@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { Check, ChevronRight, CircleAlert } from "lucide-vue-next";
+import { formatCount } from "@/lib/format";
 import { formatCallDuration } from "@/lib/tool-row";
 import { summaryParts, type FoldedTurn } from "@/lib/turn-fold";
 
@@ -42,6 +43,14 @@ const details = computed(() => summaryParts(props.turn.summary).join(" · "));
       v-if="details"
       class="turn-fold__details"
     >· {{ details }}</span>
+    <span
+      v-if="turn.summary.additions || turn.summary.deletions"
+      class="turn-fold__diff"
+      data-testid="turn-fold-diff"
+    >
+      <span class="turn-fold__adds">+{{ formatCount(turn.summary.additions ?? 0) }}</span>
+      <span class="turn-fold__removes">−{{ formatCount(turn.summary.deletions ?? 0) }}</span>
+    </span>
     <Check
       v-if="turn.summary.outcome === 'done'"
       class="turn-fold__done"
@@ -109,6 +118,22 @@ const details = computed(() => summaryParts(props.turn.summary).join(" · "));
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.turn-fold__diff {
+  display: inline-flex;
+  gap: 6px;
+  flex-shrink: 0;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.turn-fold__adds {
+  color: var(--diff-add-text);
+}
+
+.turn-fold__removes {
+  color: var(--diff-del-text);
 }
 
 .turn-fold__ended {

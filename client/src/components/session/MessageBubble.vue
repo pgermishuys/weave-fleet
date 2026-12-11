@@ -320,6 +320,7 @@ function handleExpandVisual(payload: VisualPayload): void {
           <MessageToolList
             :tools="tools"
             :session-id="sessionId"
+            :live="streaming"
             @expand-visual="handleExpandVisual"
             @show-canvas="emit('show-canvas', $event)"
             @improve-skill="(skill, toolId) => emit('improve-skill', skill, toolId)"

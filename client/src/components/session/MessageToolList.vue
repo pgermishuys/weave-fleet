@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { ChevronRight, FileText } from "lucide-vue-next";
 import ToolCard from "@/components/session/ToolCard.vue";
 import ToolScreenshot from "@/components/session/ToolScreenshot.vue";
@@ -16,6 +16,8 @@ import type { VisualPayload } from "@/lib/visual-payload";
 const props = defineProps<{
   tools?: ToolCardItem[];
   sessionId?: string;
+  /** The turn is running and this is its message: a row that arrives now pulses once. */
+  live?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -33,6 +35,21 @@ function toggleReads(id: string): void {
   if (!next.delete(id)) next.add(id);
   openReads.value = next;
 }
+
+// A row that arrives while the turn runs gets a one-time background pulse; rows already here at mount, or loaded from
+// history, never do. The class stays on after, and a CSS animation runs once per element.
+const seen = new Set((props.tools ?? []).map((tool) => tool.id));
+const arrived = ref<ReadonlySet<string>>(new Set());
+watch(() => props.tools, (tools) => {
+  const fresh: string[] = [];
+  for (const tool of tools ?? []) {
+    if (!seen.has(tool.id)) {
+      seen.add(tool.id);
+      if (props.live) fresh.push(tool.id);
+    }
+  }
+  if (fresh.length > 0) arrived.value = new Set([...arrived.value, ...fresh]);
+});
 
 const pagedTools = computed(() => (props.tools ?? []).filter((tool) => tool.page && !tool.delegation));
 
@@ -58,6 +75,7 @@ function handleExpandVisual(payload: VisualPayload): void {
       <div
         v-if="entry.type === 'reads'"
         class="msg-reads"
+        :class="{ 'row-arrive': entry.tools.some((tool) => arrived.has(tool.id)) }"
         data-testid="tool-reads"
       >
         <button
@@ -112,6 +130,7 @@ function handleExpandVisual(payload: VisualPayload): void {
         <ToolCard
           v-else
           :id="entry.tool.id"
+          :class="{ 'row-arrive': arrived.has(entry.tool.id) }"
           :call-id="entry.tool.callId"
           :session-id="sessionId"
           :input="entry.tool.input"
@@ -159,6 +178,22 @@ function handleExpandVisual(payload: VisualPayload): void {
 </template>
 
 <style scoped>
+/* A row that arrives mid-turn: a faint tint that rises and fades. Rows never move. */
+.row-arrive {
+  animation: row-arrive var(--live-arrive) ease-out;
+}
+
+@keyframes row-arrive {
+  0%, 100% { background: transparent; }
+  35% { background: color-mix(in srgb, var(--text) 7%, transparent); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .row-arrive {
+    animation: none;
+  }
+}
+
 /* Quiet rows: no box around the calls, the rows sit on the conversation's own background. */
 .msg-tools {
   display: flex;

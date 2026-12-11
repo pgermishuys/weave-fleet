@@ -40,8 +40,23 @@ describe("foldTurns", () => {
     const host = out[1]!;
     expect(host.foldOnly).toBe(true);
     expect(host.tools).toEqual([]);
-    expect(host.fold?.summary).toMatchObject({ reads: 2, edits: 1, commands: 1, durationMs: 35_000 });
+    expect(host.fold?.summary).toMatchObject({ reads: 2, edits: 1, commands: 1, durationMs: 35_000, additions: 11, deletions: 2 });
     expect(summaryParts(host.fold!.summary)).toEqual(["read 2 files", "edited 1", "ran 1 command"]);
+  });
+
+  it("counts a whole-file write once, by the file's net change, and leaves the counts off when no file changed", () => {
+    const written = (id: string) => tool(id, "write", { filePath: "/work/demo/src/a.ts", diffFromContent: true, diffStat: { additions: 5, deletions: 1 }, diffLines: [{ type: "add", content: "+x" }] });
+    const m = [
+      msg({ id: "u1", role: "user", createdAt: 1000 }),
+      msg({ id: "a1", role: "assistant", createdAt: 2000, completedAt: 3000, tools: [written("w1"), written("w2")] as never }),
+      msg({ id: "u2", role: "user", createdAt: 4000 }),
+      msg({ id: "b1", role: "assistant", createdAt: 5000, completedAt: 6000, tools: [tool("r1", "read")] as never }),
+      msg({ id: "u3", role: "user", createdAt: 7000 }),
+      msg({ id: "c1", role: "assistant", createdAt: 8000, body: "ok" }),
+    ];
+    const out = foldTurns(m, { running: false, directory: "/work/demo", open });
+    expect(out.find((x) => x.id === "a1")?.fold?.summary).toMatchObject({ additions: 5, deletions: 1 });
+    expect(out.find((x) => x.id === "b1")?.fold?.summary.additions).toBeUndefined();
   });
 
   it("never hides the agent's text: narration between calls stays, in order, and only tool rows fold", () => {

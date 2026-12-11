@@ -347,7 +347,7 @@
       }
     },
     "HARDCODED_TIMING": {
-      "total": 53,
+      "total": 52,
       "files": {
         "src/components/analytics/charts/HorizontalCostBars.vue": 1,
         "src/components/analytics/tabs/ProjectsTab.vue": 1,
@@ -376,7 +376,6 @@
         "src/components/session/ReasoningBlock.vue": 1,
         "src/components/session/SessionMetadataHeader.vue": 1,
         "src/components/session/SideConversationPanel.vue": 8,
-        "src/components/session/WorkingIndicator.vue": 1,
         "src/components/sessions/SessionsPanel.vue": 2,
         "src/components/sessions/SessionsV2RightPanel.vue": 1,
         "src/components/sessions/StatusGlyph.vue": 2,

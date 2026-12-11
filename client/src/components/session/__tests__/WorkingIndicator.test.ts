@@ -3,12 +3,12 @@ import { describe, expect, it, vi } from "vitest";
 import WorkingIndicator from "@/components/session/WorkingIndicator.vue";
 
 describe("WorkingIndicator", () => {
-  it("shows the working glyph and word", () => {
+  it("shows the breathing dots and Thinking while no call runs", () => {
     const wrapper = mount(WorkingIndicator);
 
-    expect(wrapper.find(".status-glyph--working").exists()).toBe(true);
-    expect(wrapper.text()).toContain("Working");
-    expect(wrapper.find(".working__elapsed").exists()).toBe(false);
+    expect(wrapper.findAll(".live-line__dots i")).toHaveLength(4);
+    expect(wrapper.get("[data-testid='working-ticker']").text()).toBe("Thinking");
+    expect(wrapper.find("[data-testid='working-elapsed']").exists()).toBe(false);
   });
 
   it("counts up from the prompt", async () => {
@@ -16,19 +16,19 @@ describe("WorkingIndicator", () => {
     vi.setSystemTime(new Date("2026-09-19T10:00:14Z"));
     const wrapper = mount(WorkingIndicator, { props: { since: Date.parse("2026-09-19T10:00:00Z") } });
 
-    expect(wrapper.get(".working__elapsed").text()).toBe("· 14 s");
+    expect(wrapper.get("[data-testid='working-elapsed']").text()).toBe("14 s");
 
     await vi.advanceTimersByTimeAsync(46_000);
-    expect(wrapper.get(".working__elapsed").text()).toBe("· 1 min");
+    expect(wrapper.get("[data-testid='working-elapsed']").text()).toBe("1 min");
 
     // After the first minute only the minutes change, once a minute.
     await vi.advanceTimersByTimeAsync(30_000);
-    expect(wrapper.get(".working__elapsed").text()).toBe("· 1 min");
+    expect(wrapper.get("[data-testid='working-elapsed']").text()).toBe("1 min");
     await vi.advanceTimersByTimeAsync(30_000);
-    expect(wrapper.get(".working__elapsed").text()).toBe("· 2 min");
+    expect(wrapper.get("[data-testid='working-elapsed']").text()).toBe("2 min");
 
     await wrapper.setProps({ since: Date.parse("2026-09-19T08:30:00Z") });
-    expect(wrapper.get(".working__elapsed").text()).toBe("· 1 h 32 min");
+    expect(wrapper.get("[data-testid='working-elapsed']").text()).toBe("1 h 32 min");
     wrapper.unmount();
     vi.useRealTimers();
   });
@@ -40,13 +40,13 @@ describe("WorkingIndicator", () => {
     expect(wrapper.text()).toBe("Needs input");
     expect(wrapper.find(".status-glyph--working").exists()).toBe(false);
     expect(wrapper.find("[aria-label='Needs input']").exists()).toBe(true);
-    expect(wrapper.find(".working__elapsed").exists()).toBe(false);
+    expect(wrapper.find("[data-testid='working-elapsed']").exists()).toBe(false);
   });
 
   it("never shows a negative time when clocks disagree", () => {
     const wrapper = mount(WorkingIndicator, { props: { since: Date.now() + 5000 } });
 
-    expect(wrapper.get(".working__elapsed").text()).toBe("· 0 s");
+    expect(wrapper.get("[data-testid='working-elapsed']").text()).toBe("0 s");
   });
 
   // Claude Code's api_retry and OpenCode 2's retry.scheduled: still in the turn, waiting out a failed model call.
@@ -68,7 +68,7 @@ describe("WorkingIndicator", () => {
 
     // Working again once the harness answers.
     await wrapper.setProps({ retry: null });
-    expect(wrapper.text()).toContain("Working");
+    expect(wrapper.text()).toContain("Thinking");
     expect(wrapper.find('[data-testid="working-retry"]').exists()).toBe(false);
     wrapper.unmount();
     vi.useRealTimers();
@@ -81,7 +81,7 @@ describe("WorkingIndicator when the session's machine isn't answering", () => {
 
     expect(wrapper.get("[data-testid='working-not-answering']").text()).toBe("mini isn't answering. It was working when last heard.");
     expect(wrapper.find(".status-glyph--working").exists()).toBe(false);
-    expect(wrapper.find(".working__elapsed").exists()).toBe(false);
+    expect(wrapper.find("[data-testid='working-elapsed']").exists()).toBe(false);
   });
 });
 
@@ -89,14 +89,15 @@ describe("WorkingIndicator names the running call", () => {
   const since = Date.parse("2026-11-13T10:02:00Z");
   const now = Date.parse("2026-11-13T10:12:00Z");
 
-  it("adds the call and its own time after the turn's", () => {
+  it("names the call in the ticker beside the turn's time", () => {
     vi.useFakeTimers();
     vi.setSystemTime(now);
     const wrapper = mount(WorkingIndicator, {
-      props: { since: now - 12 * 60_000, work: { name: "Bash", since, more: 0, held: false } },
+      props: { since: now - 12 * 60_000, work: { name: "Bash", since, more: 2, held: false, ticker: "Running bun test" } },
     });
-    expect(wrapper.get(".working__elapsed").text()).toBe("· 12 min");
-    expect(wrapper.get("[data-testid='working-tool']").text()).toBe("· Bash running 10 min");
+    expect(wrapper.get("[data-testid='working-elapsed']").text()).toBe("12 min");
+    expect(wrapper.get("[data-testid='working-ticker']").text()).toBe("Running bun test +2 more");
+    expect(wrapper.find("[data-testid='working-tool']").exists()).toBe(false);
     wrapper.unmount();
     vi.useRealTimers();
   });
@@ -105,14 +106,14 @@ describe("WorkingIndicator names the running call", () => {
     vi.useFakeTimers();
     vi.setSystemTime(now);
     const wrapper = mount(WorkingIndicator, {
-      props: { since: now - 12 * 60_000, work: { name: "Bash", since, more: 0, held: true } },
+      props: { since: now - 12 * 60_000, work: { name: "Bash", since, more: 0, held: true, ticker: "Running bun test" } },
     });
     expect(wrapper.get("[data-testid='working-tool']").text()).toContain("Your message goes to the agent when it finishes.");
     wrapper.unmount();
     vi.useRealTimers();
   });
 
-  it("shows only Working with no call", () => {
+  it("shows no held note with no call", () => {
     const wrapper = mount(WorkingIndicator, { props: { work: null } });
     expect(wrapper.find("[data-testid='working-tool']").exists()).toBe(false);
   });

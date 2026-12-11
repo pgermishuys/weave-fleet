@@ -19,6 +19,9 @@ export interface TurnSummary {
   edits: number;
   commands: number;
   other: number;
+  /** Lines the turn's edits added and removed, as the Changes panel counts them; absent when it changed no file. */
+  additions?: number;
+  deletions?: number;
   /** Calls left visible because they failed or didn't finish. */
   failed: number;
   /** How the turn ended: the fold line draws a ✓ only for "done". */
@@ -271,6 +274,10 @@ export function foldTurns(messages: readonly ActivityMessage[], options: FoldOpt
 
     const summary: TurnSummary = { reads: 0, edits: 0, commands: 0, other: 0, failed: 0, outcome: "done" };
     const files = new Set<string>();
+    // A call that wrote a whole file knows the file's net change; the file counts once. Other calls count their lines.
+    const netStats = new Map<string, { additions: number; deletions: number }>();
+    let additions = 0;
+    let deletions = 0;
     let hasThinking = false;
     let foldable = 0;
     let endedAt: number | undefined;
@@ -302,11 +309,27 @@ export function foldTurns(messages: readonly ActivityMessage[], options: FoldOpt
         else if (isShellRow(tool.kind)) summary.commands += 1;
         else if (isWriteCall(tool.kind)) {
           if (tool.filePath) files.add(relativePath(tool.filePath, options.directory));
+          if (tool.diffFromContent) {
+            if (tool.filePath && tool.diffStat) netStats.set(relativePath(tool.filePath, options.directory), tool.diffStat);
+          } else {
+            for (const line of tool.diffLines ?? []) {
+              if (line.type === "add") additions += 1;
+              else if (line.type === "remove") deletions += 1;
+            }
+          }
         } else summary.other += 1;
         if (!staysVisible(tool)) foldable += 1;
       }
     }
     summary.edits = files.size;
+    for (const stat of netStats.values()) {
+      additions += stat.additions;
+      deletions += stat.deletions;
+    }
+    if (additions + deletions > 0) {
+      summary.additions = additions;
+      summary.deletions = deletions;
+    }
     const started = range.user?.createdAt;
     if (started !== undefined && endedAt !== undefined && endedAt > started) summary.durationMs = endedAt - started;
 

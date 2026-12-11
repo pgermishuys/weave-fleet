@@ -16,6 +16,29 @@ function user(id: string, steered: boolean): AccumulatedMessage {
   return { messageId: id, sessionId: "s", role: "user", parts: [], createdAt: NOW, steered };
 }
 
+function toolWith(id: string, name: string, input: Record<string, unknown>): AccumulatedMessage {
+  return {
+    messageId: `m-${id}`,
+    sessionId: "s",
+    role: "assistant",
+    parts: [{ partId: id, type: "tool", tool: name, callId: id, state: { status: "running", input, time: { start: NOW } } }],
+  };
+}
+
+describe("workingOn ticker", () => {
+  it("names a read by its file and a shell call by its command, whichever harness spelled the tool", () => {
+    expect(workingOn([toolWith("a", "read", { filePath: "src/index.ts" })], undefined)?.ticker).toBe("Reading src/index.ts");
+    expect(workingOn([toolWith("a", "Read", { file_path: "src/index.ts" })], undefined)?.ticker).toBe("Reading src/index.ts");
+    expect(workingOn([toolWith("a", "bash", { command: "bun test", description: "Run the tests" })], undefined)?.ticker).toBe("Running bun test");
+    expect(workingOn([toolWith("a", "edit", { filePath: "src/slug.ts" })], undefined)?.ticker).toBe("Editing src/slug.ts");
+  });
+
+  it("follows the newest running call", () => {
+    const result = workingOn([toolWith("a", "bash", { command: "sleep 9" }), toolWith("b", "read", { filePath: "a.ts" })], undefined);
+    expect(result?.ticker).toBe("Reading a.ts");
+  });
+});
+
 describe("workingOn", () => {
   it("is null with nothing running", () => {
     expect(workingOn([user("u1", false), tool("a", "bash", "completed", 3)], "next-step")).toBeNull();
@@ -23,7 +46,7 @@ describe("workingOn", () => {
 
   it("names the one running tool and how long it has run", () => {
     const result = workingOn([user("u1", false), tool("a", "bash", "running", 10)], "next-step");
-    expect(result).toEqual({ name: "Bash", since: NOW - 600_000, more: 0, held: false });
+    expect(result).toEqual({ name: "Bash", since: NOW - 600_000, more: 0, held: false, ticker: "Running" });
     expect(workingOnText(result!, NOW)).toBe("Bash running 10 min");
   });
 
