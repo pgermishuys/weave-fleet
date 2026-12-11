@@ -1,16 +1,12 @@
 <script setup lang="ts">
 import { formatCount, formatMoney } from "@/lib/format";
 import { computed } from "vue";
-import { ChartNoAxesColumn } from "lucide-vue-next";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Button } from "@/components/ui/button";
 
 const props = defineProps<{
   totalTokens?: number | null;
   totalCost?: number | null;
 }>();
 
-const hasMetrics = computed(() => props.totalTokens != null || props.totalCost != null);
 const metrics = computed(() => [
   {
     id: "tokens",
@@ -40,72 +36,39 @@ function formatCurrency(amount: number | null): string {
 </script>
 
 <template>
-  <Popover>
-    <PopoverTrigger as-child>
-      <Button
-        variant="toolbar-icon"
-        size="toolbar"
-        :class="{ 'analytics-trigger--active': hasMetrics }"
-        aria-label="Show session analytics"
-        title="Session analytics"
+  <div class="analytics-popover">
+    <div class="analytics-popover__header">
+      <p class="analytics-popover__eyebrow">
+        Usage and cost
+      </p>
+      <p class="analytics-popover__title">
+        Usage summary
+      </p>
+    </div>
+
+    <dl class="analytics-popover__metrics">
+      <div
+        v-for="metric in metrics"
+        :key="metric.id"
+        class="analytics-popover__metric"
       >
-        <ChartNoAxesColumn
-          class="analytics-trigger__icon"
-          aria-hidden="true"
-        />
-      </Button>
-    </PopoverTrigger>
-
-    <PopoverContent
-      side="bottom"
-      align="end"
-      class="analytics-popover"
-    >
-      <div class="analytics-popover__header">
-        <p class="analytics-popover__eyebrow">
-          Session analytics
-        </p>
-        <p class="analytics-popover__title">
-          Usage summary
-        </p>
+        <dt class="analytics-popover__label">
+          {{ metric.label }}
+        </dt>
+        <dd class="analytics-popover__value">
+          {{ metric.value }}
+        </dd>
+        <dd class="analytics-popover__helper">
+          {{ metric.helper }}
+        </dd>
       </div>
-
-      <dl class="analytics-popover__metrics">
-        <div
-          v-for="metric in metrics"
-          :key="metric.id"
-          class="analytics-popover__metric"
-        >
-          <dt class="analytics-popover__label">
-            {{ metric.label }}
-          </dt>
-          <dd class="analytics-popover__value">
-            {{ metric.value }}
-          </dd>
-          <dd class="analytics-popover__helper">
-            {{ metric.helper }}
-          </dd>
-        </div>
-      </dl>
-    </PopoverContent>
-  </Popover>
+    </dl>
+  </div>
 </template>
 
 <style scoped>
-.analytics-trigger--active {
-  background: var(--bg);
-  border-color: var(--border);
-  color: var(--text);
-}
-
-.analytics-trigger__icon {
-  width: 14px;
-  height: 14px;
-}
-
-:deep(.analytics-popover) {
+.analytics-popover {
   width: 240px;
-  padding: 0;
   overflow: hidden;
   background: var(--popover, var(--panel-bg));
   color: var(--popover-foreground, var(--text));

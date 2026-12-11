@@ -665,6 +665,7 @@ const SessionDetailPage = defineComponent({
                 ref={composerRef}
                 sessionId={params.value.id}
                 instanceId={instanceId.value}
+                harnessProfileName={remoteSession.value?.harnessProfileName ?? null}
                 disabled={isComposerDisabled.value}
                 onPromptSent={handlePromptSent}
               />

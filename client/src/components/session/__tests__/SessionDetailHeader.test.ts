@@ -1,6 +1,6 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ref, type DefineComponent } from "vue";
+import type { DefineComponent } from "vue";
 import SessionDetailHeaderComponent from "@/components/session/SessionDetailHeader.vue";
 import { useSidebarStore } from "@/stores/sidebar";
 import { useSessionsStore } from "@/stores/sessions";
@@ -8,6 +8,9 @@ import type { SessionListItem } from "@/api/client";
 import { MACHINE_TARGET, targetFor } from "@/lib/machine-target";
 import { saveMachines, type MachineConnection } from "@/lib/machines";
 import { useMachinesStore } from "@/stores/machines";
+import { requestAddTag, useTagRequest } from "@/composables/use-tag-request";
+
+const clearRequest = () => useTagRequest().clear();
 
 interface HeaderProps {
   id: string;
@@ -16,6 +19,8 @@ interface HeaderProps {
   lifecycleStatus?: string | null;
   retryAttempt?: number | null;
   retentionStatus?: string | null;
+  tags?: string[];
+  directory?: string | null;
   editingTitle?: boolean;
   canRestore?: boolean;
   lineageParentId?: string | null;
@@ -29,10 +34,6 @@ const { navigate, apiFetch } = vi.hoisted(() => ({ navigate: vi.fn(), apiFetch: 
 vi.mock("@tanstack/vue-router", () => ({ useRouter: () => ({ navigate }) }));
 vi.mock("@/lib/api-client", () => ({ apiFetchOn: (_machine: unknown, ...args: unknown[]) => apiFetch(...args) }));
 
-vi.mock("@/composables/use-harnesses", () => ({
-  useHarnesses: () => ({ harnesses: ref([]) }),
-}));
-
 function mountHeader(props: Partial<HeaderProps> = {}) {
   return mount(SessionDetailHeader, {
     props: {
@@ -45,7 +46,7 @@ function mountHeader(props: Partial<HeaderProps> = {}) {
     global: {
       stubs: {
         SessionContextChips: true,
-        SessionAnalyticsPopover: true,
+        SessionBranchMenu: true,
       },
     },
   });
@@ -206,7 +207,7 @@ describe("SessionDetailHeader for a session on a machine that isn't answering", 
     return mount(SessionDetailHeader, {
       props: { id: "session-1", title: "Hero image sizes", activityStatus: "busy", lifecycleStatus: "running" },
       global: {
-        stubs: { SessionContextChips: true, SessionAnalyticsPopover: true },
+        stubs: { SessionContextChips: true, SessionBranchMenu: true },
         provide: { [MACHINE_TARGET]: () => targetFor(mini) },
       },
     });
@@ -217,7 +218,6 @@ describe("SessionDetailHeader for a session on a machine that isn't answering", 
 
     expect(wrapper.get("[data-testid='session-status-indicator']").attributes("data-status")).toBe("not-answering");
     expect(wrapper.get("[data-testid='session-status-indicator']").text()).toBe("Not answering");
-    expect(wrapper.get("[data-testid='session-machine']").text()).toBe("mini · not answering");
   });
 });
 
@@ -249,52 +249,61 @@ describe("SessionDetailHeader removed checkout", () => {
   });
 });
 
-describe("SessionDetailHeader folder path", () => {
+describe("SessionDetailHeader one line", () => {
   const directory = "/home/sam/code/orbit-api-worktrees/fleet-session-7f3a9c21";
 
-  it("cuts the path from the start: the folder's own name is drawn apart from the rest", () => {
+  it("has no second line: machine, harness, folder and model moved out of the header", () => {
+    const wrapper = mountHeader({ directory, tags: ["frontend"] } as Partial<HeaderProps>);
+
+    for (const testid of ["session-machine", "session-harness-label", "session-profile-label", "session-model-label", "session-directory", "session-copy-directory"]) {
+      expect(wrapper.find(`[data-testid='${testid}']`).exists()).toBe(false);
+    }
+    expect(wrapper.find(".session-detail-header__meta-row").exists()).toBe(false);
+  });
+
+  it("puts the folder path in the title's tooltip", () => {
     const wrapper = mountHeader({ directory } as Partial<HeaderProps>);
-    const path = wrapper.get("[data-testid='session-directory']");
 
-    expect(path.attributes("title")).toBe(directory);
-    expect(path.get(".session-detail-header__path-head").text()).toBe("/home/sam/code/orbit-api-worktrees");
-    expect(path.get(".session-detail-header__path-leaf").text()).toBe("/fleet-session-7f3a9c21");
+    expect(wrapper.get("[data-testid='session-title']").attributes("title")).toBe(`${directory}\nDouble-click to rename`);
   });
 
-  it("copies the full path, says Copied, and clears it after 1.5 s", async () => {
-    vi.useFakeTimers();
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
-    try {
-      const wrapper = mountHeader({ directory } as Partial<HeaderProps>);
-      const button = wrapper.get("[data-testid='session-copy-directory']");
-      expect(button.attributes("aria-label")).toBe("Copy folder path");
+  it("shows no tag pills and no + when a session has no tags", () => {
+    const wrapper = mountHeader();
 
-      await button.trigger("click");
-      await flushPromises();
-      expect(writeText).toHaveBeenCalledWith(directory);
-      expect(wrapper.get(".session-detail-header__copied").text()).toBe("Copied");
-      expect(wrapper.text()).toContain("Folder path copied");
-
-      vi.advanceTimersByTime(1500);
-      await wrapper.vm.$nextTick();
-      expect(wrapper.find(".session-detail-header__copied").exists()).toBe(false);
-    } finally {
-      vi.useRealTimers();
-      vi.unstubAllGlobals();
-    }
+    expect(wrapper.find(".session-detail-header__tags-row").exists()).toBe(false);
+    expect(wrapper.find("[aria-label='Add tag']").exists()).toBe(false);
   });
 
-  it("stays quiet when the clipboard refuses", async () => {
-    vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText: vi.fn().mockRejectedValue(new Error("denied")) } });
-    try {
-      const wrapper = mountHeader({ directory } as Partial<HeaderProps>);
-      await wrapper.get("[data-testid='session-copy-directory']").trigger("click");
-      await flushPromises();
-      expect(wrapper.find(".session-detail-header__copied").exists()).toBe(false);
-    } finally {
-      vi.unstubAllGlobals();
-    }
+  it("shows tags as pills after the title, and removes one with its ×", async () => {
+    apiFetch.mockResolvedValue(new Response(null, { status: 204 }));
+    useSessionsStore().setSessions([{ workspaceId: "ws-1", session: { id: "session-1", title: "t", time: { created: 1, updated: 1 }, tags: ["frontend", "mock-api"] } } as unknown as SessionListItem]);
+    const wrapper = mountHeader({ tags: ["frontend", "mock-api"] } as Partial<HeaderProps>);
+
+    expect(wrapper.get(".session-detail-header__tags-row").text()).toContain("frontend");
+    await wrapper.get("[aria-label='Remove tag frontend']").trigger("click");
+    await flushPromises();
+
+    expect(apiFetch).toHaveBeenCalledWith("/api/sessions/session-1/tags", expect.objectContaining({ body: JSON.stringify({ tags: ["mock-api"] }) }));
+  });
+
+  it("opens the tag input when 'Add tag…' is asked for this session, and for one opened later", async () => {
+    // Headers from earlier tests are still mounted; this id is nobody else's.
+    const other = mountHeader({ id: "session-other" });
+    requestAddTag("session-tag");
+    await flushPromises();
+    expect(other.find("[data-testid='tag-input']").exists()).toBe(false);
+
+    const wrapper = mountHeader({ id: "session-tag" });
+    await flushPromises();
+    expect(wrapper.find("[data-testid='tag-input']").exists()).toBe(true);
+    expect(useTagRequest().requested.value).toBeNull();
+    clearRequest();
+  });
+
+  it("drops the 'not running' banner but keeps the lost-connection one", () => {
+    expect(mountHeader({ lifecycleStatus: "stopped" }).find("[data-testid='session-stopped-banner']").exists()).toBe(false);
+    expect(mountHeader({ lifecycleStatus: "completed" }).find("[data-testid='session-stopped-banner']").exists()).toBe(false);
+    expect(mountHeader({ lifecycleStatus: "disconnected" }).get("[data-testid='session-stopped-banner']").text()).toContain("Connection to this session was lost");
   });
 });
 

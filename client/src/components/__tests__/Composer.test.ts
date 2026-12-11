@@ -1282,7 +1282,7 @@ describe("Composer attach any file", () => {
     await wrapper.get("[data-testid='prompt-send-button']").trigger("click");
     await flushPromises();
 
-    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    const [url, init] = fetchMock.mock.calls.find(([url]) => String(url).includes("/attachments")) as unknown as [string, RequestInit];
     expect(url).toContain("/api/sessions/session-1/attachments?name=build-output.log");
     expect(init.method).toBe("POST");
     expect(promptTexts()).toEqual([
@@ -1542,8 +1542,8 @@ describe("Composer big paste", () => {
     await wrapper.get("[data-testid='prompt-send-button']").trigger("click");
     await flushPromises();
 
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect((fetchMock.mock.calls[0] as unknown as [string])[0]).toContain("name=pasted-text.txt");
+    expect(fetchMock.mock.calls.filter(([url]) => String(url).includes("/attachments"))).toHaveLength(1);
+    expect((fetchMock.mock.calls.find(([url]) => String(url).includes("/attachments")) as unknown as [string])[0]).toContain("name=pasted-text.txt");
     expect(promptTexts()).toEqual([
       "Look\n\nnotes.txt:\n````\na `tick` and ```fence```\n````\n\nAttached: .weave/attachments/3f9a2c1d/pasted-text.txt (40 lines, 2 KB)\nRead it as needed.",
     ]);
@@ -1560,7 +1560,7 @@ describe("Composer big paste", () => {
     await wrapper.get("[data-testid='prompt-send-button']").trigger("click");
     await flushPromises();
 
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls.filter(([url]) => String(url).includes("/attachments"))).toHaveLength(1);
   });
 });
 

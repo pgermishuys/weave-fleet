@@ -3,6 +3,7 @@ import { computed, nextTick, shallowRef, useTemplateRef } from "vue";
 import StatusGlyph from "./StatusGlyph.vue";
 import ProgressRing from "./ProgressRing.vue";
 import { useRouter } from "@tanstack/vue-router";
+import { requestAddTag } from "@/composables/use-tag-request";
 import {
   Archive,
   ArchiveRestore,
@@ -24,6 +25,7 @@ import {
   Repeat,
   SquareTerminal,
   Sparkles,
+  Tag,
   Trash2,
 } from "lucide-vue-next";
 import {
@@ -595,6 +597,12 @@ async function handleCopySessionId(): Promise<void> {
   }
 }
 
+/** Opens the session if it isn't open, where its header takes the tag input. */
+function handleAddTag(): void {
+  requestAddTag(sessionId.value);
+  if (!props.active) emit("select", props.session);
+}
+
 async function handleClearAttachments(): Promise<void> {
   isContextMenuOpen.value = false;
   await confirmAction({
@@ -892,6 +900,15 @@ function removeSessionFromStore(): void {
           <Pencil class="size-3.5" />
           Rename
           <ContextMenuShortcut>F2</ContextMenuShortcut>
+        </ContextMenuItem>
+
+        <ContextMenuItem
+          :disabled="isAnyActionPending"
+          data-testid="session-context-add-tag"
+          @select="handleAddTag"
+        >
+          <Tag class="size-3.5" />
+          Add tag…
         </ContextMenuItem>
 
         <ContextMenuItem
