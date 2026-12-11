@@ -19,7 +19,6 @@ import CenterContent from "@/components/layout/CenterContent.vue";
 import ContextPanel from "@/components/layout/ContextPanel.vue";
 import { useContextPanel, useStaleRailRedirect } from "@/composables/use-context-panel";
 import IconRail from "@/components/layout/IconRail.vue";
-import StatusBar from "@/components/layout/StatusBar.vue";
 import SessionsV2RightPanel from "@/components/sessions/SessionsV2RightPanel.vue";
 import ArchiveUndoToast from "@/components/sessions/ArchiveUndoToast.vue";
 import NoticeCard from "@/components/notices/NoticeCard.vue";
@@ -434,9 +433,6 @@ function onGutterPointerDown(e: PointerEvent): void {
         </template>
       </div>
     </div>
-
-    <!-- A phone has no room for it; what it showed lives in the session's ⋯ menu. -->
-    <StatusBar v-if="!isMobileNav" />
 
     <CommandPalette />
     <MachineScope

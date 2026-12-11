@@ -78,7 +78,7 @@ watch(open, (isOpen) => {
   }
 });
 
-// Leaving the session while typing in its terminal mustn't leave the status bar saying it has the keyboard.
+// Leaving the session while typing in its terminal mustn't leave the terminal marked as holding the keyboard.
 onBeforeUnmount(() => {
   if (focused.value) store.setFocused(false);
 });

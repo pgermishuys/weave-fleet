@@ -255,7 +255,7 @@ declare module "fleet-mods" {
     readonly isWorking: boolean;
   }
 
-  /** A chip at the end of the status bar, for the session on screen. Inline elements only. */
+  /** A chip at the left of the row under the composer, for the session on screen. Inline elements only. */
   export type StatusChipProps = Readonly<Record<string, never>>;
 
   /** A pane the mod opened with `$.ui.open`, in the session's content panel: a tab on desktop (the phone's sheet is planned). */

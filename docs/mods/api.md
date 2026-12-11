@@ -176,7 +176,7 @@ Claude Code.
 | `ToolUse` | On a tool row's line, after Fleet's label, desktop and phone. Inline elements only. | The tool call id | [Tool row props](#tool-row-props) |
 | `ToolResult` | The body a tool row shows when opened, in place of Fleet's. | The tool call id | [Tool row props](#tool-row-props) |
 | `ComposerBand` | A band above the composer (desktop: between the background strip and the queued messages; phone: above the phone composer). Shared by every mod. | The session id | `isWorking` |
-| `StatusChip` | A chip at the end of the status bar, for the session on screen. Inline elements only. Nothing when no session is on screen. | The session id | none |
+| `StatusChip` | A chip at the left of the row under the composer, for the session on screen. Inline elements only. Nothing when no session is on screen. | The session id | none |
 | `Pane` | A pane the mod opened with `$.ui.open` or declared in `mod.json`: a tab next to Changes and Files in the session's content panel on desktop, a sheet from the session menu on the phone | The pane's id | `title` |
 
 `next(e)` at a site resolves to what the rest of the chain draws: another mod's tree, or `{ type: "Fleet" }`, which is

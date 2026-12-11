@@ -6,7 +6,6 @@ import { describe, expect, it } from "vitest";
 const SHELL_FILES = [
   "layout/IconRail.vue",
   "layout/RailButton.vue",
-  "layout/StatusBar.vue",
   "layout/ContextPanel.vue",
   "layout/CenterContent.vue",
   "layout/RightPanelTabs.vue",

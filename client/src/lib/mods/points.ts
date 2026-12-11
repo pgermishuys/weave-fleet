@@ -47,7 +47,7 @@ export const composerBands = defineContributionPoint<ComposerBandView>({
   idOf: (view) => view.sessionId,
 });
 
-/** A chip at the end of the status bar, shown only while its session is on screen. */
+/** A chip at the left of the row under the composer, shown only while its session is on screen. */
 export interface StatusChipView extends ModTreeView {
   sessionId: string;
 }

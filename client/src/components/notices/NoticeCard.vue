@@ -5,9 +5,9 @@ import { CircleArrowUp, X } from "lucide-vue-next";
 import { NOTICE_HOLD_MS, NOTICE_STARTUP_QUIET_MS, NOTICE_TYPING_QUIET_MS, useNoticesStore } from "@/stores/notices";
 
 const WAIT_POLL_MS = 500;
-/** Where the card sits, from the bottom-right corner: just above the status bar. */
+/** Where the card sits, from the bottom-right corner of the window. */
 const CARD_RIGHT_PX = 12;
-const CARD_BOTTOM_PX = 40;
+const CARD_BOTTOM_PX = 16;
 /** The gap left above a composer the card lifts over. */
 const CARD_LIFT_GAP_PX = 8;
 
@@ -393,7 +393,7 @@ onUnmounted(() => {
 
 <style scoped>
 /*
- * Bottom-right, above the status bar, where it settles into its chip. place() lifts it above a composer it would
+ * Bottom-right, where it settles into its chip. place() lifts it above a composer it would
  * cover, so it never sits over the text or Send.
  */
 .notice {

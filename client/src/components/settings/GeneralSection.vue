@@ -272,11 +272,11 @@ async function toggleBoardFeature(): Promise<void> {
 
     <SettingGroup
       id="rail"
-      title="Rail and status bar"
+      title="Rail and session list"
     >
       <SettingRow
         id="usage-chip"
-        title="Show usage in the status bar"
+        title="Show usage in the session list"
         summary="The tightest provider limit, grey until 80%."
       >
         <template #more>
@@ -286,7 +286,7 @@ async function toggleBoardFeature(): Promise<void> {
           <SettingSwitch
             :checked="usageChip.enabled.value"
             :disabled="preferencesStore.isLoading || usageChip.saving.value"
-            aria-label="Show usage in the status bar"
+            aria-label="Show usage in the session list"
             data-testid="usage-limits-chip-switch"
             @click="usageChip.toggle"
           />

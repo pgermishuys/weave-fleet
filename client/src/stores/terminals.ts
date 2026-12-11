@@ -50,7 +50,7 @@ export const useTerminalsStore = defineStore("terminals", () => {
   const loadedSessions = ref<string[]>([]);
   const openSessions = ref<string[]>(readOpenSessions());
   const height = ref(readHeight());
-  /** True while a terminal has the keyboard, so the status bar can say so. */
+  /** True while a terminal has the keyboard, so the shortcuts that would leave it can be told apart. */
   const focused = ref(false);
 
   function entry(sessionId: string): SessionTerminals {

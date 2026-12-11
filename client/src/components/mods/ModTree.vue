@@ -8,7 +8,7 @@ import { validateModTree } from "@/lib/mods/validate";
 /**
  * A tree a mod drew, drawn with Fleet's own components in Fleet's theme. The tree is checked first: an invalid one draws
  * as if the mod weren't there (the `fleet` slot alone) and says why, once. A `Fleet` node in a valid tree draws the slot
- * in place. At the inline sites (a tool row's line, the status bar) the root is one compact inline row.
+ * in place. At the inline sites (a tool row's line, the composer's under-row) the root is one compact inline row.
  */
 const props = defineProps<{
   /** A `ModWireElement` or `null`, as it arrived. */
@@ -69,7 +69,7 @@ provide(MOD_TREE, {
   overflow-wrap: anywhere;
 }
 
-/* One compact row: it sits on a 30 px tool row and in the status bar. */
+/* One compact row: it sits on a 30 px tool row and in the composer's under-row. */
 .mod-tree--inline {
   display: inline-flex;
   align-items: center;

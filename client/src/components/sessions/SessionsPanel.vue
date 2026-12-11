@@ -30,6 +30,7 @@ import { useWorkspaceUiStore } from "@/stores/workspace-ui";
 import { useSettingsNav } from "@/composables/use-settings-nav";
 import { useMachinesStore, type MachineEntry } from "@/stores/machines";
 
+import SessionListFootChips from "@/components/sessions/SessionListFootChips.vue";
 import { Button } from "@/components/ui/button";
 import MachineHeader from "./MachineHeader.vue";
 import MachineSessionsGroup from "./MachineSessionsGroup.vue";
@@ -894,10 +895,11 @@ function handleCompleteDropZoneDrop(event: DragEvent): void {
     </div>
 
     <div
-      v-else-if="!isArchivedView"
+      v-else
       class="panel-footer"
     >
       <button
+        v-if="!isArchivedView"
         type="button"
         class="panel-footer__link"
         data-testid="sessions-show-archived"
@@ -906,6 +908,7 @@ function handleCompleteDropZoneDrop(event: DragEvent): void {
         <Archive aria-hidden="true" />
         Archived
       </button>
+      <SessionListFootChips />
     </div>
 
     <!-- Screen reader live region for drag-and-drop announcements -->
@@ -966,6 +969,10 @@ function handleCompleteDropZoneDrop(event: DragEvent): void {
   flex-shrink: 0;
   padding: 6px 8px 8px;
   border-top: 1px solid var(--border);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
 }
 
 .panel-footer__link {

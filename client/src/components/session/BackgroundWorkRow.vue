@@ -37,7 +37,7 @@ defineOptions({
 });
 
 /**
- * One piece of work in the background strip (and the status bar's list): kind, what it is, how long it has run, and
+ * One piece of work in the background strip (and the session list footer's list): kind, what it is, how long it has run, and
  * what can be done with it. Only what the harness offers shows: Output when its output can be read, Open when it runs
  * in a session of its own, Events for a monitor, Stop when it can be stopped on its own. A subagent with no session of
  * its own (Pi's subagent extension runs them inside the tool call) has Details instead of Open.
