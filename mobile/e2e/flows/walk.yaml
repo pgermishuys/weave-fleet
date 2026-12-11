@@ -175,8 +175,8 @@ appId: io.tryweave.fleet
 - assertNotVisible: "That's every step, run ${RUN}."
 - takeScreenshot: 08a-kept-place
 
-# A page shown since the phone last opened this session's Canvas: back in the project, its row says so.
-# By id: with the keyboard up, Android's own "Back" (the keyboard's collapse key) matches the text too.
+# Back in the project. The walk opened the page it was shown, so its row has no new page: a page stays new until
+# it's opened itself (pages-seen.test.ts counts the rest). By id: with the keyboard up, Android's own "Back" (the keyboard's collapse key) matches the text too.
 # Tap until the list is up: a tap that lands while the dock or keyboard is still moving is dropped (the run that
 # failed here sat on the conversation with the keyboard up), and waiting longer for the row can't recover from that.
 - retry:
@@ -189,9 +189,10 @@ appId: io.tryweave.fleet
             id: "project-back"
           timeout: 10000
 - extendedWaitUntil:
-    visible: ".*Fix pagination off-by-one.*1 new page.*"
+    visible: ".*Fix pagination off-by-one.*"
     timeout: 30000
-- takeScreenshot: 08b-new-pages
+- assertNotVisible: ".*Fix pagination off-by-one.*new page.*"
+- takeScreenshot: 08b-project
 # Opening a session shows its newest message, with no scrolling: the end of that reply, and not its start.
 - tapOn: ".*Fix pagination off-by-one.*"
 - extendedWaitUntil:
@@ -238,11 +239,9 @@ appId: io.tryweave.fleet
           visible:
             id: "project-back"
           timeout: 10000
-# Canvas was opened: nothing on the row is new any more.
 - extendedWaitUntil:
     visible: ".*Fix pagination off-by-one.*"
     timeout: 30000
-- assertNotVisible: ".*Fix pagination off-by-one.*new page.*"
 - tapOn:
     id: "project-back"
 - extendedWaitUntil:
