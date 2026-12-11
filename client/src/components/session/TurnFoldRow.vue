@@ -48,8 +48,14 @@ const details = computed(() => summaryParts(props.turn.summary).join(" · "));
       class="turn-fold__diff"
       data-testid="turn-fold-diff"
     >
-      <span class="turn-fold__adds">+{{ formatCount(turn.summary.additions ?? 0) }}</span>
-      <span class="turn-fold__removes">−{{ formatCount(turn.summary.deletions ?? 0) }}</span>
+      <span
+        v-if="turn.summary.additions"
+        class="turn-fold__adds"
+      >+{{ formatCount(turn.summary.additions ?? 0) }}</span>
+      <span
+        v-if="turn.summary.deletions"
+        class="turn-fold__removes"
+      >−{{ formatCount(turn.summary.deletions ?? 0) }}</span>
     </span>
     <Check
       v-if="turn.summary.outcome === 'done'"
