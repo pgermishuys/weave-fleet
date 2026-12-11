@@ -24,4 +24,12 @@ describe("TurnFoldRow", () => {
     const without = mount(TurnFoldRow, { props: { turn, open: false } });
     expect(without.find("[data-testid='turn-fold-diff']").exists()).toBe(false);
   });
+
+  it("leaves out a side that is zero", () => {
+    const only = (additions: number, deletions: number) =>
+      mount(TurnFoldRow, { props: { turn: { ...turn, summary: { ...turn.summary, additions, deletions } }, open: false } }).get("[data-testid='turn-fold-diff']").text();
+    expect(only(2, 0)).toBe("+2");
+    expect(only(0, 3)).toBe("−3");
+    expect(only(38, 2)).toBe("+38−2");
+  });
 });
