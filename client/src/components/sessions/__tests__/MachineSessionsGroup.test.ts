@@ -116,7 +116,7 @@ describe("MachineSessionsGroup", () => {
 
     expect(groupNames(view)).toEqual(["Pinned", "Lighthouse", "Garden", "Products", "Scratch"]);
     expect(rowIds(view)).toEqual(["pin-1", "lh-1", "garden-1", "scratch-1"]);
-    expect(view.get("[data-testid='machine-header']").text()).toContain("4");
+    expect(view.get("[data-testid='machine-header']").text()).not.toMatch(/\d/);
   });
 
   it("puts forks and started sessions under the top-level session they came from, and counts what runs", () => {

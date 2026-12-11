@@ -28,10 +28,9 @@ const props = withDefaults(defineProps<{
   why?: MachineDiagnosis | null;
   /** Collapsible groups show a chevron and report their state. */
   expanded?: boolean | null;
-  count?: number | null;
   /** Right-click offers New session and New project (and Work here on a machine that isn't live). */
   menu?: boolean;
-}>(), { live: false, unreachable: false, note: null, why: null, expanded: null, count: null, menu: false });
+}>(), { live: false, unreachable: false, note: null, why: null, expanded: null, menu: false });
 
 const emit = defineEmits<{ toggle: []; newSession: []; newProject: []; workHere: [] }>();
 
@@ -57,16 +56,19 @@ const tag = computed(() => (props.expanded === null || props.expanded === undefi
         :data-machine-live="live ? 'true' : undefined"
         @click="tag === 'button' && emit('toggle')"
       >
-        <ChevronDown
-          v-if="tag === 'button'"
-          class="machine-header__chevron"
-          aria-hidden="true"
-        />
         <span
-          class="machine-header__dot"
-          :class="{ 'machine-header__dot--down': unreachable }"
+          class="machine-header__lead"
           aria-hidden="true"
-        />
+        >
+          <Monitor
+            class="machine-header__icon"
+            :class="{ 'machine-header__icon--down': unreachable }"
+          />
+          <ChevronDown
+            v-if="tag === 'button'"
+            class="machine-header__chevron"
+          />
+        </span>
         <span class="machine-header__name">{{ name }}</span>
         <TooltipProvider
           v-if="note && why"
@@ -96,10 +98,6 @@ const tag = computed(() => (props.expanded === null || props.expanded === undefi
           :class="{ 'machine-header__note--down': unreachable }"
           data-testid="machine-header-note"
         >{{ note }}</span>
-        <span
-          v-else-if="count !== null && count !== undefined"
-          class="machine-header__note"
-        >{{ count }}</span>
       </component>
     </ContextMenuTrigger>
 
@@ -168,14 +166,8 @@ const tag = computed(() => (props.expanded === null || props.expanded === undefi
   font: inherit;
 }
 
-/* The live machine has no chevron; indent it so every machine's dot sits on one line. */
-.machine-header:not(.machine-header--button) {
-  padding-left: 23px;
-}
-
 .machine-header--button {
   cursor: pointer;
-  padding-left: 4px;
   transition: background var(--transition);
 }
 
@@ -207,28 +199,52 @@ const tag = computed(() => (props.expanded === null || props.expanded === undefi
   outline-offset: -2px;
 }
 
-.machine-header__chevron {
-  width: 12px;
-  height: 12px;
+/* A machine leads with its icon (red while it can't be reached); hovering or focusing the heading swaps it for the chevron. */
+.machine-header__lead {
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
   flex-shrink: 0;
-  color: color-mix(in srgb, var(--muted) 70%, transparent);
-  transition: transform var(--transition);
+}
+
+.machine-header__icon,
+.machine-header__chevron {
+  grid-area: 1 / 1;
+  width: 14px;
+  height: 14px;
+  color: var(--muted);
+}
+
+.machine-header__icon--down {
+  color: var(--error);
+}
+
+.machine-header__chevron {
+  opacity: 0;
+  transition: transform var(--transition), opacity var(--transition);
 }
 
 .machine-header--collapsed .machine-header__chevron {
   transform: rotate(-90deg);
 }
 
-.machine-header__dot {
-  width: 7px;
-  height: 7px;
-  flex-shrink: 0;
-  border-radius: 50%;
-  background: var(--running);
+.machine-header--button:focus-visible .machine-header__icon {
+  opacity: 0;
 }
 
-.machine-header__dot--down {
-  background: var(--error);
+.machine-header--button:focus-visible .machine-header__chevron {
+  opacity: 1;
+}
+
+@media (hover: hover) {
+  .machine-header--button:hover .machine-header__icon {
+    opacity: 0;
+  }
+
+  .machine-header--button:hover .machine-header__chevron {
+    opacity: 1;
+  }
 }
 
 .machine-header__name {

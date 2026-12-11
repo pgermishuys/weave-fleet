@@ -153,9 +153,6 @@ const listedMachines = computed(() => (showMachines.value ? machineEntries.value
 // Folding the live machine hides its whole tree; without other machines there's no heading to fold it with.
 const liveMachineExpanded = computed(() => !showMachines.value || !sidebarStore.isGroupCollapsed(machineGroupKey(machines.liveKey)));
 
-const liveSessionCount = computed(() => filteredProjectGroups.value.reduce((total, group) => total + group.sessionCount, 0)
-  + filteredPinnedSessions.value.length);
-
 function handleToggleLiveMachine(): void {
   sidebarStore.toggleGroupCollapsed(machineGroupKey(machines.liveKey));
 }
@@ -798,6 +795,7 @@ function handleCompleteDropZoneDrop(event: DragEvent): void {
         </Button>
 
         <Button
+          v-if="!treeMode"
           variant="ghost"
           size="sm"
           class="panel-action-button panel-action-button--icon"
@@ -847,7 +845,6 @@ function handleCompleteDropZoneDrop(event: DragEvent): void {
             live
             :unreachable="!machines.liveReachable"
             :note="machines.liveReachable ? null : 'unreachable'"
-            :count="liveSessionCount"
             :expanded="liveMachineExpanded"
             menu
             @toggle="handleToggleLiveMachine"
@@ -915,6 +912,20 @@ function handleCompleteDropZoneDrop(event: DragEvent): void {
                 compact
                 @retry="tree.loadProjects()"
               />
+              <div class="sessions-label">
+                <span class="sessions-label__text">Projects</span>
+                <Button
+                  variant="toolbar-icon"
+                  size="toolbar"
+                  class="sessions-label__action"
+                  aria-label="New project"
+                  title="New project"
+                  data-testid="projects-new"
+                  @click="handleNewProject"
+                >
+                  <Plus aria-hidden="true" />
+                </Button>
+              </div>
               <ProjectList
                 :projects="treeProjects"
                 :selected="pickedKey"
@@ -922,6 +933,8 @@ function handleCompleteDropZoneDrop(event: DragEvent): void {
                 :dragging="activeSessionDrag !== null && isSessionDragUnderway"
                 @select="handlePickProject"
                 @drop-session="handleDropOnProject"
+                @new-session="handleProjectSessionCreate"
+                @changed="handleProjectChanged"
               />
             </template>
 
@@ -1461,7 +1474,9 @@ function handleCompleteDropZoneDrop(event: DragEvent): void {
   scrollbar-width: thin;
 }
 
+/* The divider is the 1px line; it resizes like the other gutters and shows its grip only on hover or focus. */
 .sessions-split {
+  position: relative;
   flex-shrink: 0;
   height: 9px;
   margin: 2px -8px 0;
@@ -1477,13 +1492,30 @@ function handleCompleteDropZoneDrop(event: DragEvent): void {
   width: 28px;
   height: 3px;
   border-radius: 50%;
-  background: color-mix(in srgb, var(--muted) 45%, transparent);
-  transition: background var(--transition);
+  background: var(--muted);
+  opacity: 0;
+  transition: opacity var(--transition);
 }
 
 .sessions-split:hover::after,
 .sessions-split:focus-visible::after {
-  background: var(--accent);
+  opacity: 1;
+}
+
+.sessions-split:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+/* A quiet section label above the project list, with its + on the right. */
+.sessions-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 28px;
+  padding: 0 4px 0 8px;
+  color: var(--muted);
+  font-size: 0.85714rem;
 }
 
 .sessions-tree {

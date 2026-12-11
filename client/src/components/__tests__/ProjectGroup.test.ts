@@ -422,7 +422,7 @@ describe("ProjectGroup", () => {
       const wrapper = mountPinned([pinnedItem("a", 1)], "");
 
       expect(wrapper.get("[data-testid='pinned-header']").text()).toContain("Pinned");
-      expect(wrapper.find(".project-title__pin").exists()).toBe(true);
+      expect(wrapper.find(".project-lead__icon").exists()).toBe(true);
     });
 
     it("shows a line where a dragged session will go, and pins it there", async () => {
@@ -537,7 +537,17 @@ describe("ProjectGroup", () => {
       expect(wrapper.emitted("needChildren")).toBeUndefined();
     });
 
-    it("offers Load more while the project has older sessions", async () => {
+    it("labels the tree \"Sessions · name\" and leaves the total out", () => {
+      const wrapper = mountProjectGroup({ fixed: true, project: project([tracks]) });
+      const header = wrapper.get("button.project-header");
+      expect(header.text()).toBe(`Sessions · ${createProjectGroup().name}`);
+      expect(header.text()).not.toContain("12");
+    });
+
+    it("offers Show older while the project has older sessions", async () => {
+      const probe = mountProjectGroup({ fixed: true, project: project([tracks]), hasMore: true });
+      expect(probe.get("[data-testid='project-load-more']").text()).toBe("Show older");
+      probe.unmount();
       const wrapper = mountProjectGroup({ fixed: true, project: project([tracks]), hasMore: true });
       await wrapper.get("[data-testid='project-load-more']").trigger("click");
       expect(wrapper.emitted("loadMore")).toHaveLength(1);

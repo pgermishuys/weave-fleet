@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatCount } from "@/lib/format";
 import { computed, nextTick, shallowRef, useTemplateRef } from "vue";
 import StatusGlyph from "./StatusGlyph.vue";
 import ProgressRing from "./ProgressRing.vue";
@@ -95,6 +96,8 @@ interface Props {
   /** Whether it has children nested under it, and whether they show. */
   hasChildren?: boolean;
   childrenExpanded?: boolean;
+  /** What's under it, from the session tree: while it's folded, the slot says what waits on you or runs below. */
+  rollup?: { childCount: number; liveCount: number; waitingCount: number };
   /**
    * On a machine that isn't live: the machine's name. The row opens the session there in place, and renaming, pinning,
    * archiving, moving, dragging and picking it act on that machine (the one its group provides). "Open in" isn't
@@ -218,13 +221,26 @@ const mark = computed<"live" | "waiting" | "failed" | "cut" | "unread" | null>((
  * The one slot on the right, only when something needs saying: a pull request that needs attention, else progress
  * while it works, else an open pull request as a quiet number, else the way a nested session came from its parent.
  */
-const slot = computed<"pr-attention" | "progress" | "pr" | "kind" | null>(() => {
+const slot = computed<"rollup-waiting" | "pr-attention" | "progress" | "rollup-running" | "pr" | "rollup-count" | "kind" | null>(() => {
   const pr = prBadge.value;
+  const below = folded.value ? props.rollup : undefined;
+  if (below && below.waitingCount > 0) return "rollup-waiting";
   if (pr?.attention) return "pr-attention";
   if (progress.value) return "progress";
+  if (below && below.liveCount > 0) return "rollup-running";
   if (pr && (pr.state === "open" || pr.state === "draft" || pr.state === "blocked")) return "pr";
+  if (below && below.childCount > 0) return "rollup-count";
   if (props.kindLabel) return "kind";
   return null;
+});
+/** A parent with its children folded away. */
+const folded = computed(() => Boolean(props.hasChildren) && !props.childrenExpanded);
+const rollupLabel = computed(() => {
+  const r = props.rollup;
+  if (!r) return "";
+  if (slot.value === "rollup-waiting") return `${formatCount(r.waitingCount)} waiting on you`;
+  if (slot.value === "rollup-running") return `${formatCount(r.liveCount)} running`;
+  return `${formatCount(r.childCount)} started from it`;
 });
 /** What the row left out, with the full title: its tooltip (ages in the user's own format). */
 const rowTooltip = computed(() => {
@@ -800,7 +816,10 @@ function removeSessionFromStore(): void {
             </span>
 
             <span class="session-copy">
-              <span class="session-title" dir="auto">{{ displayTitle }}</span>
+              <span
+                class="session-title"
+                dir="auto"
+              >{{ displayTitle }}</span>
             </span>
 
             <span
@@ -808,7 +827,26 @@ function removeSessionFromStore(): void {
               :data-slot="slot ?? undefined"
             >
               <span
-                v-if="slot === 'pr-attention' || slot === 'pr'"
+                v-if="rollup && (slot === 'rollup-waiting' || slot === 'rollup-running' || slot === 'rollup-count')"
+                class="session-rollup"
+                :class="`session-rollup--${slot.slice(7)}`"
+                data-testid="session-rollup"
+              >
+                <MessageCircleQuestion
+                  v-if="slot === 'rollup-waiting'"
+                  aria-hidden="true"
+                />
+                <StatusGlyph
+                  v-else-if="slot === 'rollup-running'"
+                  status="active"
+                  :label="rollupLabel"
+                  aria-hidden="true"
+                />
+                <span aria-hidden="true">{{ formatCount(slot === 'rollup-waiting' ? rollup.waitingCount : slot === 'rollup-running' ? rollup.liveCount : rollup.childCount) }}</span>
+                <span class="sr-only">{{ rollupLabel }}</span>
+              </span>
+              <span
+                v-else-if="slot === 'pr-attention' || slot === 'pr'"
                 class="session-slot__pr"
                 :class="{ 'session-slot__pr--attention': slot === 'pr-attention' }"
                 :data-pr-state="prBadge?.state"
@@ -1369,6 +1407,31 @@ function removeSessionFromStore(): void {
   color: color-mix(in srgb, var(--text) var(--row-meta), transparent);
 }
 
+/* A folded parent: what waits on you below it first, else what runs, else how many it started. */
+.session-rollup {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.session-rollup svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* Same recipe as the rest of a row's text, so it keeps 4.5:1 in every theme (theme-contrast.test.ts). */
+.session-rollup--waiting {
+  color: color-mix(in srgb, var(--status-waiting) var(--row-waiting), var(--text));
+}
+
+.session-rollup--running {
+  color: color-mix(in srgb, var(--running) var(--row-running), var(--text));
+}
+
+.session-rollup--count {
+  color: color-mix(in srgb, var(--text) var(--row-meta), transparent);
+}
+
 .session-slot__pr svg {
   width: 12px;
   height: 12px;
@@ -1399,6 +1462,25 @@ function removeSessionFromStore(): void {
   border-radius: 4px;
   /* Lineage (lines, kind labels, this caret) is always muted, on hover too (decided 17 October 2026, #573). */
   color: var(--muted);
+  /* It shows on hover or focus; a touch screen has no hover, so it stays. */
+  opacity: 0;
+  transition: opacity var(--transition);
+}
+
+.session-item:focus-visible .session-caret {
+  opacity: 1;
+}
+
+@media (hover: hover) {
+  .session-item:hover .session-caret {
+    opacity: 1;
+  }
+}
+
+@media (hover: none) {
+  .session-caret {
+    opacity: 1;
+  }
 }
 
 /* A top-level row with nothing under it keeps the caret's place, so every title in a project lines up. */
