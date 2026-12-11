@@ -65,6 +65,15 @@ const resolved = computed(() => props.link.enrichmentStatus === "resolved");
 const isOpen = computed(() => facts.value.state === "open");
 const changesBy = computed(() => reviewers.value.filter((r) => r.state === "CHANGES_REQUESTED").map((r) => r.login));
 
+// The checks as an icon and a count: what is failing, else what is still running.
+const compactChecks = computed(() => {
+  const counts = facts.value.checkCounts;
+  if (!isOpen.value || !counts) return null;
+  if (counts.failing > 0) return { state: "failure" as const, count: counts.failing };
+  if (counts.pending > 0) return { state: "pending" as const, count: counts.pending };
+  return null;
+});
+
 const description = computed(() => `Pull request #${number.value}: ${title.value}. ${words.value}`);
 
 function stringMeta(key: string): string | null {
@@ -132,12 +141,25 @@ function runState(run: CheckRun) {
           v-if="resolved"
           class="pr-pill-trigger__words"
         >
-          <CheckIcon
-            v-if="isOpen && facts.checks !== 'none'"
-            :state="facts.checks === 'failing' ? 'failure' : facts.checks === 'pending' ? 'pending' : 'success'"
-            :size="12"
-          />
-          {{ words }}
+          <span class="pr-pill-trigger__full">
+            <CheckIcon
+              v-if="isOpen && facts.checks !== 'none'"
+              :state="facts.checks === 'failing' ? 'failure' : facts.checks === 'pending' ? 'pending' : 'success'"
+              :size="12"
+            />
+            {{ words }}
+          </span>
+          <!-- In a narrow header the words give way to the check icon and its count; the tooltip keeps the words. -->
+          <span
+            v-if="compactChecks"
+            class="pr-pill-trigger__count"
+            aria-hidden="true"
+          >
+            <CheckIcon
+              :state="compactChecks.state"
+              :size="12"
+            />{{ compactChecks.count }}
+          </span>
           <ChevronDown
             :size="12"
             aria-hidden="true"
@@ -477,6 +499,33 @@ function runState(run: CheckRun) {
   overflow: hidden;
   padding: 0 8px;
   text-overflow: ellipsis;
+}
+
+.pr-pill-trigger__full {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pr-pill-trigger__count {
+  display: none;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-mono-stack);
+  font-size: 11.5px;
+}
+
+/* The title comes first: as the header narrows the checks give way to an icon and a count, then the words go. */
+@container session-detail-header (max-width: 53rem) {
+  .pr-pill-trigger__full { display: none; }
+  .pr-pill-trigger__count { display: inline-flex; }
+}
+
+@container session-detail-header (max-width: 40rem) {
+  .pr-pill-trigger__words { display: none; }
 }
 
 .pr-popover__head {

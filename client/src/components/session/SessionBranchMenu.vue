@@ -76,6 +76,7 @@ function openFolder(): void {
         class="session-branch-button"
         data-testid="session-branch"
         :title="props.branch ? `Branch ${props.branch}` : props.directory ?? undefined"
+        :aria-label="`${props.branch ? 'Branch' : 'Folder'} ${buttonLabel}`"
       >
         <GitBranch
           class="size-3.5 shrink-0 text-muted"
@@ -160,6 +161,13 @@ function openFolder(): void {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* The title comes first: in a narrow header the button is its icon and chevron (the tooltip has the name). */
+@container session-detail-header (max-width: 34rem) {
+  .session-branch-button__name {
+    display: none;
+  }
 }
 
 .session-branch-label {

@@ -68,6 +68,10 @@ describe("SessionContextChips", () => {
     expect(pill.attributes("data-pr")).toBe("blocked");
     expect(pill.text()).toContain("#187");
     expect(pill.text()).toContain("1 failing · 2 threads");
+    // A narrow header swaps the words for the check icon and its count; the tooltip keeps the words.
+    expect(pill.get(".pr-pill-trigger__count").text()).toBe("1");
+    expect(pill.get(".pr-pill-trigger__count").attributes("aria-hidden")).toBe("true");
+    expect(pill.attributes("title")).toContain("1 failing · 2 threads");
     expect(wrapper.find('[data-testid="context-chip-9"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="context-chip-7"]').exists()).toBe(false);
   });

@@ -300,6 +300,21 @@ describe("SessionDetailHeader one line", () => {
     clearRequest();
   });
 
+  it("keeps the tag input open when a closing menu blurs it right after it opens", async () => {
+    const wrapper = mount(SessionDetailHeader, {
+      props: { id: "session-blur", title: "t", activityStatus: "idle", lifecycleStatus: "running" },
+      global: { stubs: { SessionContextChips: true, SessionBranchMenu: true } },
+      attachTo: document.body,
+    });
+    requestAddTag("session-blur");
+    await flushPromises();
+    const input = wrapper.get("[data-testid='tag-input']");
+    await input.trigger("blur");
+    await flushPromises();
+    expect(wrapper.find("[data-testid='tag-input']").exists()).toBe(true);
+    wrapper.unmount();
+  });
+
   it("drops the 'not running' banner but keeps the lost-connection one", () => {
     expect(mountHeader({ lifecycleStatus: "stopped" }).find("[data-testid='session-stopped-banner']").exists()).toBe(false);
     expect(mountHeader({ lifecycleStatus: "completed" }).find("[data-testid='session-stopped-banner']").exists()).toBe(false);
