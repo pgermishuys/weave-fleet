@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import type { DomainEvent } from "@fleet/lib/domain-events";
-import type { SessionSnapshot } from "@fleet/lib/session-snapshot";
+import type { DomainEvent, MessageLifecyclePayload } from "@fleet/lib/domain-events";
+import type { SessionHistoryPage, SessionSnapshot } from "@fleet/lib/session-snapshot";
 import { Resource } from "./resource";
 import { SessionStore, type SessionApi, type SessionHub } from "./session-store";
 import type { TerminalSummary } from "./terminal-core";
@@ -60,7 +60,7 @@ describe("Resource", () => {
   });
 });
 
-function setup(terminals: TerminalSummary[] = []) {
+function setup(terminals: TerminalSummary[] = [], history: Record<string, SessionHistoryPage | null> = {}) {
   let onSnapshot: ((s: SessionSnapshot) => void) | null = null;
   let onEvent: ((e: DomainEvent) => void) | null = null;
   let subscriptions = 0;
@@ -71,6 +71,7 @@ function setup(terminals: TerminalSummary[] = []) {
       onEvent = event;
       return () => { subscriptions -= 1; };
     },
+    loadHistory: async (_id, cursor) => history[cursor] ?? null,
   };
   const calls: string[] = [];
   const api: SessionApi = {
@@ -164,5 +165,59 @@ describe("SessionStore", () => {
     expect(store.snapshot()).toBe(first);
     store.terminals.update(() => []);
     expect(store.snapshot()).not.toBe(first);
+  });
+});
+
+const message = (id: string): MessageLifecyclePayload => ({
+  info: { id, sessionID: "s1", role: "assistant", time: { created: 0 }, agent: null, modelID: null, parentID: null, cost: null, tokens: null },
+  parts: [],
+} as unknown as MessageLifecyclePayload);
+const page = (ids: string[], cursor: string | null, hasMore = false) => ({
+  session: { id: "s1", title: "Plan the weekly shop", status: "idle" }, messages: ids.map((id) => message(id)), delegations: [],
+  activityStatus: "idle", lastEventId: null, hasMore, cursor, isPartial: false,
+});
+const ids = (store: SessionStore) => store.snapshot().stream?.messages.map((m) => m.messageId);
+
+describe("older messages", () => {
+  test("the snapshot is the newest page; reading back puts the page before it ahead of what's shown", async () => {
+    const { store, snapshot } = setup([], { c1: { messages: [message("m1"), message("m2")], cursor: null, hasMore: false } });
+    store.subscribe(() => {});
+    snapshot(page(["m3", "m4"], "c1", true));
+    expect(store.snapshot().older).toEqual({ hasMore: true, loading: false, failed: false });
+    const reading = store.loadOlder();
+    expect(store.snapshot().older.loading).toBe(true);
+    await reading;
+    expect(ids(store)).toEqual(["m1", "m2", "m3", "m4"]);
+    expect(store.snapshot().older).toEqual({ hasMore: false, loading: false, failed: false });
+  });
+
+  test("a page that can't be read says so and keeps its cursor, so trying again asks for it again", async () => {
+    const history: Record<string, SessionHistoryPage | null> = {};
+    const { store, snapshot } = setup([], history);
+    store.subscribe(() => {});
+    snapshot(page(["m3"], "c1", true));
+    await store.loadOlder();
+    expect(store.snapshot().older).toEqual({ hasMore: true, loading: false, failed: true });
+    history.c1 = { messages: [message("m2")], cursor: null, hasMore: false };
+    await store.loadOlder();
+    expect(ids(store)).toEqual(["m2", "m3"]);
+  });
+
+  test("a snapshot after a reconnect keeps the older pages already read", async () => {
+    const { store, snapshot } = setup([], { c1: { messages: [message("m1"), message("m2")], cursor: "c0", hasMore: true } });
+    store.subscribe(() => {});
+    snapshot(page(["m3", "m4"], "c1", true));
+    await store.loadOlder();
+    snapshot(page(["m3", "m4", "m5"], "c1", true));
+    expect(ids(store)).toEqual(["m1", "m2", "m3", "m4", "m5"]);
+    expect(store.snapshot().older.hasMore).toBe(true);
+  });
+
+  test("nothing is read when there's nothing older", async () => {
+    const { store, snapshot } = setup([], { c1: { messages: [message("m0")], cursor: null, hasMore: false } });
+    store.subscribe(() => {});
+    snapshot(page(["m3"], null, false));
+    await store.loadOlder();
+    expect(ids(store)).toEqual(["m3"]);
   });
 });

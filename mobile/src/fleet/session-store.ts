@@ -5,7 +5,8 @@
 import { applyDomainEvent, createSessionStreamState, type SessionStreamState } from "@fleet/lib/domain-event-reducer";
 import { isCanvasEvent, isTerminalEvent, type DomainEvent } from "@fleet/lib/domain-events";
 import type { ContextBreakdown } from "@fleet/lib/context-breakdown";
-import type { SessionSnapshot } from "@fleet/lib/session-snapshot";
+import { prependHistoryPage } from "@fleet/lib/history-merge";
+import type { SessionHistoryPage, SessionSnapshot } from "@fleet/lib/session-snapshot";
 import type { PermissionAsk } from "./api";
 import { applyCanvasEvent, pagesFromCanvases, type SessionPage } from "./pages";
 import { Resource, type ResourceState } from "./resource";
@@ -24,6 +25,15 @@ export interface SessionApi {
 /** What it needs from the machine's hub. */
 export interface SessionHub {
   subscribeSession(sessionId: string, onSnapshot: (snapshot: SessionSnapshot) => void, onEvent: (event: DomainEvent) => void): () => void;
+  /** The page of messages before `cursor`; null when it couldn't be read. */
+  loadHistory(sessionId: string, cursor: string): Promise<SessionHistoryPage | null>;
+}
+
+/** The conversation's older messages: the snapshot holds the newest page, and each page read names the one before. */
+export interface OlderMessages {
+  hasMore: boolean;
+  loading: boolean;
+  failed: boolean;
 }
 
 export interface SessionView {
@@ -34,6 +44,7 @@ export interface SessionView {
   permissions: PermissionAsk[];
   terminals: ResourceState<TerminalSummary[]>;
   breakdown: ResourceState<ContextBreakdown | null>;
+  older: OlderMessages;
 }
 
 /** Runs `run` before the next frame; returns a cancel. Events are applied once per frame, as the web client does. */
@@ -55,6 +66,8 @@ export class SessionStore {
   private unsubscribe: (() => void) | null = null;
   private pending: DomainEvent[] = [];
   private cancelFrame: (() => void) | null = null;
+  private cursor: string | null = null;
+  private older: OlderMessages = { hasMore: false, loading: false, failed: false };
 
   constructor(
     readonly sessionId: string,
@@ -106,6 +119,27 @@ export class SessionStore {
     }
   }
 
+  /** Reads the page before the oldest message shown, if there is one and it isn't already being read. */
+  async loadOlder(): Promise<void> {
+    const cursor = this.cursor;
+    const hub = this.hub();
+    if (!hub || !this.stream || !this.older.hasMore || this.older.loading || cursor === null) return;
+    this.older = { ...this.older, loading: true, failed: false };
+    this.publish();
+    const page = await hub.loadHistory(this.sessionId, cursor).catch(() => null);
+    // A snapshot since (a reconnect) has its own cursor: this page may no longer fit.
+    if (this.cursor !== cursor || !this.stream) {
+      this.older = { ...this.older, loading: false };
+    } else if (!page) {
+      this.older = { ...this.older, loading: false, failed: true };
+    } else {
+      this.stream = { ...this.stream, messages: prependHistoryPage(this.stream.messages, page.messages) };
+      this.cursor = page.cursor;
+      this.older = { hasMore: page.hasMore && page.cursor !== null, loading: false, failed: false };
+    }
+    this.publish();
+  }
+
   private start() {
     const hub = this.hub();
     if (!hub) return;
@@ -128,7 +162,17 @@ export class SessionStore {
   /** The first snapshot, and every one after a reconnect: events may have been missed, so the rest is read again. */
   private onSnapshot(snapshot: SessionSnapshot) {
     this.pending = [];
+    const before = this.stream;
     this.stream = createSessionStreamState(snapshot);
+    // Older pages read before a reconnect stay: the snapshot is only the newest page, and dropping the rest would pull
+    // the conversation out from under someone reading back.
+    const kept = before ? olderThan(before.messages, this.stream.messages) : [];
+    if (kept.length) {
+      this.stream = { ...this.stream, messages: [...kept, ...this.stream.messages] };
+    } else {
+      this.cursor = snapshot.cursor;
+      this.older = { hasMore: snapshot.hasMore && snapshot.cursor !== null, loading: false, failed: false };
+    }
     this.title = snapshot.session.title;
     this.publish();
     if (this.pages.state.value !== undefined) void this.pages.load();
@@ -180,6 +224,7 @@ export class SessionStore {
       permissions: this.permissions.state.value ?? [],
       terminals: this.terminals.state,
       breakdown: this.breakdown.state,
+      older: this.older,
     };
   }
 
@@ -187,4 +232,11 @@ export class SessionStore {
     this.view = this.makeView();
     for (const listener of this.listeners) listener();
   }
+}
+
+/** The messages in `before` older than the first of `after`; none when `after` doesn't overlap them. */
+function olderThan<T extends { messageId: string }>(before: readonly T[], after: readonly T[]): T[] {
+  const first = after[0]?.messageId;
+  const at = first === undefined ? -1 : before.findIndex((m) => m.messageId === first);
+  return at > 0 ? before.slice(0, at) : [];
 }

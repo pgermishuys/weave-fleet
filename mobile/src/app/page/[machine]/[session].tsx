@@ -11,7 +11,7 @@ import { keepPageState, pageStateMessage } from "@fleet/lib/page-bridge";
 import { isChoiceLive, pageChoiceBar } from "@fleet/lib/page-choice";
 import { pageThemeMessage } from "@fleet/lib/page-theme-core";
 import { manager, useFleet, useSession, useSessionActivity } from "~/fleet/hooks";
-import { conversationPages, pagePrompt, pageShim, pageTheme, pageUrl, postToPage, readBridgeMessage } from "~/fleet/pages";
+import { conversationPages, pagePrompt, pageShim, pageTheme, pageUrl, postToPage, readBridgeMessage, type SessionPage } from "~/fleet/pages";
 import { pagesSeen } from "~/fleet/pages-seen";
 import { Button, Composer, Icon, PageChoiceBar, PageReplyBar, Sheet, Text } from "~/kit";
 import { useTheme } from "~/theme";
@@ -35,7 +35,19 @@ export default function PageScreen() {
   const pages = useMemo(() => [...canvasPages, ...conversationPages(state?.messages ?? [])], [canvasPages, state]);
   const [currentKey, setCurrentKey] = useState(key);
   const index = Math.max(0, pages.findIndex((p) => p.key === currentKey));
-  const page = pages[index] ?? null;
+  const latest = pages[index] ?? null;
+  // The version on screen. The agent showing a page again doesn't reload it under you, mid-read: the header offers
+  // Refresh instead, and the page moves on when you tap it (or reload it yourself).
+  const [held, setHeld] = useState<Record<string, SessionPage>>({});
+  const heldPage = latest ? held[latest.key] : undefined;
+  useEffect(() => {
+    if (latest && !held[latest.key]) setHeld((h) => ({ ...h, [latest.key]: latest }));
+  }, [latest?.key]);
+  const updated = !!latest && !!heldPage && heldPage.shownAt !== latest.shownAt;
+  const page = updated ? heldPage : latest;
+  const takeLatest = () => {
+    if (latest) setHeld((h) => ({ ...h, [latest.key]: latest }));
+  };
 
   const web = useRef<WebView>(null);
   const [reloads, setReloads] = useState(0);
@@ -64,6 +76,7 @@ export default function PageScreen() {
   const wasOnline = useRef(online);
   useEffect(() => {
     if (online && !wasOnline.current) {
+      takeLatest();
       setFailed(false);
       setReloads((n) => n + 1);
     }
@@ -160,6 +173,9 @@ export default function PageScreen() {
           <Text weight="semibold" size={15} numberOfLines={1}>{page?.title ?? " "}</Text>
           <Text size={12} tone="muted" numberOfLines={1}>{pages.length ? `${index + 1} of ${pages.length}` : ""}{sessionTitle ? ` · ${sessionTitle}` : ""}</Text>
         </View>
+        {updated ? (
+          <Button testID="page-refresh" label="Refresh" icon="reload" variant="primary" size="sm" onPress={takeLatest} />
+        ) : null}
         <Pressable testID="page-menu" accessibilityLabel="More" hitSlop={8} onPress={() => setMenu(true)} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
           <Icon name="more" size={20} color={color.text} />
         </Pressable>
@@ -184,7 +200,7 @@ export default function PageScreen() {
           <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 10, padding: 32 }}>
             <Text size={17} weight="semibold" style={{ textAlign: "center" }}>This page is on {where}</Text>
             <Text tone="muted" style={{ textAlign: "center" }}>{online ? "It didn't load." : `It opens when ${where} is reachable again.`}</Text>
-            {online ? <Button label="Reload" icon="reload" onPress={() => { setFailed(false); setReloads((n) => n + 1); }} /> : null}
+            {online ? <Button label="Reload" icon="reload" onPress={() => { takeLatest(); setFailed(false); setReloads((n) => n + 1); }} /> : null}
           </View>
         ) : (
           <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 32 }}>
@@ -214,7 +230,7 @@ export default function PageScreen() {
       <Sheet open={menu} onClose={() => setMenu(false)} title={page?.title}>
         <View style={{ gap: 8 }}>
           <Button label="Open in browser" icon="external-link" onPress={() => { setMenu(false); if (page && machineView) void Linking.openURL(pageUrl(machineView.baseUrl, page)); }} testID="page-open-browser" />
-          <Button label="Reload" icon="reload" onPress={() => { setMenu(false); setFailed(false); setReloads((n) => n + 1); }} testID="page-reload" />
+          <Button label="Reload" icon="reload" onPress={() => { setMenu(false); takeLatest(); setFailed(false); setReloads((n) => n + 1); }} testID="page-reload" />
         </View>
       </Sheet>
 
