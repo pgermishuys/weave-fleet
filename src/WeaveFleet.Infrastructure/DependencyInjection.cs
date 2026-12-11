@@ -220,6 +220,7 @@ public static class DependencyInjection
         services.AddScoped<WeaveFleet.Application.Sessions.Files.SessionFiles>();
         services.AddScoped<WeaveFleet.Application.Sessions.Files.SessionAttachments>();
         services.AddScoped<WeaveFleet.Application.Sessions.Activation.SessionActivation>();
+        services.AddSingleton<WeaveFleet.Application.Sessions.Prompting.PromptReceipts>();
         services.AddScoped<WeaveFleet.Application.Sessions.Prompting.SessionPrompting>();
         services.AddScoped<WeaveFleet.Application.Sessions.Asks.SessionAsks>();
         services.AddScoped<WeaveFleet.Application.Sessions.Catalog.SessionCatalog>();

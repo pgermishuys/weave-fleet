@@ -415,7 +415,7 @@ public static class SessionEndpoints
             // The user prompted it: what Fleet told them before is old news, so the next "finished" is news again.
             if (result.IsSuccess && !http.IsAgentRequest())
                 focusTracker.Touch(id);
-            return result.Match(r => Results.Ok(new SendPromptApiResponse(r.EventId, r.CorrelationId)), err => err.ToSessionApiResult());
+            return result.Match(r => Results.Ok(new SendPromptApiResponse(r.EventId, r.CorrelationId, r.MessageId)), err => err.ToSessionApiResult());
         })
         .WithName("PromptSession");
 
@@ -1716,7 +1716,11 @@ internal sealed record SendPromptApiRequest(
 /// <summary>A session picked from the composer's <c>@</c> list: the token it left in the text (<c>@t3code-notes</c>), and its id.</summary>
 internal sealed record SessionReferenceDto(string Token, string SessionId);
 
-internal sealed record SendPromptApiResponse(long? EventId, string CorrelationId);
+/// <summary>
+/// The answer to a prompt. <c>MessageId</c> is the user message it became, so a client holding a place for it (the
+/// phone's queue) knows which message in the conversation is its own.
+/// </summary>
+internal sealed record SendPromptApiResponse(long? EventId, string CorrelationId, string? MessageId = null);
 
 /// <summary>A message to queue. <c>kind</c> is "prompt" (the default), "command" (with its name and arguments) or "shell".</summary>
 internal sealed record QueuePromptApiRequest(

@@ -8,6 +8,7 @@ import { MachineHub, type ConnectionState } from "~/fleet/hub";
 import { phoneTailnet, type PhoneTailnet } from "@fleet/lib/phone-reach";
 import type { Machine, MachinesStore } from "~/fleet/machines-core";
 import { MachineData } from "~/fleet/machine-data";
+import type { OfflineStore } from "~/fleet/offline-core";
 import { SessionStore } from "~/fleet/session-store";
 import { machineFromGrant, machinesToJoin, Roster, type JoinedNotice, type WantingNotice } from "~/fleet/your-fleet-core";
 import {
@@ -86,13 +87,18 @@ export class FleetManager {
   private wantingDismissed = new Set<string>();
   private joining = new Set<string>();
   private listVersion = 0;
+  private liveListeners = new Set<(machineId: string) => void>();
 
-  /** `probe` asks who answers at an address, `makeHub` opens a machine's hub; tests replace them. */
+  /**
+   * `probe` asks who answers at an address, `makeHub` opens a machine's hub; tests replace them. `offline` is the
+   * phone's copy of what it has shown, so it opens again without the machine.
+   */
   constructor(
     private store: MachinesStore,
     private probe: (machineId: string) => Probe = probeFor,
     private makeHub: (...args: ConstructorParameters<typeof MachineHub>) => MachineHub = (...args) => new MachineHub(...args),
     private roster: Roster = new Roster({ get: async () => null, set: async () => {}, remove: async () => {} }),
+    private offline?: OfflineStore,
   ) {
     store.subscribe(() => this.sync());
     this.sync();
@@ -143,6 +149,7 @@ export class FleetManager {
         else if (state === "offline" && conn.offlineSince === null) conn.offlineSince = Date.now();
         this.publish();
       }, () => {
+        for (const listener of this.liveListeners) listener(machine.machineId);
         void this.refetch(conn);
         conn.data.refreshAll();
         void this.learn(conn).then(() => this.tryBetter(conn));
@@ -156,6 +163,13 @@ export class FleetManager {
         this.publish();
       }
       if (next.refetch) this.refetchSoon(conn);
+    });
+    // The list as the phone last saw it, until the machine answers.
+    void this.offline?.readList(machine.machineId).then((saved) => {
+      if (!saved || conn.loaded || conn.items.length > 0 || this.conns.get(machine.machineId) !== conn) return;
+      conn.items = saved.items;
+      conn.projects = saved.projects;
+      this.publish();
     });
     if (this.foreground) this.resume(conn);
     return conn;
@@ -334,6 +348,7 @@ export class FleetManager {
   async forget(machineId: string): Promise<void> {
     if (this.store.get(machineId)?.via) await this.roster.decline(machineId);
     await this.store.remove(machineId);
+    await this.offline?.forgetMachine(machineId);
     this.dismissJoined(machineId);
   }
 
@@ -404,6 +419,14 @@ export class FleetManager {
         this.pause(conn);
       }
     }
+    // In the background the system may end the app without a word: what's waiting to be saved is written now.
+    if (!foreground) void this.offline?.flush();
+  }
+
+  /** Called each time a machine's connection is (back) up. */
+  onMachineLive(listener: (machineId: string) => void): () => void {
+    this.liveListeners.add(listener);
+    return () => this.liveListeners.delete(listener);
   }
 
   hubFor(machineId: string): MachineHub | undefined {
@@ -425,7 +448,12 @@ export class FleetManager {
     const key = `${machineId}\n${sessionId}`;
     let store = this.sessionStores.get(key);
     if (!store) {
-      store = new SessionStore(sessionId, () => this.conns.get(machineId)?.hub, () => this.conns.get(machineId)?.api);
+      const offline = this.offline;
+      const keep = offline && {
+        read: () => offline.readSession(machineId, sessionId),
+        save: (saved: Parameters<OfflineStore["saveSession"]>[2]) => offline.saveSession(machineId, sessionId, saved),
+      };
+      store = new SessionStore(sessionId, () => this.conns.get(machineId)?.hub, () => this.conns.get(machineId)?.api, undefined, keep);
       this.sessionStores.set(key, store);
     }
     return store;
@@ -463,6 +491,7 @@ export class FleetManager {
 
   private publish() {
     const conns = [...this.conns.values()];
+    for (const c of conns) if (c.loaded) this.offline?.saveList(c.machine.machineId, { items: c.items, projects: c.projects });
     const views: MachineView[] = conns.map((c) => ({
       machineId: c.machine.machineId,
       machineName: c.machine.machineName,

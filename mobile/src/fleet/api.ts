@@ -62,10 +62,10 @@ export function machineApi(machine: Pick<Machine, "baseUrl" | "token">, onSigned
     projects: () => request<ProjectSummary[]>("/api/projects"),
     /** A new project on this machine, as the desktop's New project makes one; it has no sessions yet. */
     createProject: (name: string, description?: string) => post<ProjectSummary>("/api/projects", { name, ...(description ? { description } : {}) }),
-    prompt: (sessionId: string, text: string) =>
-      post(`/api/sessions/${id(sessionId)}/prompt`, {
-        text, agent: null, model: null, attachments: null, userMessageId: null, effort: null,
-        correlationId: `phone-${Date.now().toString(36)}`,
+    /** `correlationId` names the message: the machine takes a message sent again under the same one once. */
+    prompt: (sessionId: string, text: string, correlationId = `phone-${Date.now().toString(36)}`) =>
+      post<{ correlationId: string; messageId?: string | null }>(`/api/sessions/${id(sessionId)}/prompt`, {
+        text, agent: null, model: null, attachments: null, userMessageId: null, effort: null, correlationId,
       }),
     /** What the New session screen reads: the folders Fleet found, a repository's worktrees, the harnesses and what one offers in a folder. */
     repositories: () => request<RepositoryScanResponse>("/api/repositories"),

@@ -8,6 +8,7 @@ import type { ContextBreakdown } from "@fleet/lib/context-breakdown";
 import { prependHistoryPage } from "@fleet/lib/history-merge";
 import type { SessionHistoryPage, SessionSnapshot } from "@fleet/lib/session-snapshot";
 import type { PermissionAsk } from "./api";
+import type { SavedSession } from "./offline-core";
 import { applyCanvasEvent, pagesFromCanvases, type SessionPage } from "./pages";
 import { Resource, type ResourceState } from "./resource";
 import type { TerminalSummary } from "./terminal-core";
@@ -47,6 +48,12 @@ export interface SessionView {
   older: OlderMessages;
 }
 
+/** The phone's copy of the session (offline.ts): read once when the store is made, written as it changes. */
+export interface SessionKeep {
+  read: () => Promise<SavedSession | null>;
+  save: (saved: () => SavedSession) => void;
+}
+
 /** Runs `run` before the next frame; returns a cancel. Events are applied once per frame, as the web client does. */
 type Schedule = (run: () => void) => () => void;
 const nextFrame: Schedule = (run) => {
@@ -74,6 +81,7 @@ export class SessionStore {
     private hub: () => SessionHub | undefined,
     private api: () => SessionApi | undefined,
     private schedule: Schedule = nextFrame,
+    private keep?: SessionKeep,
   ) {
     const call = <T>(read: (api: SessionApi) => Promise<T>) => () => {
       const api = this.api();
@@ -85,6 +93,7 @@ export class SessionStore {
     this.terminals = new Resource(call((api) => api.terminals(sessionId)), changed);
     this.breakdown = new Resource(call((api) => api.contextBreakdown(sessionId)), changed);
     this.view = this.makeView();
+    void keep?.read().then((saved) => this.restore(saved), () => {});
   }
 
   subscribe = (listener: () => void): (() => void) => {
@@ -140,6 +149,18 @@ export class SessionStore {
     this.publish();
   }
 
+  /** The phone's copy, shown until the machine answers: what you read last time opens without it. */
+  private restore(saved: SavedSession | null) {
+    if (!saved || this.stream) return;
+    // Pages first, while there's no conversation: showing the copy doesn't write it back.
+    if (saved.pages) this.pages.seed(saved.pages);
+    this.stream = saved.stream;
+    this.title = saved.title;
+    this.cursor = saved.cursor;
+    this.older = { hasMore: saved.hasMore, loading: false, failed: false };
+    this.publish(false);
+  }
+
   private start() {
     const hub = this.hub();
     if (!hub) return;
@@ -166,7 +187,9 @@ export class SessionStore {
     this.stream = createSessionStreamState(snapshot);
     // Older pages read before a reconnect stay: the snapshot is only the newest page, and dropping the rest would pull
     // the conversation out from under someone reading back.
-    const kept = before ? olderThan(before.messages, this.stream.messages) : [];
+    // A copy the phone cut short has lost where its oldest page starts, so it starts again from the snapshot.
+    const lost = this.cursor === null && this.older.hasMore;
+    const kept = before && !lost ? olderThan(before.messages, this.stream.messages) : [];
     if (kept.length) {
       this.stream = { ...this.stream, messages: [...kept, ...this.stream.messages] };
     } else {
@@ -228,9 +251,14 @@ export class SessionStore {
     };
   }
 
-  private publish() {
+  private publish(save = true) {
     this.view = this.makeView();
     for (const listener of this.listeners) listener();
+    if (save && this.keep && this.stream) this.keep.save(() => this.toSave());
+  }
+
+  private toSave(): SavedSession {
+    return { title: this.title, stream: this.stream!, cursor: this.cursor, hasMore: this.older.hasMore, pages: this.pages.state.value ?? null };
   }
 }
 
