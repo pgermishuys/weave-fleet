@@ -4,7 +4,7 @@
 // it cost and what fills its context. Sessions: what it started and runs.
 import { router, useLocalSearchParams } from "expo-router";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { FlatList, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native";
+import { ActivityIndicator, FlatList, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { isStreamWorking } from "@fleet/lib/domain-event-reducer";
 import { chooseDock, pendingQuestion } from "@fleet/lib/phone/dock-state";
@@ -17,7 +17,7 @@ import { conversationPages, waitingPage, type SessionPage } from "~/fleet/pages"
 import { drafts } from "~/fleet/drafts";
 import { pagesSeen, usePagesSeen } from "~/fleet/pages-seen";
 import {
-  Composer, EmptyState, Icon, InterruptedCard, Panel, Markdown, PageCard, PagePickCard, PageRow, PermissionCard, QuestionCard, SectionHeader,
+  Button, Composer, EmptyState, Icon, InterruptedCard, Panel, Markdown, PageCard, PagePickCard, PageRow, PermissionCard, QuestionCard, SectionHeader,
   SessionTabBar, StatusGlyph, Text, ToolBox, ToolRow, UserBubble, type GlyphStatus, type SessionTab,
 } from "~/kit";
 import { runningCount, SessionLineage } from "~/ui/session-lineage";
@@ -77,7 +77,7 @@ export default function Session() {
 
   // The session's store keeps the conversation, the pages and the asks live (and reads the asks again on each status
   // change and permission event); answering one reads them again at once.
-  const { stream: state, title, pages, permissions, store } = useSession(machine, id);
+  const { stream: state, title, pages, permissions, older, store } = useSession(machine, id);
   const refreshAsks = () => void store.permissions.load();
   const streamStatus = state?.sessionStatus ?? null;
 
@@ -94,6 +94,12 @@ export default function Session() {
   // newest message, or a sliver of a streaming reply on screen would carry the view along with it.
   const [following, setFollowing] = useState(true);
   const keepPlace = useMemo(() => ({ minIndexForVisible: following ? 0 : 1, autoscrollToTopThreshold: FOLLOW_THRESHOLD }), [following]);
+  // At the newest message, a new one keeps you there, however many arrive at once (a snapshot after the app comes
+  // back): keepPlace alone would hold on to the one that was newest.
+  const newestKey = items[0]?.key;
+  useEffect(() => {
+    if (following && newestKey) list.current?.scrollToOffset({ offset: 0, animated: false });
+  }, [newestKey]);
   const working = state ? isStreamWorking(state.sessionStatus) : false;
   const dock = chooseDock({ permissions, question: pendingQuestion(messages), later: new Set() });
   const inConversation = useMemo(() => conversationPages(messages), [messages]);
@@ -232,8 +238,14 @@ export default function Session() {
           data={items}
           keyExtractor={(item) => item.key}
           renderItem={renderItem}
-          // Three screens either side, not ten: opening a long session draws what's near the bottom and stops.
-          windowSize={7}
+          // Five screens either side, not ten: opening a long session draws what's near the bottom and stops, and a
+          // fling back through the history still lands on drawn messages.
+          windowSize={11}
+          // No stretch at the ends: on a list drawn upside down it pulls the conversation the wrong way.
+          overScrollMode="never"
+          // Near the oldest message shown, read the page before it.
+          onEndReached={() => void store.loadOlder()}
+          onEndReachedThreshold={1.5}
           ItemSeparatorComponent={Gap}
           onScroll={(e) => setFollowing(e.nativeEvent.contentOffset.y <= FOLLOW_THRESHOLD)}
           maintainVisibleContentPosition={keepPlace}
@@ -253,7 +265,14 @@ export default function Session() {
               <Ticking every={1000}>{(now) => <Text tone="muted" size={13}>Working · {formatElapsedSince(lastUser?.createdAt ?? null, now)}</Text>}</Ticking>
             </View>
           ) : undefined}
-          ListFooterComponent={state ? undefined : <Text tone="muted">Loading…</Text>}
+          ListFooterComponent={!state ? <Text tone="muted">Loading…</Text> : older.loading ? (
+            <View style={{ paddingVertical: 16, alignItems: "center" }}><ActivityIndicator color={color.muted} accessibilityLabel="Loading older messages" /></View>
+          ) : older.failed ? (
+            <View style={{ paddingVertical: 12, alignItems: "center", gap: 8 }}>
+              <Text tone="error" size={13}>Couldn't load older messages.</Text>
+              <Button testID="older-retry" label="Try again" size="sm" onPress={() => void store.loadOlder()} />
+            </View>
+          ) : undefined}
           style={{ flex: 1 }}
           contentContainerStyle={{ padding: 16, flexGrow: 1, justifyContent: "flex-end" }}
         />

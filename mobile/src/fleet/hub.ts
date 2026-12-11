@@ -2,7 +2,7 @@
 // (client/src/composables/use-signalr-socket.ts), with the device key as the bearer.
 import { HubConnection, HubConnectionBuilder, HubConnectionState, LogLevel } from "@microsoft/signalr";
 import type { DomainEvent } from "@fleet/lib/domain-events";
-import type { SessionSnapshot } from "@fleet/lib/session-snapshot";
+import type { SessionHistoryPage, SessionSnapshot } from "@fleet/lib/session-snapshot";
 import type { Machine } from "~/fleet/machines-core";
 import { toDomainEvent } from "~/fleet/session-list";
 
@@ -178,6 +178,13 @@ export class MachineHub {
     }
     const entry = this.sessions.get(topic.startsWith("session:") ? topic.slice(8) : topic);
     if (entry) for (const listener of entry.events) listener(event);
+  }
+
+  /** The page of a session's messages before `cursor` (a snapshot's or a page's); null when it can't be read. */
+  async loadHistory(sessionId: string, cursor: string): Promise<SessionHistoryPage | null> {
+    if (this.connection?.state !== HubConnectionState.Connected) return null;
+    const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), 15_000));
+    return Promise.race([this.connection.invoke<SessionHistoryPage>("LoadHistoryAsync", sessionId, cursor).catch(() => null), timeout]);
   }
 
   /** Follows one session: a snapshot now (and after every reconnect), then its live events. */
