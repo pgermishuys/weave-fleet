@@ -316,7 +316,7 @@ describe("Composer band", () => {
     const band = wrapper.find("[data-testid=mod-composer-band]");
     expect(band.exists()).toBe(true);
     expect(band.text()).toContain("Lint clean");
-    expect(band.element.nextElementSibling?.classList.contains("composer-frame")).toBe(true);
+    expect(band.element.nextElementSibling?.classList.contains("composer-slim")).toBe(true);
     expect(wrapper.find("[data-testid=prompt-input]").exists()).toBe(true);
     wrapper.unmount();
   });

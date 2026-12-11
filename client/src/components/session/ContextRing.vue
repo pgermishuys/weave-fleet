@@ -220,6 +220,10 @@ const error = computed(() => requestError.value ?? context.value?.compactionErro
           v-if="showPercent"
           class="context-ring__percent"
         >{{ percent }}%</span>
+        <span
+          v-if="context.used !== null"
+          class="context-ring__tokens"
+        >· {{ formatCount(context.used) }} tokens</span>
       </button>
     </PopoverTrigger>
 
@@ -419,7 +423,7 @@ const error = computed(() => requestError.value ?? context.value?.compactionErro
   border-radius: var(--radius-btn);
   background: transparent;
   color: var(--muted);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
@@ -436,9 +440,21 @@ const error = computed(() => requestError.value ?? context.value?.compactionErro
   padding: 0 7px 0 6px;
 }
 
+/* The token count is the ring's quiet second half; the box's own row gives way to it before the percentage. */
+.context-ring__tokens {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+@media (max-width: 716px), (max-height: 500px) and (pointer: coarse) {
+  .context-ring__tokens {
+    display: none;
+  }
+}
+
 .context-ring__svg {
-  width: 18px;
-  height: 18px;
+  width: 14px;
+  height: 14px;
   flex: none;
   transform: rotate(-90deg);
   fill: none;
@@ -749,16 +765,6 @@ const error = computed(() => requestError.value ?? context.value?.compactionErro
 </style>
 
 <style>
-/* In the composer's toolbar the ring takes the free space, so it sits by Send rather than Send on its own. */
-.composer-frame__toolbar > .context-ring {
-  margin-left: auto;
-  margin-right: 2px;
-}
-
-.composer-frame__toolbar > .context-ring ~ .composer-frame__send {
-  margin-left: 0;
-}
-
 /* The popover is teleported out of this component, so its box is styled without scoping. */
 .context-popover {
   width: 340px;
