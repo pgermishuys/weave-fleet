@@ -67,6 +67,10 @@ Two gutters, both on the desktop only (a phone has none). Drag either to resize:
 - **`[conversation]` ↔ `[content]`:** while the right panel sits beside the conversation (an open session, or Board).
   Without room for a readable conversation beside it, the right panel opens as a sheet over the conversation instead,
   with no gutter.
+  While the panel is closed there's no strip and no gutter: the session header's panel button (last among its actions,
+  with a dot when the agent opened or updated something, or a linked pull request needs you) opens it. Open with
+  nothing in it (no changes, no tab beyond Changes and Files), it shows a launcher: the + menu's list as the body, plus
+  Terminal.
 
 No gutter between the rail and the context area.
 
