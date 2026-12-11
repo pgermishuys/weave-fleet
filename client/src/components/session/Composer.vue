@@ -3,10 +3,9 @@ import { draftAfterRefusal } from "@/lib/refused-draft";
 import { computed, nextTick, onMounted, onUnmounted, shallowRef, ref, useTemplateRef, watch } from "vue";
 import { useElementSize } from "@vueuse/core";
 import { storeToRefs } from "pinia";
-import { ArrowUp, CornerDownRight, ListEnd, Paperclip, SquareTerminal, X, CircleX, MessageCircleQuestionMark } from "lucide-vue-next";
+import { ArrowUp, CornerDownRight, ListEnd, Plus, Square, SquareTerminal, X, MessageCircleQuestionMark } from "lucide-vue-next";
 import AutocompletePopup from "@/components/session/AutocompletePopup.vue";
 import ReferenceMirror from "@/components/session/ReferenceMirror.vue";
-import ComposerFrame from "@/components/session/ComposerFrame.vue";
 import ContextRing from "@/components/session/ContextRing.vue";
 import ImageAttachmentChips from "@/components/session/ImageAttachmentChips.vue";
 import AgentSelector from "@/components/session/AgentSelector.vue";
@@ -66,6 +65,8 @@ import { isShellDraft, shellDraftCommand } from "@/lib/shell-commands";
 import { parseSideQuestion, SIDE_QUESTION_COMMAND } from "@/lib/side-conversation";
 import { trackAction } from "@/lib/track-action";
 import { useSessionsStore } from "@/stores/sessions";
+import { useCanvasesStore } from "@/stores/canvases";
+import { useSessionDiffsContext } from "@/composables/use-session-diffs-context";
 import type { ImageAttachment } from "@/lib/client-types";
 import { ALLOWED_IMAGE_MIMES, MAX_ATTACHMENTS_PER_PROMPT } from "@/lib/image-validation";
 import { Spinner } from "@/components/ui/spinner";
@@ -105,6 +106,8 @@ const inputHistory = useInputHistory(props.sessionId);
 const historyEl = ref<HTMLElement | null>(null);
 
 const sessionsStore = useSessionsStore();
+const canvasesStore = useCanvasesStore();
+const sessionDiffs = useSessionDiffsContext();
 const isMobile = useIsMobile();
 const { sessionStateOverrides } = storeToRefs(sessionsStore);
 const optimisticBusy = shallowRef(false);
@@ -403,6 +406,29 @@ const steersByDefault = computed(() => capabilities.value.steersByDefault);
 /** The Send now button: only for a message to the session's agent, not a shell command or a side question (/btw). */
 const offerSendNowButton = computed(() =>
   showSendNow.value && !isShellMode.value && !isSideMode.value && parseSideQuestion(draft.text.trim()) === null);
+
+/** What the session changed, for the "Changes +38 −2" chip above the box; nothing when it hasn't changed anything. */
+const changeCounts = computed(() => {
+  const diffs = sessionDiffs.value?.diffState.diffs.value ?? [];
+  if (diffs.length === 0) return null;
+  return {
+    additions: diffs.reduce((sum, item) => sum + item.additions, 0),
+    deletions: diffs.reduce((sum, item) => sum + item.deletions, 0),
+  };
+});
+
+/** While a turn runs and nothing is typed, the send button is Stop. */
+const showStop = computed(() => canInterrupt.value && !hasContent.value && !isShellMode.value && !isSideMode.value);
+
+/** The session's own process is gone (stopped, finished or cut off): the next message starts it again. */
+const sessionNotRunning = computed(() => ["stopped", "completed", "disconnected"].includes(selectedSession.value?.lifecycleStatus ?? ""));
+
+const placeholder = computed(() => {
+  if (isSideMode.value) return "Ask a follow-up in the side conversation…";
+  if (sessionNotRunning.value) return "Send a message to pick this session up again…";
+  if (sessionStatus.value === "busy") return canSteer.value ? "Steer this session…" : "Queue a message for when this finishes…";
+  return "Type a message…";
+});
 
 async function handleInterrupt(): Promise<void> {
   if (!canInterrupt.value || !props.instanceId) return;
@@ -1122,13 +1148,33 @@ function handleKeydown(event: KeyboardEvent): void {
       </button>
     </div>
 
-    <ComposerFrame
-      :class="{ 'composer-frame--shell': isShellMode, 'composer-frame--side': isSideMode }"
-      :dragging="isDragging"
-      @dragover="handleDragOver"
-      @dragleave="handleDragLeave"
-      @drop="handleDrop"
-    >
+    <div class="composer-slim">
+      <div
+        v-if="changeCounts"
+        class="composer-above"
+      >
+        <Button
+          variant="outline"
+          size="sm"
+          class="composer-changes rounded-full"
+          data-testid="composer-changes-chip"
+          :aria-label="`Changes: ${changeCounts.additions} lines added, ${changeCounts.deletions} removed. Open Changes`"
+          @click="canvasesStore.openChanges(sessionId)"
+        >
+          <span>Changes</span>
+          <span class="composer-changes__add">+{{ changeCounts.additions }}</span>
+          <span class="composer-changes__del">−{{ changeCounts.deletions }}</span>
+        </Button>
+      </div>
+
+      <div
+        class="composer-pill"
+        :class="{ 'composer-pill--shell': isShellMode, 'composer-pill--side': isSideMode, 'composer-pill--dragging': isDragging }"
+        data-notice-avoid
+        @dragover="handleDragOver"
+        @dragleave="handleDragLeave"
+        @drop="handleDrop"
+      >
       <AutocompletePopup
         :open="hasValidSessionId && autocomplete.isOpen.value"
         :items="hasValidSessionId ? autocomplete.items.value : []"
@@ -1166,39 +1212,6 @@ function handleKeydown(event: KeyboardEvent): void {
           {{ entry }}
         </button>
       </div>
-
-      <div
-        class="composer-input"
-        :class="{ 'composer-input--shell': isShellMode }"
-      >
-        <ReferenceMirror
-          ref="mirror"
-          test-id="prompt-references"
-          :segments="draftSegments"
-          :textarea="textareaRef"
-        />
-        <textarea
-          ref="textarea"
-          class="composer-frame__textarea"
-          dir="auto"
-          data-testid="prompt-input"
-          :data-escape-interrupts="hasValidSessionId ? '' : undefined"
-          aria-label="Message"
-          :aria-controls="hasValidSessionId && autocomplete.activeOptionId.value ? AUTOCOMPLETE_LISTBOX_ID : undefined"
-          :aria-activedescendant="hasValidSessionId ? autocomplete.activeOptionId.value : undefined"
-          :value="draft.text"
-          :disabled="isDisabled"
-          rows="1"
-          :placeholder="isSideMode ? 'Ask a follow-up in the side conversation…' : 'Type a message…'"
-          @input="handleInput"
-          @keydown="handleKeydown"
-          @keyup="handleCursorPositionChange"
-          @click="handleCursorPositionChange"
-          @scroll="syncMirror"
-          @paste="handlePaste"
-        />
-      </div>
-
       <div
         v-if="pendingAttachments.length > 0 || draftFiles.length > 0"
         class="attachment-strip"
@@ -1227,7 +1240,6 @@ function handleKeydown(event: KeyboardEvent): void {
           </button>
         </div>
       </div>
-
       <div
         v-if="terminalContexts.length > 0"
         class="terminal-context-strip"
@@ -1258,7 +1270,6 @@ function handleKeydown(event: KeyboardEvent): void {
           </button>
         </span>
       </div>
-
       <input
         ref="fileInput"
         type="file"
@@ -1269,20 +1280,7 @@ function handleKeydown(event: KeyboardEvent): void {
         @change="handleFileInput"
       >
 
-      <template #toolbar>
-        <span
-          v-if="isShellMode"
-          class="composer-shell-mode"
-          data-testid="composer-shell-mode"
-        >
-          <SquareTerminal
-            class="composer-shell-mode__icon"
-            aria-hidden="true"
-          />
-          <span class="composer-shell-mode__label">Shell command</span>
-          <span class="composer-shell-mode__hint">Runs in the session's folder, no model turn · Esc for a prompt</span>
-        </span>
-        <template v-else>
+        <div class="composer-pill__row">
           <span
             v-if="isSideMode"
             class="composer-side-mode"
@@ -1299,13 +1297,120 @@ function handleKeydown(event: KeyboardEvent): void {
             v-else
             variant="toolbar-icon"
             size="toolbar"
+            class="composer-attach"
             title="Attach files"
             aria-label="Attach files"
             :disabled="isDisabled"
             @click="fileInputRef?.click()"
           >
-            <Paperclip class="size-3.5" />
+            <Plus class="size-4" />
           </Button>
+
+      <div
+        class="composer-input"
+        :class="{ 'composer-input--shell': isShellMode }"
+      >
+        <ReferenceMirror
+          ref="mirror"
+          test-id="prompt-references"
+          :segments="draftSegments"
+          :textarea="textareaRef"
+        />
+        <textarea
+          ref="textarea"
+          class="composer-frame__textarea"
+          dir="auto"
+          data-testid="prompt-input"
+          :data-escape-interrupts="hasValidSessionId ? '' : undefined"
+          aria-label="Message"
+          :aria-controls="hasValidSessionId && autocomplete.activeOptionId.value ? AUTOCOMPLETE_LISTBOX_ID : undefined"
+          :aria-activedescendant="hasValidSessionId ? autocomplete.activeOptionId.value : undefined"
+          :value="draft.text"
+          :disabled="isDisabled"
+          rows="1"
+          :placeholder="placeholder"
+          @input="handleInput"
+          @keydown="handleKeydown"
+          @keyup="handleCursorPositionChange"
+          @click="handleCursorPositionChange"
+          @scroll="syncMirror"
+          @paste="handlePaste"
+        />
+      </div>
+
+          <Button
+            v-if="offerSendNowButton"
+            variant="outline"
+            size="sm"
+            class="composer-send-now"
+            :data-testid="steersByDefault ? 'prompt-queue-button' : 'prompt-send-now-button'"
+            :title="steersByDefault
+              ? 'Queue (Ctrl+Enter): sent when the agent finishes'
+              : 'Send now (Ctrl+Enter): the agent reads it at its next step, without waiting for the turn to end'"
+            :disabled="isDisabled || !hasContent"
+            @click="handleSend(!steersByDefault)"
+          >
+            <ListEnd
+              v-if="steersByDefault"
+              class="size-3.5"
+              aria-hidden="true"
+            />
+            <CornerDownRight
+              v-else
+              class="size-3.5"
+              aria-hidden="true"
+            />
+            {{ steersByDefault ? "Queue" : "Send now" }}
+          </Button>
+          <Button
+            v-if="showStop"
+            variant="default"
+            size="toolbar-lg"
+            class="composer-frame__send composer-interrupt rounded-full"
+            data-testid="prompt-stop-button"
+            title="Stop (Esc): interrupt the agent"
+            aria-label="Stop"
+            @click="handleInterrupt"
+          >
+            <Square class="size-3 fill-current" />
+          </Button>
+          <Button
+            v-else
+            variant="default"
+            size="toolbar-lg"
+            class="composer-frame__send rounded-full"
+            data-testid="prompt-send-button"
+            :aria-label="isShellMode ? 'Run command' : isSideMode ? 'Ask in the side conversation' : sessionStatus === 'busy' ? (steersByDefault ? 'Send now' : 'Queue') : 'Send'"
+            :title="isShellMode ? 'Run command' : isSideMode ? 'Ask in the side conversation' : sessionStatus === 'busy'
+              ? (steersByDefault ? 'Send now (Enter): the agent reads it at its next step' : 'Queue (Enter): sent when the agent finishes')
+              : 'Send'"
+            :disabled="isDisabled || !hasContent || isUploading"
+            :aria-busy="isUploading || undefined"
+            @click="handleSend(steersByDefault)"
+          >
+            <Spinner v-if="isUploading" />
+            <ArrowUp
+              v-else
+              class="size-3.5"
+            />
+          </Button>
+        </div>
+      </div>
+
+      <div class="composer-under">
+        <span
+          v-if="isShellMode"
+          class="composer-shell-mode"
+          data-testid="composer-shell-mode"
+        >
+          <SquareTerminal
+            class="composer-shell-mode__icon"
+            aria-hidden="true"
+          />
+          <span class="composer-shell-mode__label">Shell command</span>
+          <span class="composer-shell-mode__hint">Runs in the session's folder, no model turn · Esc for a prompt</span>
+        </span>
+        <template v-else-if="!isSideMode">
           <AgentSelector
             v-model="selectedAgentId"
             class="composer-chip composer-chip--agent"
@@ -1331,68 +1436,13 @@ function handleKeydown(event: KeyboardEvent): void {
             :note="effortMemory.note.value"
           />
           <AllowedChip
-            v-if="!isSideMode"
             :session-id="sessionId"
             :harness-type="selectedSession?.harnessType"
           />
         </template>
-        <Button
-          variant="toolbar-icon-danger"
-          size="toolbar"
-          class="composer-interrupt"
-          title="Interrupt"
-          :disabled="!canInterrupt"
-          @click="handleInterrupt"
-        >
-          <CircleX class="size-3.5" />
-        </Button>
-
         <ContextRing :session-id="sessionId" />
-        <Button
-          v-if="offerSendNowButton"
-          variant="outline"
-          size="sm"
-          class="composer-send-now"
-          :data-testid="steersByDefault ? 'prompt-queue-button' : 'prompt-send-now-button'"
-          :title="steersByDefault
-            ? 'Queue (Ctrl+Enter): sent when the agent finishes'
-            : 'Send now (Ctrl+Enter): the agent reads it at its next step, without waiting for the turn to end'"
-          :disabled="isDisabled || !hasContent"
-          @click="handleSend(!steersByDefault)"
-        >
-          <ListEnd
-            v-if="steersByDefault"
-            class="size-3.5"
-            aria-hidden="true"
-          />
-          <CornerDownRight
-            v-else
-            class="size-3.5"
-            aria-hidden="true"
-          />
-          {{ steersByDefault ? "Queue" : "Send now" }}
-        </Button>
-        <Button
-          variant="default"
-          size="toolbar-lg"
-          class="composer-frame__send"
-          data-testid="prompt-send-button"
-          :aria-label="isShellMode ? 'Run command' : isSideMode ? 'Ask in the side conversation' : sessionStatus === 'busy' ? (steersByDefault ? 'Send now' : 'Queue') : 'Send'"
-          :title="isShellMode ? 'Run command' : isSideMode ? 'Ask in the side conversation' : sessionStatus === 'busy'
-            ? (steersByDefault ? 'Send now (Enter): the agent reads it at its next step' : 'Queue (Enter): sent when the agent finishes')
-            : 'Send'"
-          :disabled="isDisabled || !hasContent || isUploading"
-          :aria-busy="isUploading || undefined"
-          @click="handleSend(steersByDefault)"
-        >
-          <Spinner v-if="isUploading" />
-          <ArrowUp
-            v-else
-            class="size-4"
-          />
-        </Button>
-      </template>
-    </ComposerFrame>
+      </div>
+    </div>
 
   </section>
 </template>
@@ -1448,15 +1498,139 @@ function handleKeydown(event: KeyboardEvent): void {
   font-size: 13px;
 }
 
-.composer-frame--shell,
-.composer-frame--shell:focus-within {
-  border-color: color-mix(in srgb, var(--accent) 70%, var(--border));
+/* The slim composer: a one-line pill that grows with the text, its settings in a quiet row under it. */
+.composer-slim {
+  max-width: 760px;
+  margin: 0 auto;
 }
 
-/* Side mode: the draft goes to the side conversation docked above, so the frame takes its colour. */
-.composer-frame--side,
-.composer-frame--side:focus-within {
-  border-color: color-mix(in srgb, var(--accent) 70%, var(--border));
+.composer-above {
+  display: flex;
+  margin: 8px 0;
+}
+
+.composer-changes {
+  gap: 6px;
+  height: 28px;
+  padding: 0 12px;
+  border-color: var(--border-strong);
+  background: transparent;
+  font-size: 12.5px;
+  font-weight: 400;
+}
+
+.composer-changes__add {
+  color: var(--diff-add-text);
+}
+
+.composer-changes__del {
+  color: var(--diff-del-text);
+}
+
+.composer-pill {
+  position: relative;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-composer);
+  background: var(--panel-bg);
+  transition: border-color var(--transition);
+}
+
+.composer-pill:focus-within {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border-strong));
+}
+
+.composer-pill--shell,
+.composer-pill--shell:focus-within,
+.composer-pill--side,
+.composer-pill--side:focus-within {
+  border-color: color-mix(in srgb, var(--accent) 70%, var(--border-strong));
+}
+
+.composer-pill--dragging {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 5%, var(--panel-bg));
+}
+
+.composer-pill__row {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px 8px 8px 8px;
+}
+
+.composer-pill__row > * {
+  flex-shrink: 0;
+}
+
+.composer-pill__row > .composer-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.composer-attach {
+  align-self: flex-end;
+  color: var(--muted);
+}
+
+.composer-pill .composer-side-mode {
+  align-self: center;
+}
+
+.composer-pill .composer-send-now {
+  align-self: center;
+}
+
+.composer-pill .composer-frame__send {
+  width: 26px;
+  height: 26px;
+  margin: 0 0 1px;
+  padding: 0;
+  align-self: flex-end;
+}
+
+.composer-pill .composer-frame__textarea {
+  display: block;
+  width: 100%;
+  min-height: 28px;
+  max-height: 180px;
+  padding: 4px 0;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  resize: none;
+  outline: none;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.composer-pill .composer-frame__textarea::placeholder {
+  color: var(--muted);
+}
+
+.composer-pill .attachment-strip,
+.composer-pill .terminal-context-strip {
+  padding: 10px 12px 0;
+}
+
+/* The pill's border shows focus; the global ring would draw a second line around the text inside it. */
+@layer base {
+  .composer-pill .composer-frame__textarea:focus-visible {
+    border-color: transparent !important;
+    box-shadow: none !important;
+  }
+}
+
+/* What the box sends with: agent, model, effort and the context, as quiet text under it. */
+.composer-under {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px 4px;
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 12px;
 }
 
 .composer-side-mode {

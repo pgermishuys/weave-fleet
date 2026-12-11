@@ -1,6 +1,9 @@
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { shallowRef } from "vue";
 import { useSessionsStore } from "@/stores/sessions";
+import { useCanvasesStore } from "@/stores/canvases";
+import { SessionDiffsContextKey } from "@/composables/use-session-diffs-context";
 import Composer from "@/components/session/Composer.vue";
 import type { SessionListItem } from "@/api/client";
 import { createModelSelectionKey } from "@/composables/use-models";
@@ -1797,5 +1800,90 @@ describe("Composer steering", () => {
     const stillThere = add.mock.calls.filter(([type]) => String(type) === "weave:session-state-changed");
     add.mockRestore();
     expect(stillThere).toHaveLength(0);
+  });
+});
+
+describe("Composer slim pill", () => {
+  const harnesses = [
+    { type: "opencode", displayName: "OpenCode", available: true, userEnabled: true, capabilities: { supportsSteering: true } },
+    { type: "claude-code", displayName: "Claude Code", available: true, userEnabled: true, capabilities: { supportsSteering: false } },
+  ];
+
+  beforeEach(() => {
+    mockApi.GET.mockReset();
+    mockApi.POST.mockReset();
+    configureApiFetch();
+    const fallback = mockApi.GET.getMockImplementation() as unknown as (url: string, init?: unknown) => Promise<unknown>;
+    mockApi.GET.mockImplementation((async (url: string, init?: unknown) => {
+      if (url === "/api/harnesses") return { data: harnesses, error: undefined, response: new Response() };
+      return fallback(url, init);
+    }) as never);
+    useDraftState("session-1", { agentId: "", modelId: "" }).resetText();
+  });
+
+  const placeholderOf = (wrapper: ReturnType<typeof mountComposer>) =>
+    wrapper.get("[data-testid='prompt-input']").attributes("placeholder");
+
+  it("asks to steer the session while a turn runs, and says how to pick a stopped one up", async () => {
+    const busy = mountComposer({ session: createSession({ activityStatus: "busy" }) });
+    await flushPromises();
+    expect(placeholderOf(busy)).toBe("Steer this session…");
+    busy.unmount();
+
+    const stopped = mountComposer({ session: createSession({ lifecycleStatus: "stopped" }) });
+    await flushPromises();
+    expect(placeholderOf(stopped)).toBe("Send a message to pick this session up again…");
+  });
+
+  it("queues instead of steering on a harness that can't steer", async () => {
+    const wrapper = mountComposer({ session: createSession({ harnessType: "claude-code", activityStatus: "busy" }) });
+    await flushPromises();
+    expect(placeholderOf(wrapper)).toBe("Queue a message for when this finishes…");
+  });
+
+  it("turns Send into Stop while a turn runs with nothing typed, and back once there is text", async () => {
+    const wrapper = mountComposer({ session: createSession({ activityStatus: "busy" }) });
+    await flushPromises();
+    expect(wrapper.find("[data-testid='prompt-stop-button']").exists()).toBe(true);
+    expect(wrapper.find("[data-testid='prompt-send-button']").exists()).toBe(false);
+
+    await wrapper.get("[data-testid='prompt-input']").setValue("one more thing");
+    expect(wrapper.find("[data-testid='prompt-stop-button']").exists()).toBe(false);
+    expect(wrapper.find("[data-testid='prompt-send-button']").exists()).toBe(true);
+  });
+
+  it("shows no Stop button when the session is idle", async () => {
+    const wrapper = mountComposer();
+    await flushPromises();
+    expect(wrapper.find("[data-testid='prompt-stop-button']").exists()).toBe(false);
+    expect(wrapper.find("[data-testid='composer-changes-chip']").exists()).toBe(false);
+  });
+
+  it("draws the Changes chip with the summed line counts, and opens Changes on click", async () => {
+    const diffs = shallowRef([
+      { file: "a.ts", status: "modified", additions: 30, deletions: 1 },
+      { file: "b.ts", status: "added", additions: 8, deletions: 1 },
+    ]);
+    const sessionsStore = useSessionsStore();
+    sessionsStore.setSessions([createSession()]);
+    sessionsStore.setActiveSessionId("session-1");
+    const wrapper = mount(Composer, {
+      attachTo: document.body,
+      props: { sessionId: "session-1", instanceId: "instance-1" },
+      global: {
+        provide: { [SessionDiffsContextKey as symbol]: { diffState: { diffs } } },
+        stubs: { AgentSelector: true, ModelSelector: true },
+      },
+    });
+    await flushPromises();
+
+    const chip = wrapper.get("[data-testid='composer-changes-chip']");
+    expect(chip.text()).toBe("Changes+38−2");
+
+    const canvases = useCanvasesStore();
+    expect(canvases.sessionCanvases("session-1").review).toBeFalsy();
+    await chip.trigger("click");
+    expect(canvases.sessionCanvases("session-1").activeId).toBe("changes");
+    expect(canvases.sessionCanvases("session-1").review).toBe(true);
   });
 });
