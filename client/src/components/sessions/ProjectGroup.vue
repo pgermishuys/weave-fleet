@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, shallowRef, watch } from "vue";
-import { ArrowDown, ArrowUp, ChevronDown, Pencil, Pin, Plus, Trash2 } from "lucide-vue-next";
+import { ArrowDown, ArrowUp, ChevronDown, Folder, Pencil, Pin, Plus, Trash2 } from "lucide-vue-next";
 import {
   ContextMenu,
   ContextMenuContent,
@@ -84,7 +84,7 @@ interface Props {
   childrenLoaded?: ReadonlySet<string>;
   /** The group fills the pane on its own: its header names it and doesn't fold it. */
   fixed?: boolean;
-  /** More of the project's sessions to load ("Load more"), and whether they're loading. */
+  /** More of the project's sessions to load ("Show older"), and whether they're loading. */
   hasMore?: boolean;
   loadingMore?: boolean;
 }
@@ -552,7 +552,10 @@ async function handleDelete(mode: DeleteProjectMode): Promise<void> {
       @update:open="handleContextMenuOpenChange"
     >
       <ContextMenuTrigger as-child>
-        <div class="project-shell">
+        <div
+          class="project-shell"
+          :class="{ 'project-shell--label': fixed }"
+        >
           <button
             type="button"
             class="project-header"
@@ -562,16 +565,24 @@ async function handleDelete(mode: DeleteProjectMode): Promise<void> {
             @click="handleToggle"
             @keydown="handleHeaderKeydown"
           >
-            <ChevronDown
+            <span
               v-if="!fixed"
-              class="project-chevron"
+              class="project-lead"
               aria-hidden="true"
-            />
-            <span class="project-copy">
-              <span class="project-title">{{ project.name }}</span>
+            >
+              <Pin
+                v-if="pinned"
+                class="project-lead__icon"
+              />
+              <Folder
+                v-else
+                class="project-lead__icon"
+              />
+              <ChevronDown class="project-chevron" />
             </span>
-
-            <span class="project-count">{{ project.sessionCount }}</span>
+            <span class="project-copy">
+              <span class="project-title">{{ fixed ? `Sessions · ${project.name}` : project.name }}</span>
+            </span>
           </button>
 
           <button
@@ -643,6 +654,7 @@ async function handleDelete(mode: DeleteProjectMode): Promise<void> {
     <div
       v-else
       class="project-shell"
+      :class="{ 'project-shell--label': fixed }"
     >
       <button
         v-if="!isInlineEditing"
@@ -655,21 +667,24 @@ async function handleDelete(mode: DeleteProjectMode): Promise<void> {
         @click="handleToggle"
         @keydown="handleHeaderKeydown"
       >
-        <ChevronDown
+        <span
           v-if="!fixed"
-          class="project-chevron"
+          class="project-lead"
           aria-hidden="true"
-        />
-        <span class="project-copy">
-          <span class="project-title">
-            <Pin
-              v-if="pinned"
-              class="project-title__pin"
-              aria-hidden="true"
-            />{{ project.name }}</span>
+        >
+          <Pin
+            v-if="pinned"
+            class="project-lead__icon"
+          />
+          <Folder
+            v-else
+            class="project-lead__icon"
+          />
+          <ChevronDown class="project-chevron" />
         </span>
-
-        <span class="project-count">{{ project.sessionCount }}</span>
+        <span class="project-copy">
+          <span class="project-title">{{ fixed ? `Sessions · ${project.name}` : project.name }}</span>
+        </span>
       </button>
 
       <div
@@ -677,11 +692,21 @@ async function handleDelete(mode: DeleteProjectMode): Promise<void> {
         class="project-header project-header--editing"
         :class="{ collapsed: !expanded }"
       >
-        <ChevronDown
+        <span
           v-if="!fixed"
-          class="project-chevron"
+          class="project-lead"
           aria-hidden="true"
-        />
+        >
+          <Pin
+            v-if="pinned"
+            class="project-lead__icon"
+          />
+          <Folder
+            v-else
+            class="project-lead__icon"
+          />
+          <ChevronDown class="project-chevron" />
+        </span>
         <span class="project-copy">
           <InlineEdit
             :initial-value="project.name"
@@ -761,6 +786,7 @@ async function handleDelete(mode: DeleteProjectMode): Promise<void> {
               top-level
               :has-children="hasChildren(entry.session)"
               :children-expanded="childrenExpanded(entry.session)"
+              :rollup="treeCountsOf(entry.session)"
               :open-on-machine="openOnMachine"
               :machine-not-answering="machineNotAnswering"
               @select="handleSessionSelect"
@@ -846,7 +872,7 @@ async function handleDelete(mode: DeleteProjectMode): Promise<void> {
         v-if="loadingMore"
         size="xs"
       />
-      Load more
+      Show older
     </Button>
 
     <ConfirmDeleteProjectDialog
@@ -966,16 +992,49 @@ async function handleDelete(mode: DeleteProjectMode): Promise<void> {
   outline-offset: -2px;
 }
 
-.project-chevron {
-  width: 13px;
-  height: 13px;
+/* A group header leads with a folder (a pin for Pinned); hovering or focusing the header swaps it for the chevron. */
+.project-lead {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
   flex-shrink: 0;
-  color: color-mix(in srgb, var(--muted) 70%, transparent);
-  transition: transform var(--transition);
+}
+
+.project-lead__icon,
+.project-chevron {
+  grid-area: 1 / 1;
+  width: 14px;
+  height: 14px;
+  color: var(--muted);
+}
+
+.project-chevron {
+  opacity: 0;
+  transition: transform var(--transition), opacity var(--transition);
 }
 
 .project-header.collapsed .project-chevron {
   transform: rotate(-90deg);
+}
+
+.project-header:focus-visible .project-lead__icon {
+  opacity: 0;
+}
+
+.project-header:focus-visible .project-chevron {
+  opacity: 1;
+}
+
+@media (hover: hover) {
+  .project-header:hover .project-lead__icon {
+    opacity: 0;
+  }
+
+  .project-header:hover .project-chevron {
+    opacity: 1;
+  }
 }
 
 .project-copy {
@@ -993,14 +1052,6 @@ async function handleDelete(mode: DeleteProjectMode): Promise<void> {
   font-size: 0.85714rem;
   font-weight: 600;
   line-height: 1.3;
-}
-
-.project-count {
-  flex-shrink: 0;
-  font-size: 0.85714rem;
-  font-weight: 500;
-  color: color-mix(in srgb, var(--muted) 70%, transparent);
-  font-variant-numeric: tabular-nums;
 }
 
 .project-spacer {
@@ -1029,19 +1080,49 @@ async function handleDelete(mode: DeleteProjectMode): Promise<void> {
   justify-content: center;
 }
 
+/* The picked project's heading is a quiet section label, "Sessions · Name", with the + on its right. */
 .project-header--fixed {
   cursor: default;
-  color: var(--text);
-  font-weight: 600;
+  min-height: 28px;
+  padding: 0 8px;
 }
 
 .project-header--fixed:hover {
   background: transparent;
+  color: var(--muted);
 }
 
+.project-header--fixed .project-title {
+  font-size: 0.85714rem;
+  font-weight: 400;
+}
+
+.project-shell--label > .project-header .project-title {
+  margin-right: 24px;
+}
+
+.project-shell--label .project-new {
+  top: 3px;
+  right: 4px;
+  opacity: 1;
+}
+
+/* "Show older": a quiet row, as tall as a session row. */
 .project-load-more {
-  margin: 4px 0 0 22px;
-  color: var(--accent-text);
+  width: 100%;
+  height: 32px;
+  justify-content: flex-start;
+  margin: 0;
+  padding: 0 8px 0 46px;
+  --row-radius: calc(var(--radius-btn) - 2px);
+  border-radius: var(--row-radius);
+  color: var(--muted);
+  font-size: 0.92857rem;
+  font-weight: 400;
+}
+
+.project-load-more:hover {
+  color: var(--text);
 }
 
 .session-children :deep(.session-item),
@@ -1077,14 +1158,6 @@ async function handleDelete(mode: DeleteProjectMode): Promise<void> {
 .project-content {
   padding-top: 2px;
   overflow: hidden;
-}
-
-.project-title__pin {
-  display: inline-block;
-  width: 11px;
-  height: 11px;
-  margin-right: 5px;
-  vertical-align: -1px;
 }
 
 /* Where a session dragged into Pinned will go: a line before a pinned row, or after the last. */

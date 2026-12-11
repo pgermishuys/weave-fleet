@@ -627,3 +627,38 @@ describe("SessionItem", () => {
     });
   });
 });
+
+describe("SessionItem, a parent folded away", () => {
+  const idle = () => createSession({ sessionStatus: "idle", activityStatus: "idle" });
+  const mountParent = (rollup: { childCount: number; liveCount: number; waitingCount: number }, childrenExpanded = false) => mount(SessionItem, {
+    props: { active: false, session: idle(), hasChildren: true, childrenExpanded, rollup },
+    global: { stubs: contextMenuStubs },
+  });
+
+  it("puts what waits on you in its slot first, with a spoken count", () => {
+    const wrapper = mountParent({ childCount: 4, liveCount: 1, waitingCount: 2 });
+
+    const slot = wrapper.get("[data-testid='session-rollup']");
+    expect(slot.classes()).toContain("session-rollup--waiting");
+    expect(slot.text()).toContain("2 waiting on you");
+  });
+
+  it("puts what runs there when nothing waits", () => {
+    const wrapper = mountParent({ childCount: 4, liveCount: 3, waitingCount: 0 });
+
+    expect(wrapper.get("[data-testid='session-rollup']").classes()).toContain("session-rollup--running");
+    expect(wrapper.get("[data-testid='session-rollup']").text()).toContain("3 running");
+  });
+
+  it("shows only how many it started when everything below is quiet", () => {
+    const wrapper = mountParent({ childCount: 2, liveCount: 0, waitingCount: 0 });
+
+    expect(wrapper.get("[data-testid='session-rollup']").classes()).toContain("session-rollup--count");
+  });
+
+  it("says nothing while its children show", () => {
+    const wrapper = mountParent({ childCount: 4, liveCount: 1, waitingCount: 2 }, true);
+
+    expect(wrapper.find("[data-testid='session-rollup']").exists()).toBe(false);
+  });
+});

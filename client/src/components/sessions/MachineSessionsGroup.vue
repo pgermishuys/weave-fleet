@@ -86,9 +86,6 @@ const projectGroups = computed(() => {
   return props.query ? filterProjectGroups(groups, props.query, matches) : groups;
 });
 
-const count = computed(() => pinnedGroup.value.sessionCount
-  + projectGroups.value.reduce((total, group) => total + group.sessionCount, 0));
-
 /** What each session's agent had running when the list came back: the chip on its row. */
 const runningCounts = computed(() => new Map(sessions.value
   .filter((item) => item.runningWorkCount)
@@ -223,7 +220,6 @@ const why = computed(() => (unreachable.value ? machines.diagnoses[props.machine
       :unreachable="unreachable"
       :note="note"
       :why="why"
-      :count="count"
       :expanded="expanded"
       menu
       @toggle="sidebar.toggleGroupCollapsed(machineGroupKey(machine.key))"

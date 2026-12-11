@@ -676,7 +676,7 @@ describe("SessionsPanel's session tree", () => {
     const view = mountPanel();
     await flushPromises();
 
-    expect(view.findAll("[data-testid='project-list-row']").map((row) => row.get(".project-list__name").text()))
+    expect(view.findAll("[data-testid='project-list-row']").map((row) => row.get(".project-row__name").text()))
       .toEqual(["weave-fleet", "kestrel-app"]);
     expect(listed(view)).toEqual(["home-1"]);
 
