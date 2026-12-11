@@ -1200,7 +1200,11 @@ function removeSessionFromStore(): void {
 }
 
 .session-item--selected,
-.session-item--selected:hover,
+.session-item--selected:hover {
+  background: var(--accent-dim);
+  color: var(--text);
+}
+
 .session-item--selected.active {
   background: var(--accent-dim);
   color: var(--text);
@@ -1265,6 +1269,7 @@ function removeSessionFromStore(): void {
 
 .session-item:hover {
   background: color-mix(in srgb, var(--text) 5%, transparent);
+  color: var(--text);
 }
 
 /* A row at the top of its project leads with the fold caret, under the project's chevron, then its status mark. */
@@ -1277,7 +1282,7 @@ function removeSessionFromStore(): void {
 }
 
 .session-item.active {
-  background: color-mix(in srgb, var(--text) 10%, transparent);
+  background: color-mix(in srgb, var(--text) 9%, transparent);
   font-weight: 500;
 }
 
@@ -1289,11 +1294,11 @@ function removeSessionFromStore(): void {
 /* Quiet sessions fade back, gently: after a day without activity, and further after three. Hover, the open session
    and a picked row restore full contrast. Each theme sets how far (--row-dim-1/2 in main.css), so a title never
    drops below 4.5:1. */
-.session-item--dim-1:where(:not(.session-item--selected, :hover)) {
+.session-item--dim-1:where(:not(.session-item--selected)) {
   color: color-mix(in srgb, var(--text) var(--row-dim-1), transparent);
 }
 
-.session-item--dim-2:where(:not(.session-item--selected, :hover)) {
+.session-item--dim-2:where(:not(.session-item--selected)) {
   color: color-mix(in srgb, var(--text) var(--row-dim-2), transparent);
 }
 
