@@ -339,9 +339,20 @@ async function updateTags(tags: readonly string[]): Promise<void> {
   }
 }
 
+// A menu that has just closed hands focus back to its own button, which would blur the new input and close it.
+let tagInputOpenedAt = 0;
 function startAddingTag(): void {
   isAddingTag.value = true;
+  tagInputOpenedAt = Date.now();
   void nextTick(() => tagInput.value?.focus());
+}
+
+function handleTagInputBlur(): void {
+  if (!newTagInput.value.trim() && Date.now() - tagInputOpenedAt < 600) {
+    void nextTick(() => tagInput.value?.focus());
+    return;
+  }
+  void addTag();
 }
 
 // "Add tag…" from the ⋯ menu or a session row's menu opens the input here, once this header shows that session.
@@ -456,7 +467,7 @@ function handleTagInputKeydown(event: KeyboardEvent): void {
               data-testid="tag-input"
               placeholder="Tag name…"
               class="session-detail-header__tag-input"
-              @blur="addTag"
+              @blur="handleTagInputBlur"
               @keydown="handleTagInputKeydown"
             >
           </span>
@@ -683,7 +694,7 @@ function handleTagInputKeydown(event: KeyboardEvent): void {
 
 .session-detail-header__main {
   display: flex;
-  min-width: 0;
+  min-width: min(24ch, 40cqw);
   flex: 1;
   flex-direction: column;
   overflow: hidden;
@@ -714,8 +725,9 @@ function handleTagInputKeydown(event: KeyboardEvent): void {
   gap: 6px;
 }
 
+/* The title comes first: it keeps about 24 characters before the chips and the branch button give way. */
 .session-detail-header__title {
-  min-width: 0;
+  min-width: min(24ch, 100%);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

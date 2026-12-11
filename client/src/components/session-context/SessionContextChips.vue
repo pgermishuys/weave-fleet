@@ -111,7 +111,7 @@ function show(target: string): void {
         :size="13"
         aria-hidden="true"
       />
-      from <span class="context-chip__number">#{{ pendingOrigin.number }}</span>
+      <span class="context-origin__from">from </span><span class="context-chip__number">#{{ pendingOrigin.number }}</span>
     </button>
 
     <button
@@ -128,7 +128,7 @@ function show(target: string): void {
         :link="originLink"
         :size="13"
       />
-      from <span class="context-chip__number">#{{ linkNumber(originLink) }}</span>
+      <span class="context-origin__from">from </span><span class="context-chip__number">#{{ linkNumber(originLink) }}</span>
     </button>
 
     <span
@@ -268,6 +268,14 @@ function show(target: string): void {
 
 
 
+
+/* The title comes first: in a narrow header the origin chip is its icon alone (its tooltip says the rest). */
+@container session-detail-header (max-width: 46rem) {
+  .context-origin__from,
+  .context-origin .context-chip__number {
+    display: none;
+  }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .context-chip {
