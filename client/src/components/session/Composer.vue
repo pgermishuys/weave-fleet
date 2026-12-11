@@ -7,6 +7,8 @@ import { ArrowUp, CornerDownRight, ListEnd, Plus, Square, SquareTerminal, X, Mes
 import AutocompletePopup from "@/components/session/AutocompletePopup.vue";
 import ReferenceMirror from "@/components/session/ReferenceMirror.vue";
 import ContextRing from "@/components/session/ContextRing.vue";
+import ModStatusChip from "@/components/mods/ModStatusChip.vue";
+import { useIsMobileNav } from "@/composables/use-media-query";
 import ImageAttachmentChips from "@/components/session/ImageAttachmentChips.vue";
 import AgentSelector from "@/components/session/AgentSelector.vue";
 import ModelSelector from "@/components/session/ModelSelector.vue";
@@ -136,6 +138,7 @@ const {
 const { files: draftFiles, addFile, removeFile, clearFiles } = useDraftFiles(props.sessionId);
 const machine = useMachineTarget();
 const machines = useMachinesStore();
+const phone = useIsMobileNav();
 /** The machine the session runs on: the live one, or another opened in place. */
 const runsOn = computed(() => machines.entries.find((entry) => entry.key === machine.key) ?? machines.live);
 const machineAnswering = computed(() => machines.isAnswering(machine.key));
@@ -1409,6 +1412,12 @@ function handleKeydown(event: KeyboardEvent): void {
       </div>
 
       <div class="composer-under">
+        <!-- A mod's status chip: at the left of this row, on the desktop (a phone has no status chips). -->
+        <ModStatusChip
+          v-if="!phone"
+          class="composer-mod-chip"
+          :session-id="sessionId"
+        />
         <span
           v-if="isShellMode"
           class="composer-shell-mode"
@@ -1619,6 +1628,11 @@ function handleKeydown(event: KeyboardEvent): void {
 
 .composer-where--quiet {
   opacity: 0.7;
+}
+
+/* The mod's chip sits at the row's left; the agent, model and context stay at the right. */
+.composer-mod-chip {
+  margin-right: auto;
 }
 
 .composer-side-mode {

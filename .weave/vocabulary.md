@@ -51,14 +51,11 @@ No gutter between rail and context, or between session-list and conversation.
 | `automations-list`| `client/src/routes/pipelines.tsx`                   |
 | shell             | `client/src/components/layout/AppShell.vue`         |
 
-## Status Bar
+## Status Bar (removed)
 
-A persistent bottom bar spanning the full width below all panels:
-
-- **Left:** Keyboard shortcut hints (`Ctrl N` New session, `Ctrl K` Command, etc.)
-- **Right:** Session state dot + status label + model badge + token count
-
-Component: `client/src/components/layout/StatusBar.vue` (to be created)
+There is no bottom bar any more. Its items moved: shortcut hints live in the controls' tooltips and Ctrl K; the terminal
+toggle is the header's terminal button, the panel launcher and Ctrl J; running work, the usage chip and notice chips are
+at the foot of the session list beside Archived; a mod's status chip is at the left of the row under the composer.
 
 ## Design Tokens
 

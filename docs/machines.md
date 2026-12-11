@@ -331,7 +331,7 @@ downloaded, the rule every machine follows by default, **Check now** (asks every
 machines now**. When there's nothing to do it's one quiet line saying every machine that can be reached is on the
 latest version, and when it last checked.
 
-A chip in the status bar counts the machines that can update ("↑ 2 machines can update"), or follows a rollout
+A chip at the foot of the session list counts the machines that can update ("↑ 2 machines can update"), or follows a rollout
 ("Updating machines · 1 of 3"), and opens Settings → Updates & about. The desktop app's own update stays in Settings →
 Updates & about, whose Fleet line points to its Machines group when an update is waiting.
 

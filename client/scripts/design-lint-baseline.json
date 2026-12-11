@@ -1,7 +1,7 @@
 {
   "rules": {
     "RAW_BUTTON": {
-      "total": 677,
+      "total": 670,
       "files": {
         "src/components/analytics/AnalyticsFilters.vue": 1,
         "src/components/analytics/AnalyticsNavPanel.vue": 1,
@@ -44,7 +44,6 @@
         "src/components/layout/RailButton.vue": 1,
         "src/components/layout/RightPanelTabs.vue": 1,
         "src/components/layout/RunningWorkCounter.vue": 1,
-        "src/components/layout/StatusBar.vue": 7,
         "src/components/layout/UsageLimitsPopover.vue": 3,
         "src/components/mission-control/FleetNavPanel.vue": 2,
         "src/components/mission-control/FleetViewStrip.vue": 1,
@@ -219,7 +218,7 @@
       }
     },
     "HARDCODED_RADIUS": {
-      "total": 280,
+      "total": 279,
       "files": {
         "src/components/analytics/AnalyticsSectionStrip.vue": 1,
         "src/components/analytics/charts/HorizontalCostBars.vue": 2,
@@ -258,7 +257,6 @@
         "src/components/jobs/JobsStrip.vue": 1,
         "src/components/layout/MachineSwitch.vue": 2,
         "src/components/layout/RunningWorkCounter.vue": 2,
-        "src/components/layout/StatusBar.vue": 1,
         "src/components/layout/UsageLimitsPopover.vue": 3,
         "src/components/mission-control/FleetViewStrip.vue": 1,
         "src/components/mods/ModButton.vue": 1,

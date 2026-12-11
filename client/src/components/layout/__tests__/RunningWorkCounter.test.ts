@@ -19,7 +19,7 @@ vi.mock("@/composables/use-signalr-socket", () => ({
 }));
 vi.mock("@tanstack/vue-router", () => ({ useRouter: () => ({ navigate }), useLocation: () => ({ value: "/" }) }));
 
-import StatusBar from "@/components/layout/StatusBar.vue";
+import SessionListFootChips from "@/components/sessions/SessionListFootChips.vue";
 import { _resetRunningWorkForTesting } from "@/composables/use-running-work";
 import { useSessionsStore } from "@/stores/sessions";
 
@@ -50,7 +50,7 @@ function counter(wrapper: { find: (selector: string) => ReturnType<ReturnType<ty
   return wrapper.find("[data-testid='running-work-counter']");
 }
 
-describe("the status bar's running-work counter", () => {
+describe("the session list footer's running-work counter", () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
     vi.setSystemTime(T0);
@@ -67,7 +67,7 @@ describe("the status bar's running-work counter", () => {
 
   it("is hidden when nothing runs", async () => {
     apiGet.mockResolvedValue({ data: [], response: { ok: true, status: 200 } });
-    const wrapper = mount(StatusBar);
+    const wrapper = mount(SessionListFootChips);
     await flushPromises();
 
     expect(apiGet).toHaveBeenCalledWith("/api/work/running");
@@ -80,7 +80,7 @@ describe("the status bar's running-work counter", () => {
       data: [shell("s2", "w-dev", "bun run dev --port 5174"), shell("s1", "w-e2e", "bun run test:e2e"), reviewer],
       response: { ok: true, status: 200 },
     });
-    const wrapper = mount(StatusBar);
+    const wrapper = mount(SessionListFootChips);
     await flushPromises();
 
     expect(counter(wrapper).text()).toBe("3 running in 2 sessions");
@@ -88,7 +88,7 @@ describe("the status bar's running-work counter", () => {
 
   it("follows work starting and ending in any session without asking Fleet again", async () => {
     apiGet.mockResolvedValue({ data: [], response: { ok: true, status: 200 } });
-    const wrapper = mount(StatusBar);
+    const wrapper = mount(SessionListFootChips);
     await flushPromises();
 
     for (const handler of globalHandlers) handler({ type: "work.started", payload: shell("s1", "w-e2e", "bun run test:e2e") as never });
@@ -109,7 +109,7 @@ describe("the status bar's running-work counter", () => {
       data: [shell("s2", "w-dev", "bun run dev --port 5174"), shell("s1", "w-e2e", "bun run test:e2e"), reviewer],
       response: { ok: true, status: 200 },
     });
-    const wrapper = mount(StatusBar, { attachTo: document.body, global: { stubs: { teleport: false } } });
+    const wrapper = mount(SessionListFootChips, { attachTo: document.body, global: { stubs: { teleport: false } } });
     await flushPromises();
 
     await counter(wrapper).trigger("click");

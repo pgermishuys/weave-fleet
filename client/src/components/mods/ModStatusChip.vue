@@ -6,7 +6,7 @@ import { statusChips, useModView } from "@/lib/mods/points";
 import { useResolvedModView } from "@/lib/mods/resolve";
 import type { ModAction } from "@/lib/mods/types";
 
-/** A mod's chip in the status bar for one session. Draws nothing, not even a wrapper, unless a mod's valid tree is there. */
+/** A mod's chip for one session, drawn at the left of the row under the composer (it was in the status bar). Draws nothing, not even a wrapper, unless a mod's valid tree is there. */
 const props = defineProps<{ sessionId: string }>();
 
 const view = useModView(statusChips, () => props.sessionId);

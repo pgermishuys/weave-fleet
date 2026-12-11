@@ -37,7 +37,7 @@ export interface NoticeContent {
 export interface Notice extends NoticeContent {
   /** Stable key. A notice whose id has been shown before comes back settled, as its chip, never as a card. */
   id: string;
-  /** What the status bar chip says once the card settles. Without one, the notice goes away when it settles. */
+  /** What the footer chip says once the card settles. Without one, the notice goes away when it settles. */
   chip?: string;
   /** Only ever a chip: it never opens as a card by itself. */
   quiet?: boolean;
@@ -81,7 +81,7 @@ function writeShown(ids: readonly string[]): void {
 }
 
 /**
- * Quiet, one-at-a-time notices. A notice opens as a small card once, then settles into a chip in the status bar that
+ * Quiet, one-at-a-time notices. A notice opens as a small card once, then settles into a chip in the session list's footer that
  * stays until whatever posted it removes it. Fleet remembers which notices it has shown, so the same one never
  * interrupts twice, even across restarts. When a card may open is up to the host (NoticeCard.vue), which waits for a
  * quiet moment.

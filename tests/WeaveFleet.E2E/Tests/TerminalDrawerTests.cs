@@ -79,7 +79,8 @@ public sealed class TerminalDrawerTests : E2ETestBase,
             await Page.Keyboard.PressAsync("Control+j");
             await Assertions.Expect(Page.Locator(".terminal-drawer .xterm-rows")).ToBeVisibleAsync(new() { Timeout = 15_000 });
             await Page.Locator(".terminal-drawer .xterm").ClickAsync();
-            await Assertions.Expect(Page.Locator("[data-testid=terminal-keyboard-hint]")).ToBeVisibleAsync();
+            // The terminal has the keyboard (the status bar that used to say so is gone).
+            await Assertions.Expect(Page.Locator(".terminal-drawer .xterm-helper-textarea")).ToBeFocusedAsync();
 
             await Page.Keyboard.PressAsync("Control+k");
             await Page.Keyboard.PressAsync("Escape");
