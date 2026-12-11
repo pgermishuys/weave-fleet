@@ -26,6 +26,17 @@ The reset ran on the **wall clock**, so a burst across the window's edge saw a f
 - Reset at the window's start
 - Keep \`used\` per window
 - Add a test for the edge
+  - and one for a burst that spans two windows
+
+| Check | Before | After |
+|---|---|--:|
+| Burst at the edge | let through | **held** |
+| Steady load | \`ok\` | ok |
+
+> The limiter's notes were written before windows slid.
+
+- [x] Move the reset
+- [ ] Ship it
 
 \`\`\`ts
 take(now: number) {
