@@ -37,12 +37,22 @@ export function isSessionLive(item: SessionListItem): boolean {
   return LIVE_STATUSES.has(item.sessionStatus);
 }
 
+/**
+ * When a row was last active: for a row of the sidebar's tree, the newest activity in it or under it (what the tree is
+ * ordered by), else the session's own last update.
+ */
+export function lastActivityOf(item: SessionListItem): string | number | undefined {
+  const treeAt = (item as { treeActivityAt?: string }).treeActivityAt;
+  if (treeAt) return treeAt;
+  const time = item.session.time;
+  return time?.updated ?? time?.created;
+}
+
 /** Live sessions never dim. Everything else fades by its last activity. */
 export function sessionRowDim(item: SessionListItem, now: number): SessionRowDim {
   if (isSessionLive(item)) return 0;
 
-  const time = item.session.time;
-  const ts = toTimestamp(time?.updated ?? time?.created ?? "");
+  const ts = toTimestamp(lastActivityOf(item) ?? "");
   if (!Number.isFinite(ts)) return 0;
 
   const age = now - ts;
@@ -102,8 +112,7 @@ export function sessionRowStatus(item: SessionListItem, now: number, machineAnsw
         const description = reason ? `Last turn failed: ${reason}` : "Last turn failed";
         return { label: "Failed", tone: "error", description };
       }
-      const time = item.session.time;
-      const at = time?.updated ?? time?.created;
+      const at = lastActivityOf(item);
       return {
         label: formatRelative(at, { now, compact: true }),
         tone: "quiet",

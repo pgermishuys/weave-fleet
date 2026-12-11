@@ -92,6 +92,18 @@ public interface ISessionRepository
 
     /// <summary>The user's pinned sessions that aren't archived, in the order they're pinned.</summary>
     Task<IReadOnlyList<(string Id, double PinOrder)>> ListPinnedAsync();
+
+    /// <summary>
+    /// The user's listed sessions (not a subagent's, not a side conversation) whose retention status is one of
+    /// <paramref name="retentionStatuses"/> (all of them when null), as the session tree needs them: a light read.
+    /// </summary>
+    Task<IReadOnlyList<SessionTreeNode>> ListTreeNodesAsync(IReadOnlyList<string>? retentionStatuses);
+
+    /// <summary>The user's sessions with these ids, in no particular order; ids that aren't theirs are left out.</summary>
+    Task<IReadOnlyList<Session>> GetByIdsAsync(IReadOnlyCollection<string> ids);
+
+    /// <summary>Records that something happened in the session at <paramref name="at"/> (ISO 8601 UTC): the tree orders by it.</summary>
+    Task UpdateLastActivityAsync(string id, string at);
     /// <summary>
     /// Persist the most-recent model selection used on this session, so a SPA refresh
     /// (which loses local state) can fall back to it on the next prompt.

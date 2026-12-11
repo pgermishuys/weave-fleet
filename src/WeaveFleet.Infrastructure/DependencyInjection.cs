@@ -209,6 +209,7 @@ public static class DependencyInjection
         // Application services (scoped)
         services.AddScoped<ProjectService>();
         services.AddScoped<SessionService>();
+        services.AddScoped<WeaveFleet.Application.Sessions.Tree.SessionTreeService>();
         services.AddScoped<WeaveFleet.Application.Progress.SessionProgressReader>();
         services.AddScoped<WeaveFleet.Application.Workspaces.Worktrees.WorktreeNamingService>();
         services.AddScoped<WorkspaceService>();

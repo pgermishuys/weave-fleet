@@ -135,7 +135,7 @@ public sealed class SessionLifecycleEndpointTests
             CreatedAt = DateTime.UtcNow.ToString("O")
         });
         builder.Build();
-        return new SessionService(builder.SessionRepository, builder.ProjectRepository, builder.Retention, builder.ActivityTracker);
+        return new SessionService(builder.SessionRepository, builder.ProjectRepository, builder.Retention, builder.ActivityTracker, builder.EventBroadcaster, builder.UserContext);
     }
 
     private static SessionService BuildSessionService(InMemorySessionRepository sessionRepository)
@@ -155,7 +155,7 @@ public sealed class SessionLifecycleEndpointTests
         });
         builder.Build();
         // Return service using the passed-in sessionRepository so ListAsyncCalls are tracked there
-        return new SessionService(sessionRepository, builder.ProjectRepository, builder.Retention, builder.ActivityTracker);
+        return new SessionService(sessionRepository, builder.ProjectRepository, builder.Retention, builder.ActivityTracker, builder.EventBroadcaster, builder.UserContext);
     }
 
     private static Session MakeSession(string id, string status, string retentionStatus)

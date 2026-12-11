@@ -436,6 +436,39 @@ public sealed class InMemorySessionRepository : ISessionRepository
         return Task.FromResult(pinned);
     }
 
+    private readonly Dictionary<string, string> _lastActivity = new(StringComparer.Ordinal);
+
+    /// <summary>Each session's last activity as written through <see cref="UpdateLastActivityAsync"/>.</summary>
+    public IReadOnlyDictionary<string, string> LastActivity => _lastActivity;
+
+    public Task<IReadOnlyList<SessionTreeNode>> ListTreeNodesAsync(IReadOnlyList<string>? retentionStatuses)
+    {
+        IReadOnlyList<SessionTreeNode> nodes = _store.Values
+            .Where(s => s.ParentSessionId is null && s.SideOfSessionId is null)
+            .Where(s => retentionStatuses is not { Count: > 0 } || retentionStatuses.Contains(s.RetentionStatus))
+            .Select(s => new SessionTreeNode(
+                s.Id, s.ProjectId, s.Title, s.ForkedFromSessionId, s.SpawnedBySessionId, s.SpawnKind, s.LineageDetachedAt,
+                s.PinOrder, s.CreatedAt, _lastActivity.GetValueOrDefault(s.Id), s.Status))
+            .ToList();
+        return Task.FromResult(nodes);
+    }
+
+    public Task<IReadOnlyList<Session>> GetByIdsAsync(IReadOnlyCollection<string> ids)
+    {
+        IReadOnlyList<Session> found = ids.Distinct(StringComparer.Ordinal)
+            .Select(id => _store.GetValueOrDefault(id))
+            .OfType<Session>()
+            .ToList();
+        return Task.FromResult(found);
+    }
+
+    public Task UpdateLastActivityAsync(string id, string at)
+    {
+        if (!_lastActivity.TryGetValue(id, out var was) || string.CompareOrdinal(was, at) < 0)
+            _lastActivity[id] = at;
+        return Task.CompletedTask;
+    }
+
     public Task UpdateSelectedModelAsync(string id, string providerId, string modelId)
     {
         if (_store.TryGetValue(id, out var session))

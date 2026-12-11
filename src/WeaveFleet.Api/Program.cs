@@ -261,6 +261,7 @@ builder.AddFleetTelemetry();
 builder.AddFleetDiagnosticLogging();
 builder.Services.AddSingleton<WeaveFleet.Application.Tools.ToolDetector>();
 builder.Services.AddSingleton<WeaveFleet.Api.Browser.PreviewGateway>();
+builder.Services.AddScoped<WeaveFleet.Api.Endpoints.SessionListRows>();
 builder.Services.AddSingleton(_ => WeaveFleet.Application.Workspaces.KeyFileConfig.Load());
 builder.Services.AddSingleton<WeaveFleet.Application.Workspaces.KeyFileScanner>();
 builder.Services.AddSingleton<WeaveFleet.Application.Configuration.ILocalFleetUrl, WeaveFleet.Api.LocalFleetUrl>();

@@ -445,6 +445,8 @@ internal sealed record ErrorResponse(string Error);
 [JsonSerializable(typeof(WeaveFleet.Application.DTOs.PinSessionRequest))]
 [JsonSerializable(typeof(WeaveFleet.Application.DTOs.PinSessionResponse))]
 [JsonSerializable(typeof(WeaveFleet.Application.DTOs.SessionListResponse))]
+[JsonSerializable(typeof(WeaveFleet.Application.DTOs.SessionTreeItem))]
+[JsonSerializable(typeof(WeaveFleet.Application.DTOs.SessionTreeResponse))]
 [JsonSerializable(typeof(WeaveFleet.Application.DTOs.SessionProgressDto))]
 [JsonSerializable(typeof(WeaveFleet.Application.DTOs.SessionProgressSummaryDto))]
 [JsonSerializable(typeof(WeaveFleet.Application.DTOs.FleetSummaryResponse))]

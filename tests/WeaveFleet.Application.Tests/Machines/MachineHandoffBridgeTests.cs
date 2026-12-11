@@ -60,7 +60,7 @@ public sealed class MachineHandoffBridgeTests : IDisposable
             RetentionStatus = "active", HarnessType = "opencode",
         });
         builder.Build();
-        var sessions = new SessionService(builder.SessionRepository, builder.ProjectRepository, builder.Retention, builder.ActivityTracker);
+        var sessions = new SessionService(builder.SessionRepository, builder.ProjectRepository, builder.Retention, builder.ActivityTracker, builder.EventBroadcaster, builder.UserContext);
         _watches = new SessionUpdates(
             new SessionActivityTracker(),
             TestServiceScopeFactory.Create(services =>

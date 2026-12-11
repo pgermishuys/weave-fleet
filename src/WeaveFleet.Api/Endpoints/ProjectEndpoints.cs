@@ -1,5 +1,6 @@
 using WeaveFleet.Api;
 using WeaveFleet.Application.DTOs;
+using WeaveFleet.Application.Sessions.Tree;
 using WeaveFleet.Application.Workspaces;
 using WeaveFleet.Domain.Repositories;
 
@@ -14,9 +15,12 @@ public static class ProjectEndpoints
         var group = app.MapGroup("/api/projects").WithTags("Projects");
 
         // GET /api/projects
+        // Each project carries the sidebar's counts over its sessions in the session tree (not archived): its top-level
+        // sessions, those working and those waiting on the user at any depth, and its latest activity.
         group.MapGet("/", async (
             ProjectService projectService,
-            IProjectRepository projectRepository) =>
+            IProjectRepository projectRepository,
+            SessionTreeService sessionTree) =>
         {
             var result = await projectService.ListProjectsAsync();
             if (result.IsFailure)
@@ -24,11 +28,19 @@ public static class ProjectEndpoints
 
             var projects = result.Value;
             var responses = new List<ProjectResponse>(projects.Count);
+            var rollups = await sessionTree.ProjectRollupsAsync();
 
             foreach (var p in projects)
             {
                 var count = await projectRepository.GetSessionCountAsync(p.Id);
-                responses.Add(new ProjectResponse(p.Id, p.Name, p.Description, p.Type, p.Position, count, p.CreatedAt, p.UpdatedAt));
+                var rollup = rollups.GetValueOrDefault(p.Id);
+                responses.Add(new ProjectResponse(p.Id, p.Name, p.Description, p.Type, p.Position, count, p.CreatedAt, p.UpdatedAt)
+                {
+                    RootCount = rollup?.RootCount ?? 0,
+                    LiveCount = rollup?.LiveCount ?? 0,
+                    WaitingCount = rollup?.WaitingCount ?? 0,
+                    LastActivityAt = rollup?.LastActivityAt is { } last ? SessionActivityTime.Format(last) : null,
+                });
             }
 
             return Results.Ok(responses);

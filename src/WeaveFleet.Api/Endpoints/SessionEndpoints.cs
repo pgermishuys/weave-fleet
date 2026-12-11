@@ -23,6 +23,7 @@ using WeaveFleet.Application.Sessions.Prompting;
 using WeaveFleet.Application.Workspaces;
 using WeaveFleet.Application.Sessions.Shell;
 using WeaveFleet.Application.Sessions.Side;
+using WeaveFleet.Application.Sessions.Tree;
 using WeaveFleet.Application.Sessions.Work;
 using WeaveFleet.Application.SessionSources;
 using WeaveFleet.Application.Users;
@@ -49,19 +50,7 @@ public static class SessionEndpoints
         // GET /api/sessions?limit=&offset=&status=&projectId=&tags=
         group.MapGet("/", async (
             SessionService sessionService,
-            ISessionRepository sessionRepository,
-            ISessionSourceUsageRepository sessionSourceUsageRepository,
-            IProjectRepository projectRepository,
-            IWorkspaceRepository workspaceRepository,
-            SessionActivityTracker activityTracker,
-            SessionCapabilitiesResolver capabilitiesResolver,
-            SessionProgressReader progressReader,
-            IDelegationRepository delegationRepository,
-            ICanvasRepository canvasRepository,
-            IScheduledRetryRepository scheduledRetries,
-            SessionInterruptions restartInterruptions,
-            ISessionInterruptionRepository interruptionRepository,
-            WeaveFleet.Application.TerminalSessions.TerminalSessionPresence terminalPresence,
+            SessionListRows listRows,
             CancellationToken ct,
             int limit = 100,
             int offset = 0,
@@ -79,70 +68,70 @@ public static class SessionEndpoints
                 : null;
 
             var result = await sessionService.ListSessionsAsync(limit, offset, statuses, projectId, retentionStatus, tagsList);
-            return await result.Match<Task<IResult>>(async sessions =>
-                {
-                    var projectNamesById = (await projectRepository.ListAsync())
-                        .ToDictionary(project => project.Id, project => project.Name, StringComparer.Ordinal);
-
-                    // Get child-to-parent mapping for all active children
-                    var childToParent = await sessionRepository.GetActiveChildToParentMappingAsync();
-
-                    // Filter to only include parents whose children are actually busy according to the activity tracker.
-                    // A child working in the background isn't its parent's work: the parent is free until it's told.
-                    var parentIdsWithBusyChildren = new HashSet<string>(StringComparer.Ordinal);
-                    foreach (var (childId, parentId) in childToParent)
-                    {
-                        if (activityTracker.IsChildInBackground(childId))
-                            continue;
-
-                        var childActivityStatus = activityTracker.GetEffectiveActivityStatus(childId);
-                        if (SessionActivityTracker.IsWorking(childActivityStatus))
-                        {
-                            parentIdsWithBusyChildren.Add(parentId);
-                        }
-                    }
-
-                    var originsBySessionId = await sessionSourceUsageRepository.GetPrimaryBySessionIdsAsync(
-                        sessions.Select(session => session.Id).ToArray());
-
-                    var workspacesById = (await workspaceRepository.ListAsync())
-                        .ToDictionary(workspace => workspace.Id, StringComparer.Ordinal);
-
-                    var progressBySessionId = await progressReader.GetSummariesAsync(
-                        sessions.Select(session => session.Id).ToArray(), ct);
-
-                    var runningWorkBySessionId = await delegationRepository.CountRunningAsync(
-                        sessions.Select(session => session.Id).ToArray());
-
-                    var pagesBySessionId = await canvasRepository.SummarizePagesAsync();
-
-                    var retriesBySessionId = (await scheduledRetries.ListForUserAsync())
-                        .ToDictionary(retry => retry.SessionId, ScheduledRetryView.From, StringComparer.Ordinal);
-
-                    var interruptedBySessionId = restartInterruptions.Enabled
-                        ? (await interruptionRepository.ListForUserAsync())
-                            .ToDictionary(item => item.SessionId, item => SessionInterruptionView.From(item, restartInterruptions.WillContinueByItself(item.SessionId)), StringComparer.Ordinal)
-                        : new Dictionary<string, SessionInterruptionView>(StringComparer.Ordinal);
-
-                    var failedBySessionId = (await interruptionRepository.ListFailuresForUserAsync())
-                        .ToDictionary(item => item.Key, item => SessionFailureView.From(item.Value), StringComparer.Ordinal);
-
-                    return Results.Ok(sessions.Select(session => ToListResponse(session, parentIdsWithBusyChildren, projectNamesById, originsBySessionId, activityTracker, capabilitiesResolver, workspacesById) with
-                    {
-                        Progress = progressBySessionId.GetValueOrDefault(session.Id),
-                        RunningWorkCount = runningWorkBySessionId.GetValueOrDefault(session.Id),
-                        PageCount = pagesBySessionId.GetValueOrDefault(session.Id)?.Count ?? 0,
-                        LastPageShownAt = pagesBySessionId.GetValueOrDefault(session.Id)?.LastShownAt,
-                        ScheduledRetry = retriesBySessionId.GetValueOrDefault(session.Id),
-                        Interrupted = interruptedBySessionId.GetValueOrDefault(session.Id),
-                        Failed = failedBySessionId.GetValueOrDefault(session.Id),
-                        InTerminal = session.SpawnKind == SpawnKinds.Terminal && session.HarnessResumeToken is { } resumeToken && terminalPresence.IsOpen(resumeToken),
-                    }).ToList());
-                },
+            return await result.Match<Task<IResult>>(
+                async sessions => Results.Ok(await listRows.BuildAsync(sessions, ct)),
                 error => Task.FromResult(Results.Problem(error.Description) as IResult));
         })
         .Produces<List<SessionListResponse>>(200)
         .WithName("GetSessions");
+
+        // GET /api/sessions/tree?projectId=&parentId=&ids=&limit=&before=&retentionStatus= — the sidebar's session tree:
+        // a project's top level a page at a time (with what's live below it), a session's children, or single rows.
+        group.MapGet("/tree", async (
+            SessionTreeService tree,
+            SessionListRows listRows,
+            CancellationToken ct,
+            string? projectId = null,
+            string? parentId = null,
+            string? ids = null,
+            int? limit = null,
+            string? before = null,
+            string? retentionStatus = null) =>
+        {
+            SessionTreeSlice slice;
+            if (!string.IsNullOrWhiteSpace(ids))
+            {
+                var wanted = ids.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                if (wanted.Length > SessionTreeService.MaxIds)
+                    return Results.BadRequest(new ApiErrorResponse($"Ask for at most {SessionTreeService.MaxIds} sessions at a time."));
+                slice = await tree.ByIdsAsync(wanted, retentionStatus);
+            }
+            else if (!string.IsNullOrWhiteSpace(parentId))
+            {
+                slice = await tree.ChildrenAsync(parentId, retentionStatus);
+            }
+            else if (!string.IsNullOrWhiteSpace(projectId))
+            {
+                var roots = await tree.RootsAsync(projectId, limit, before, retentionStatus);
+                if (roots.IsFailure)
+                    return Results.BadRequest(new ApiErrorResponse(roots.Error.Description));
+                slice = roots.Value;
+            }
+            else
+            {
+                return Results.BadRequest(new ApiErrorResponse("Say which project (projectId), which session's children (parentId) or which sessions (ids)."));
+            }
+
+            return Results.Ok(await ToTreeResponseAsync(slice, listRows, ct));
+        })
+        .Produces<SessionTreeResponse>(200)
+        .Produces<ApiErrorResponse>(400)
+        .WithName("GetSessionTree");
+
+        // GET /api/sessions/tree/search?q=&limit= — sessions whose title has q in it, across projects, newest activity first.
+        group.MapGet("/tree/search", async (
+            SessionTreeService tree,
+            SessionListRows listRows,
+            CancellationToken ct,
+            string? q = null,
+            int? limit = null,
+            string? retentionStatus = null) =>
+        {
+            var slice = await tree.SearchAsync(q ?? "", limit, retentionStatus);
+            return Results.Ok(await ToTreeResponseAsync(slice, listRows, ct));
+        })
+        .Produces<SessionTreeResponse>(200)
+        .WithName("SearchSessionTree");
 
         // GET /api/sessions/now — what each of the user's sessions is doing this second, by session id: mission control's
         // "now" lines. The first call starts the bookkeeping, so it answers empty until agents do something next.
@@ -1401,7 +1390,7 @@ public static class SessionEndpoints
     /// Workspace fields (branch, isolation, source directory) come from <paramref name="workspacesById"/> when
     /// given; instance details are still placeholders.
     /// </summary>
-    private static SessionListResponse ToListResponse(
+    internal static SessionListResponse ToListResponse(
         Session s,
         HashSet<string> parentIdsWithBusyChildren,
         Dictionary<string, string> projectNamesById,
@@ -1469,6 +1458,27 @@ public static class SessionEndpoints
             LineageDetachedAt = s.LineageDetachedAt,
             PinOrder = s.PinOrder,
         }.WithRetry(activityTracker);
+    }
+
+    /// <summary>The tree's sessions as list rows, each with its counts and its parent in the tree.</summary>
+    private static async Task<SessionTreeResponse> ToTreeResponseAsync(SessionTreeSlice slice, SessionListRows listRows, CancellationToken ct)
+    {
+        var rows = await listRows.BuildAsync(slice.Entries.Select(entry => entry.Session).ToList(), ct);
+        var items = new List<SessionTreeItem>(rows.Count);
+        for (var i = 0; i < rows.Count; i++)
+        {
+            var entry = slice.Entries[i];
+            items.Add(new SessionTreeItem(rows[i])
+            {
+                ChildCount = entry.Rollup.ChildCount,
+                DescendantCount = entry.Rollup.DescendantCount,
+                LiveCount = entry.Rollup.LiveCount,
+                WaitingCount = entry.Rollup.WaitingCount,
+                TreeActivityAt = SessionActivityTime.Format(entry.Rollup.TreeActivityAt),
+                TreeParentId = entry.TreeParentId,
+            });
+        }
+        return new SessionTreeResponse(items, slice.NextBefore);
     }
 
     private static SessionOriginDto ToOriginDto(SessionSourceUsage usage) =>

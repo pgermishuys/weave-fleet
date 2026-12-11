@@ -1,6 +1,7 @@
 import { defineStore } from "pinia";
 import { ref, shallowRef } from "vue";
 import type { SessionListItem } from "@/api/client";
+import { useSessionTreeStore } from "@/stores/session-tree";
 
 type SessionStateOverride = Partial<Pick<SessionListItem, "activityStatus" | "lifecycleStatus" | "retentionStatus" | "sessionStatus">>;
 
@@ -23,7 +24,10 @@ export const useSessionsStore = defineStore("sessions", () => {
   /** The session's row: from the live machine's list, or from the sessions on other machines opened here. */
   function sessionById(sessionId: string | null | undefined): SessionListItem | null {
     if (!sessionId) return null;
-    return sessions.value.find((item) => item.session.id === sessionId) ?? elsewhere.value.get(sessionId)?.item ?? null;
+    return sessions.value.find((item) => item.session.id === sessionId)
+      ?? elsewhere.value.get(sessionId)?.item
+      ?? useSessionTreeStore().rowOf(sessionId)
+      ?? null;
   }
 
   /** Keeps the row of a session on another machine (`machineKey`) that's open here. */
@@ -61,6 +65,8 @@ export const useSessionsStore = defineStore("sessions", () => {
     sessionId: string,
     patch: Partial<SessionListItem>,
   ): void {
+    // The sidebar's tree holds rows of its own: every live patch reaches them too.
+    useSessionTreeStore().patchRow(sessionId, patch);
     const away = elsewhere.value.get(sessionId);
     if (away) {
       elsewhere.value = new Map(elsewhere.value).set(sessionId, { ...away, item: { ...away.item, ...patch } });
@@ -78,6 +84,7 @@ export const useSessionsStore = defineStore("sessions", () => {
 
   /** Moves a session to a project, with the rest of its workflow run: Fleet moves a run's steps together. */
   function patchSessionProject(sessionId: string, projectId: string | null, projectName: string | null): void {
+    useSessionTreeStore().patchRow(sessionId, { projectId, projectName });
     const runId = sessions.value.find((item) => item.session.id === sessionId)?.workflowRunId ?? null;
     sessions.value = sessions.value.map((item) => item.session.id === sessionId || (runId !== null && item.workflowRunId === runId)
       ? { ...item, projectId, projectName }
@@ -85,6 +92,7 @@ export const useSessionsStore = defineStore("sessions", () => {
   }
 
   function upsertSession(nextSession: SessionListItem): void {
+    useSessionTreeStore().patchRow(nextSession.session.id, nextSession);
     const existingSession = sessions.value.find((item) => item.session.id === nextSession.session.id);
     if (existingSession) {
       Object.assign(existingSession, nextSession);
@@ -96,6 +104,7 @@ export const useSessionsStore = defineStore("sessions", () => {
   }
 
   function removeSession(sessionId: string): void {
+    useSessionTreeStore().removeRow(sessionId);
     const wasElsewhere = elsewhere.value.has(sessionId);
     if (wasElsewhere) {
       const next = new Map(elsewhere.value);

@@ -1025,8 +1025,31 @@ export interface ProjectResponse {
   type: string;
   position: number;
   sessionCount: number;
+  /** Sessions the user started (the tree's roots), how many in the project are working or waiting, any depth. */
+  rootCount?: number;
+  liveCount?: number;
+  waitingCount?: number;
+  lastActivityAt?: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+/** A row of the session tree: a list row, with what's under it (`GET /api/sessions/tree`). */
+export interface SessionTreeItem extends SessionListItem {
+  /** The session it nests under in the tree, or null for a root of its project. */
+  treeParentId: string | null;
+  childCount: number;
+  descendantCount: number;
+  /** Sessions under it working, and waiting on you. */
+  liveCount: number;
+  waitingCount: number;
+  /** Its latest activity or its descendants', whichever is later. */
+  treeActivityAt: string | null;
+}
+
+export interface SessionTreePage {
+  items: SessionTreeItem[];
+  nextBefore: string | null;
 }
 
 // ─── Session File Browser Types (re-exported from generated schema) ────────

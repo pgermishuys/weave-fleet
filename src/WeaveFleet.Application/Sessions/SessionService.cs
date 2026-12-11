@@ -1,6 +1,9 @@
 using System.Diagnostics;
 using WeaveFleet.Application.Diagnostics;
+using WeaveFleet.Application.Events;
 using WeaveFleet.Application.Sessions.Retention;
+using WeaveFleet.Application.Sessions.Tree;
+using WeaveFleet.Application.Users;
 using WeaveFleet.Domain.Common;
 using WeaveFleet.Domain.Entities;
 using WeaveFleet.Domain.Repositories;
@@ -14,7 +17,9 @@ public sealed class SessionService(
     ISessionRepository sessionRepository,
     IProjectRepository projectRepository,
     SessionRetention sessionRetention,
-    SessionActivityTracker activityTracker)
+    SessionActivityTracker activityTracker,
+    IEventBroadcaster eventBroadcaster,
+    IUserContext userContext)
 {
     public async Task<Result<IReadOnlyList<Session>>> ListSessionsAsync(
         int limit = 100,
@@ -74,6 +79,7 @@ public sealed class SessionService(
             return FleetError.NotFoundFor(nameof(Session), id);
 
         await sessionRepository.UpdateTitleAsync(id, title);
+        await ChangedAsync(id, session.ProjectId);
         return Unit.Value;
     }
 
@@ -85,7 +91,8 @@ public sealed class SessionService(
             return FleetError.NotFoundFor(nameof(Session), id);
 
         await sessionRepository.UpdateTagsAsync(id, tags);
-        
+        await ChangedAsync(id, session.ProjectId);
+
         // Fetch the updated session to return
         var updatedSession = await sessionRepository.GetByIdAsync(id);
         return updatedSession!;
@@ -110,7 +117,10 @@ public sealed class SessionService(
             ? await sessionRepository.GetForWorkflowRunAsync(runId)
             : [session];
         foreach (var each in moving)
+        {
             await sessionRepository.UpdateProjectAsync(each.Id, projectId);
+            await ChangedAsync(each.Id, projectId);
+        }
         return Unit.Value;
     }
 
@@ -136,6 +146,7 @@ public sealed class SessionService(
             return Unit.Value;
 
         await sessionRepository.UpdateLineageDetachedAsync(sessionId, detached ? DateTime.UtcNow.ToString("O") : null);
+        await ChangedAsync(sessionId, session.ProjectId);
         return Unit.Value;
     }
 
@@ -160,6 +171,7 @@ public sealed class SessionService(
         {
             var last = others.Count == 0 ? 0 : others[^1].PinOrder;
             await sessionRepository.UpdatePinOrderAsync(sessionId, last + 1);
+            await ChangedAsync(sessionId, session.ProjectId);
             return last + 1;
         }
 
@@ -168,6 +180,7 @@ public sealed class SessionService(
         if (order > after && order < others[at].PinOrder)
         {
             await sessionRepository.UpdatePinOrderAsync(sessionId, order);
+            await ChangedAsync(sessionId, session.ProjectId);
             return order;
         }
 
@@ -175,6 +188,9 @@ public sealed class SessionService(
         others.Insert(at, (sessionId, 0));
         for (var i = 0; i < others.Count; i++)
             await sessionRepository.UpdatePinOrderAsync(others[i].Id, i + 1);
+        // Every pin moved; each row's order (and project) is read again.
+        foreach (var (id, _) in others)
+            await ChangedAsync(id, id == sessionId ? session.ProjectId : (await sessionRepository.GetByIdAsync(id))?.ProjectId);
         return at + 1;
     }
 
@@ -187,9 +203,16 @@ public sealed class SessionService(
             return FleetError.NotFoundFor(nameof(Session), sessionId);
 
         if (session.PinOrder is not null)
+        {
             await sessionRepository.UpdatePinOrderAsync(sessionId, null);
+            await ChangedAsync(sessionId, session.ProjectId);
+        }
         return Unit.Value;
     }
+
+    /// <summary>Tells the sidebar's session tree the session changed (<see cref="SessionTreeEvents.Changed"/>).</summary>
+    private Task ChangedAsync(string sessionId, string? projectId)
+        => SessionTreeEvents.BroadcastChangedAsync(eventBroadcaster, sessionId, projectId, userContext.UserId);
 
     private static void SetSessionTag(string sessionId)
         => Activity.Current?.SetTag(FleetInstrumentation.SessionIdTag, sessionId);

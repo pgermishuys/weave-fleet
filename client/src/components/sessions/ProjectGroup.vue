@@ -22,6 +22,8 @@ import DraftSessionRow from "./DraftSessionRow.vue";
 import InlineEdit from "./InlineEdit.vue";
 import SessionItem from "./SessionItem.vue";
 import SubagentSessionRow from "./SubagentSessionRow.vue";
+import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import WorkflowRunGroup from "@/components/workflows/WorkflowRunGroup.vue";
 import { groupRunSessions } from "@/lib/workflows";
 import { useWorkflowsStore } from "@/stores/workflows";
@@ -71,6 +73,20 @@ interface Props {
   openOnMachine?: string;
   /** That machine isn't answering (see SessionItem). */
   machineNotAnswering?: boolean;
+  /**
+   * The session tree (the sidebar's picked project): what's under each loaded session, by id, whether or not its
+   * children are loaded yet. A session with children shows its disclosure, and opening one whose children aren't loaded
+   * asks for them (`needChildren`).
+   */
+  treeCounts?: ReadonlyMap<string, { childCount: number; liveCount: number; waitingCount: number }>;
+  /** Sessions whose children are being fetched, and those whose children are all here. */
+  loadingChildren?: ReadonlySet<string>;
+  childrenLoaded?: ReadonlySet<string>;
+  /** The group fills the pane on its own: its header names it and doesn't fold it. */
+  fixed?: boolean;
+  /** More of the project's sessions to load ("Load more"), and whether they're loading. */
+  hasMore?: boolean;
+  loadingMore?: boolean;
 }
 
 interface Emits {
@@ -89,6 +105,9 @@ interface Emits {
   pinSession: [sessionId: string, beforeSessionId: string | null];
   /** A pinned session dropped on its own project: it goes back there. */
   unpinSession: [sessionId: string];
+  /** A session opened whose children aren't loaded. */
+  needChildren: [sessionId: string];
+  loadMore: [];
 }
 
 const props = defineProps<Props>();
@@ -147,8 +166,19 @@ const lineX = (level: number) => 13 + (level - 1) * 16;
 const lineStyle = (level: number) => ({ "--lx": `${lineX(level)}px` });
 const rowStyle = (depth: number) => ({ "--lineage-indent": `${lineX(depth) + 12}px` });
 
+const treeCountsOf = (session: SessionListItem) => props.treeCounts?.get(session.session.id);
+
 function hasChildren(session: SessionListItem): boolean {
-  return childRowsOf(session).length > 0;
+  return childRowsOf(session).length > 0 || (treeCountsOf(session)?.childCount ?? 0) > 0;
+}
+
+/** Opened, with children Fleet has that aren't loaded here yet. */
+function childrenPending(session: SessionListItem): boolean {
+  const counts = treeCountsOf(session);
+  if (!counts || counts.childCount === 0) return false;
+  const id = session.session.id;
+  return props.loadingChildren?.has(id) === true
+    || (props.childrenLoaded?.has(id) !== true && lineage.value.childrenOf.get(id) === undefined);
 }
 
 /** Children the user opened or closed, by parent id; the rest follow {@link opensByItself}. */
@@ -157,6 +187,8 @@ const childrenOverride = shallowRef<Record<string, boolean>>({});
 /** A parent shows its children while it or one of them is open, or while one of them works or waits on you. */
 function opensByItself(session: SessionListItem): boolean {
   if (session.session.id === props.activeSessionId) return true;
+  const counts = treeCountsOf(session);
+  if (counts && counts.liveCount + counts.waitingCount > 0) return true;
   return childRowsOf(session).some((row) => row.kind === "subagent"
     || row.item.session.id === props.activeSessionId
     || ["running", "waiting"].includes(sessionAgentState(row.item)));
@@ -169,6 +201,20 @@ function childrenExpanded(session: SessionListItem): boolean {
 function toggleChildren(session: SessionListItem): void {
   childrenOverride.value = { ...childrenOverride.value, [session.session.id]: !childrenExpanded(session) };
 }
+
+// An opened session whose children aren't loaded asks for them, whether the user opened it or it opened by itself.
+watch(
+  () => entries.value.flatMap((entry) => {
+    if (entry.kind === "run" || !childrenExpanded(entry.session)) return [];
+    const id = entry.session.session.id;
+    const unloaded = (treeCountsOf(entry.session)?.childCount ?? 0) > 0 && props.childrenLoaded?.has(id) !== true;
+    return unloaded && props.loadingChildren?.has(id) !== true ? [id] : [];
+  }),
+  (ids) => {
+    for (const id of ids) emit("needChildren", id);
+  },
+  { immediate: true },
+);
 
 watch(() => props.activeDragSessionId, (id) => {
   if (!id) {
@@ -371,6 +417,7 @@ function rowKey(session: SessionListItem): string {
 }
 
 function handleToggle(): void {
+  if (props.fixed) return;
   emit("toggle", props.project.id);
 }
 
@@ -509,13 +556,14 @@ async function handleDelete(mode: DeleteProjectMode): Promise<void> {
           <button
             type="button"
             class="project-header"
-            :class="{ collapsed: !expanded, 'project-header--drop-target': isDropTarget }"
-            :aria-expanded="expanded"
+            :class="{ collapsed: !expanded, 'project-header--drop-target': isDropTarget, 'project-header--fixed': fixed }"
+            :aria-expanded="fixed ? undefined : expanded"
             :aria-dropeffect="isDropTarget ? 'move' : 'none'"
             @click="handleToggle"
             @keydown="handleHeaderKeydown"
           >
             <ChevronDown
+              v-if="!fixed"
               class="project-chevron"
               aria-hidden="true"
             />
@@ -600,14 +648,15 @@ async function handleDelete(mode: DeleteProjectMode): Promise<void> {
         v-if="!isInlineEditing"
         type="button"
         class="project-header"
-        :class="{ collapsed: !expanded, 'project-header--drop-target': isDropTarget }"
-        :aria-expanded="expanded"
+        :class="{ collapsed: !expanded, 'project-header--drop-target': isDropTarget, 'project-header--fixed': fixed }"
+        :aria-expanded="fixed ? undefined : expanded"
         :aria-dropeffect="isDropTarget ? 'move' : 'none'"
         :data-testid="pinned ? 'pinned-header' : undefined"
         @click="handleToggle"
         @keydown="handleHeaderKeydown"
       >
         <ChevronDown
+          v-if="!fixed"
           class="project-chevron"
           aria-hidden="true"
         />
@@ -629,6 +678,7 @@ async function handleDelete(mode: DeleteProjectMode): Promise<void> {
         :class="{ collapsed: !expanded }"
       >
         <ChevronDown
+          v-if="!fixed"
           class="project-chevron"
           aria-hidden="true"
         />
@@ -719,7 +769,17 @@ async function handleDelete(mode: DeleteProjectMode): Promise<void> {
               @drag-session-end="handleSessionDragEnd"
             />
             <div
-              v-if="hasChildren(entry.session) && childrenExpanded(entry.session)"
+              v-if="hasChildren(entry.session) && childrenExpanded(entry.session) && childrenPending(entry.session)"
+              class="session-children session-children--loading"
+              data-testid="session-children-loading"
+            >
+              <Spinner
+                size="xs"
+                label="Loading the sessions started from this one"
+              />
+            </div>
+            <div
+              v-else-if="hasChildren(entry.session) && childrenExpanded(entry.session)"
               class="session-children"
               role="group"
               :aria-label="`Started from ${entry.session.session.title || 'this session'}`"
@@ -772,6 +832,22 @@ async function handleDelete(mode: DeleteProjectMode): Promise<void> {
         </div>
       </TransitionGroup>
     </Transition>
+
+    <Button
+      v-if="expanded && hasMore"
+      variant="ghost"
+      size="sm"
+      class="project-load-more"
+      data-testid="project-load-more"
+      :disabled="loadingMore"
+      @click="emit('loadMore')"
+    >
+      <Spinner
+        v-if="loadingMore"
+        size="xs"
+      />
+      Load more
+    </Button>
 
     <ConfirmDeleteProjectDialog
       v-model:open="isDeleteDialogOpen"
@@ -945,6 +1021,27 @@ async function handleDelete(mode: DeleteProjectMode): Promise<void> {
 
 .session-child {
   position: relative;
+}
+
+.session-children--loading {
+  min-height: 28px;
+  padding-left: 29px;
+  justify-content: center;
+}
+
+.project-header--fixed {
+  cursor: default;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.project-header--fixed:hover {
+  background: transparent;
+}
+
+.project-load-more {
+  margin: 4px 0 0 22px;
+  color: var(--accent-text);
 }
 
 .session-children :deep(.session-item),

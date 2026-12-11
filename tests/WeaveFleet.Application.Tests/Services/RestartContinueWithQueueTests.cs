@@ -94,6 +94,35 @@ public sealed class RestartContinueWithQueueTests : IAsyncDisposable
         _harness.SendPromptCalls.ShouldHaveSingleItem().Options.ShouldNotBeNull().Effort.ShouldBe("high");
     }
 
+    [Fact]
+    public async Task A_turn_starting_moves_the_sessions_last_activity_and_tells_the_session_tree()
+    {
+        _builder.SessionRepository.Seed(new Session
+        {
+            Id = "s1", InstanceId = "inst-1", Title = "T", Status = "active", Directory = "/tmp", CreatedAt = "2026-01-01",
+            RetentionStatus = "active", HarnessType = "opencode", UserId = "user-1",
+        });
+        _builder.Build();
+        var service = new SessionInterruptions(
+            new FleetOptions(), new MemoryInterruptions(), _builder.SessionRepository, _builder.WorkspaceRepository, _builder.SessionMessageProxy,
+            _builder.Prompting, _builder.EventBroadcaster, _user, new NoBackgroundUser(), new RestartContinuer(NullLogger<RestartContinuer>.Instance),
+            new FixedTime(new DateTimeOffset(2026, 12, 11, 14, 38, 29, 785, TimeSpan.Zero)), NullLogger<SessionInterruptions>.Instance);
+
+        await service.OnTurnStartedActivityAsync("s1");
+
+        _builder.SessionRepository.LastActivity["s1"].ShouldBe("2026-12-11T14:38:29.785Z");
+        var sent = _builder.EventBroadcaster.Broadcasts.ShouldHaveSingleItem();
+        sent.Topic.ShouldBe("sessions");
+        sent.Type.ShouldBe("session_activity");
+        sent.Payload.GetProperty("sessionId").GetString().ShouldBe("s1");
+        sent.Payload.GetProperty("at").GetString().ShouldBe("2026-12-11T14:38:29.785Z");
+    }
+
+    private sealed class FixedTime(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
+    }
+
     private sealed class NoBackgroundUser : IBackgroundUserScope
     {
         public IDisposable Begin(string userId) => new Scope();
