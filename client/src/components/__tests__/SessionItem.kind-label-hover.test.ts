@@ -18,4 +18,14 @@ describe("SessionItem kind label under the ⋯ button", () => {
   it("is hidden while the ⋯ button has keyboard focus", () => {
     expect(hiding).toContain(".session-item-shell:has(.session-more:focus-visible) .session-slot");
   });
+
+  it("keeps the ⋯ button focusable by keyboard: hidden with opacity, never display:none, and shown on focus", () => {
+    const all = rules(style);
+    const last = (selector: string) => selector.split("*/").pop()!.trim();
+    const base = all.find((r) => last(r.selector) === ".session-more");
+    expect(base?.body).toMatch(/opacity:\s*0/);
+    expect(base?.body).not.toMatch(/display:\s*none|visibility:\s*hidden/);
+    const shown = all.find((r) => last(r.selector) === ".session-more:focus-visible");
+    expect(shown?.body).toMatch(/opacity:\s*1/);
+  });
 });

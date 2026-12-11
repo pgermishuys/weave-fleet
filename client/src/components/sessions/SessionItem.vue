@@ -241,7 +241,7 @@ const rowTooltip = computed(() => {
   if (props.session.inTerminal) lines.push("A terminal has this session open");
   else if (fromTerminal.value) lines.push("Started in a terminal");
   if (props.runningCount) lines.push(runningChipLabel.value);
-  if (progress.value === null && props.session.progress && props.session.progress.total > 0) lines.push(progressDescription.value);
+  if (props.session.progress && props.session.progress.total > 0) lines.push(progressDescription.value);
   if (prBadge.value) lines.push(prBadge.value.description);
   return lines.join("\n");
 });
@@ -1235,7 +1235,9 @@ function removeSessionFromStore(): void {
   position: absolute;
   top: 50%;
   right: 4px;
-  display: none;
+  /* Faded out, not removed from the layout, so the keyboard can Tab to it; hover and focus show it. */
+  opacity: 0;
+  pointer-events: none;
   transform: translateY(-50%);
 }
 
@@ -1244,10 +1246,15 @@ function removeSessionFromStore(): void {
   height: 16px;
 }
 
+.session-more:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
 @media (hover: hover) {
-  .session-item-shell:hover .session-more,
-  .session-more:focus-visible {
-    display: inline-flex;
+  .session-item-shell:hover .session-more {
+    opacity: 1;
+    pointer-events: auto;
   }
 
   .session-item-shell:hover .session-slot,
