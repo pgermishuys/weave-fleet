@@ -12,6 +12,7 @@ import { isChoiceLive, pageChoiceBar } from "@fleet/lib/page-choice";
 import { pageThemeMessage } from "@fleet/lib/page-theme-core";
 import { manager, useFleet, useSession, useSessionActivity } from "~/fleet/hooks";
 import { conversationPages, pagePrompt, pageShim, pageTheme, pageUrl, postToPage, readBridgeMessage, type SessionPage } from "~/fleet/pages";
+import { pagesSeen } from "~/fleet/pages-seen";
 import { Button, Composer, Icon, PageChoiceBar, PageReplyBar, Sheet, Text } from "~/kit";
 import { useTheme } from "~/theme";
 
@@ -81,6 +82,10 @@ export default function PageScreen() {
     }
     wasOnline.current = online;
   }, [online]);
+  // Each page shown here, opened or swiped to, is no longer new; the session's other pages stay new.
+  useEffect(() => {
+    if (page) void pagesSeen.markOpened(machine, session, page);
+  }, [machine, session, page?.key, page?.shownAt]);
   // Another page, or the same page shown again: forget the old pick.
   useEffect(() => {
     setProposal(null);

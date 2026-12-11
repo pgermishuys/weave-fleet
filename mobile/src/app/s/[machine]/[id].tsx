@@ -15,7 +15,7 @@ import { dontAskAgainWording, permissionHeading } from "@fleet/lib/tools/permiss
 import { manager, useFleet, useSessionActivity, useSession, useSessionInterruption } from "~/fleet/hooks";
 import { conversationPages, waitingPage, type SessionPage } from "~/fleet/pages";
 import { drafts } from "~/fleet/drafts";
-import { pagesSeen, usePagesSeen } from "~/fleet/pages-seen";
+import { isPageNew, pagesSeen, usePagesSeen } from "~/fleet/pages-seen";
 import {
   Button, Composer, EmptyState, Icon, InterruptedCard, Panel, Markdown, PageCard, PagePickCard, PageRow, PermissionCard, QuestionCard, SectionHeader,
   SessionTabBar, StatusGlyph, Text, ToolBox, ToolRow, UserBubble, type GlyphStatus, type SessionTab,
@@ -69,11 +69,11 @@ export default function Session() {
     const hidden = Keyboard.addListener(Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide", () => setTyping(false));
     return () => { shown.remove(); hidden.remove(); };
   }, []);
-  // Pages shown after the phone last opened this session's Pages are new to you (kept on the phone, as the list's
-  // "N new pages" reads it). Nothing is new until that's been read.
+  // A page is new until the phone opens it (kept on the phone, as the list's "N new pages" reads it); the page screen
+  // marks each page it shows. Nothing is new until that's been read.
   usePagesSeen();
   const seen = pagesSeen.get(machine, id);
-  const seenAt = seen === undefined ? "\uffff" : seen?.at ?? pagesSeen.since;
+  const isNew = (page: SessionPage) => seen !== undefined && isPageNew(page, seen, pagesSeen.since);
 
   // The session's store keeps the conversation, the pages and the asks live (and reads the asks again on each status
   // change and permission event); answering one reads them again at once.
@@ -106,17 +106,11 @@ export default function Session() {
   const allPages = useMemo(() => [...pages, ...inConversation], [pages, inConversation]);
   const activity = useSessionActivity(machine, id, streamStatus ?? undefined);
   const pick = waitingPage(pages, activity);
-  const newPages = allPages.filter((page) => page.shownAt > seenAt).length;
-  const markPagesSeen = () => void pagesSeen.markSeen(machine, id, pages.length);
+  const newPages = allPages.filter(isNew).length;
   const { listVersion } = useFleet();
   const sessions = useMemo(() => manager.itemsOf(machine), [machine, listVersion, state]);
   const work = useMemo(() => state?.runningWork ?? [], [state]);
   const running = runningCount(id, sessions, work);
-  // Leaving Canvas marks its pages seen, as closing the old Pages sheet did.
-  const showView = (next: View_) => {
-    if (view === "canvas" && next !== "canvas") markPagesSeen();
-    setView(next);
-  };
   const tabs: SessionTab<View_>[] = [
     { value: "chat", label: "Chat", icon: "sessions" },
     { value: "canvas", label: "Canvas", icon: "page", badge: newPages || undefined, badgeTone: "accent" },
@@ -208,16 +202,16 @@ export default function Session() {
             {pages.length ? <SectionHeader label="Pages" count={pages.length} /> : null}
             {[...pages].reverse().map((page) => (
               <PageRow
-                key={page.key} testID="page-row" title={page.title} age={clock(page.shownAt)} isNew={page.shownAt > seenAt}
+                key={page.key} testID="page-row" title={page.title} age={clock(page.shownAt)} isNew={isNew(page)}
                 waiting={page.key === pick?.key} detail={pageDetail(page, page.key === pick?.key)}
-                onPress={() => { markPagesSeen(); openPage(page); }}
+                onPress={() => openPage(page)}
               />
             ))}
             {inConversation.length ? (
               <>
                 <SectionHeader label="In the conversation" count={inConversation.length} />
                 {[...inConversation].reverse().map((page) => (
-                  <PageRow key={page.key} testID="page-row" title={page.title} age={clock(page.shownAt)} detail="Shown in the conversation" isNew={page.shownAt > seenAt} onPress={() => { markPagesSeen(); openPage(page); }} />
+                  <PageRow key={page.key} testID="page-row" title={page.title} age={clock(page.shownAt)} detail="Shown in the conversation" isNew={isNew(page)} onPress={() => openPage(page)} />
                 ))}
               </>
             ) : null}
@@ -311,7 +305,7 @@ export default function Session() {
       </>
       )}
       </Panel>
-      {typing ? null : <SessionTabBar tabs={tabs} value={view} onChange={showView} bottomInset={insets.bottom} />}
+      {typing ? null : <SessionTabBar tabs={tabs} value={view} onChange={setView} bottomInset={insets.bottom} />}
     </KeyboardAvoidingView>
   );
 }
