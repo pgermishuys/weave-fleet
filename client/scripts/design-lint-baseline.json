@@ -1,7 +1,7 @@
 {
   "rules": {
     "RAW_BUTTON": {
-      "total": 679,
+      "total": 677,
       "files": {
         "src/components/analytics/AnalyticsFilters.vue": 1,
         "src/components/analytics/AnalyticsNavPanel.vue": 1,
@@ -123,7 +123,7 @@
         "src/components/session/QuestionCard.vue": 3,
         "src/components/session/ReasoningBlock.vue": 1,
         "src/components/session/SelectorDropdown.vue": 3,
-        "src/components/session/SessionDetailHeader.vue": 5,
+        "src/components/session/SessionDetailHeader.vue": 3,
         "src/components/session/SessionMetadataHeader.vue": 1,
         "src/components/session/ShellCommandBlock.vue": 2,
         "src/components/session/SideConversationPanel.vue": 2,
@@ -219,7 +219,7 @@
       }
     },
     "HARDCODED_RADIUS": {
-      "total": 283,
+      "total": 280,
       "files": {
         "src/components/analytics/AnalyticsSectionStrip.vue": 1,
         "src/components/analytics/charts/HorizontalCostBars.vue": 2,
@@ -294,7 +294,7 @@
         "src/components/session/QuestionCard.vue": 3,
         "src/components/session/ReferenceMirror.vue": 1,
         "src/components/session/SelectorDropdown.vue": 3,
-        "src/components/session/SessionDetailHeader.vue": 9,
+        "src/components/session/SessionDetailHeader.vue": 6,
         "src/components/session/ShellCommandBlock.vue": 1,
         "src/components/session/SideConversationPanel.vue": 3,
         "src/components/session/ToolCard.vue": 4,

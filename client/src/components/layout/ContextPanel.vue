@@ -40,6 +40,7 @@ defineExpose({ panelWidth, isResizing, resizeBy });
 .context-panel {
   position: relative;
   background: transparent;
+  border-right: 1px solid var(--border);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -48,6 +49,7 @@ defineExpose({ panelWidth, isResizing, resizeBy });
 .context-panel--fill {
   flex: 1;
   min-width: 0;
+  border-right: 0;
 }
 
 .context-panel :deep(.context-panel__content) {

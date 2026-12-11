@@ -1,6 +1,7 @@
 import { mount } from "@vue/test-utils";
 import { describe, expect, it, vi } from "vitest";
 import { shallowRef } from "vue";
+import { useTagRequest } from "@/composables/use-tag-request";
 import SessionActionToolbar from "@/components/session/SessionActionToolbar.vue";
 
 // The ⋯ menu's items render in a portal once it opens; the stubs render them inline.
@@ -15,6 +16,9 @@ const menuStubs = {
   },
   DropdownMenuSeparator: { template: "<hr>" },
   DropdownMenuShortcut: { template: "<span><slot /></span>" },
+  DropdownMenuSub: { template: "<div><slot /></div>" },
+  DropdownMenuSubTrigger: { template: "<button type=\"button\"><slot /></button>" },
+  DropdownMenuSubContent: { template: "<div><slot /></div>" },
 };
 
 const phone = shallowRef(false);
@@ -147,5 +151,15 @@ describe("SessionActionToolbar", () => {
 
     expect(wrapper.find("[data-testid='session-fork-action']").exists()).toBe(false);
     expect(wrapper.find("[data-testid='session-usage-item']").exists()).toBe(false);
+  });
+
+  it("offers Add tag… and Usage and cost in the more menu", async () => {
+    const wrapper = mountToolbar({ sessionId: "session-1", totalTokens: 12500, totalCost: 0.42 });
+
+    expect(wrapper.get("[data-testid='session-usage-action']").text()).toContain("Usage and cost");
+    expect(wrapper.text()).toContain("12,500");
+    await wrapper.get("[data-testid='session-add-tag-action']").trigger("click");
+    expect(useTagRequest().requested.value).toBe("session-1");
+    useTagRequest().clear();
   });
 });

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { formatCount, formatMoney } from "@/lib/format";
 import { computed } from "vue";
-import { Archive, ArchiveRestore, ChartNoAxesColumn, Copy, Ellipsis, FileDown, GitFork, OctagonX, Pencil, SquareTerminal, Trash2 } from "lucide-vue-next";
+import { Archive, ArchiveRestore, ChartNoAxesColumn, Copy, Ellipsis, FileDown, GitFork, OctagonX, Pencil, SquareTerminal, Tag, Trash2 } from "lucide-vue-next";
 import { useIsMobileNav } from "@/composables/use-media-query";
 import { useAppShellStore } from "@/stores/app-shell";
 import { useTerminalsStore } from "@/stores/terminals";
@@ -12,9 +12,14 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuShortcut,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Spinner } from "@/components/ui/spinner";
+import SessionUsageSummary from "@/components/session/SessionUsageSummary.vue";
+import { requestAddTag } from "@/composables/use-tag-request";
 
 const props = withDefaults(defineProps<{
   canAbort?: boolean;
@@ -216,6 +221,26 @@ async function copyDirectory(): Promise<void> {
           <FileDown class="size-3.5" />
           Export as Markdown…
         </DropdownMenuItem>
+        <DropdownMenuItem
+          v-if="props.sessionId && !phone"
+          data-testid="session-add-tag-action"
+          @select="requestAddTag(props.sessionId as string)"
+        >
+          <Tag class="size-3.5" />
+          Add tag…
+        </DropdownMenuItem>
+        <DropdownMenuSub v-if="!phone">
+          <DropdownMenuSubTrigger data-testid="session-usage-action">
+            <ChartNoAxesColumn class="size-3.5" />
+            Usage and cost
+          </DropdownMenuSubTrigger>
+          <DropdownMenuSubContent class="p-0">
+            <SessionUsageSummary
+              :total-tokens="props.totalTokens"
+              :total-cost="props.totalCost"
+            />
+          </DropdownMenuSubContent>
+        </DropdownMenuSub>
         <DropdownMenuItem
           v-if="props.canArchive"
           data-testid="session-archive-banner-button"

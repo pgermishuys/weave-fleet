@@ -463,15 +463,7 @@ function onGutterPointerDown(e: PointerEvent): void {
   display: flex;
   flex: 1;
   overflow: hidden;
-  gap: 8px;
-  padding: 8px;
   background: var(--main-bg);
-}
-
-/* A phone: edge to edge, with no inset card, outer margin or shadow. */
-.app--phone .main {
-  gap: 0;
-  padding: 0;
 }
 
 /*
@@ -489,21 +481,13 @@ function onGutterPointerDown(e: PointerEvent): void {
   left: 6px;
 }
 
-.app--phone .workspace-sheet {
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-}
-
+/* Flat page: the page fills the context area; the panel beside it is told apart by tone and one 1px line. */
 .workspace-sheet {
   flex: 1;
   min-width: 0;
   min-height: 0;
   display: flex;
   background: var(--panel-bg);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-panel);
-  box-shadow: var(--sheet-shadow);
   overflow: hidden;
 }
 

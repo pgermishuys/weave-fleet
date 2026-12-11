@@ -33,6 +33,7 @@ import { useSendCommand } from "@/composables/use-send-command";
 import { useRunShellCommand } from "@/composables/use-run-shell-command";
 import { useSideConversation, type SideQuestionChoice } from "@/composables/use-side-conversation";
 import { useHarnesses } from "@/composables/use-harnesses";
+import { useMachinesStore } from "@/stores/machines";
 import { useModels } from "@/composables/use-models";
 import { type PendingAttachment } from "@/composables/use-draft-attachments";
 import { useImageAttachments } from "@/composables/use-image-attachments";
@@ -81,6 +82,8 @@ defineOptions({
 const props = defineProps<{
   sessionId: string;
   instanceId?: string;
+  /** The profile the session started with, shown in the under-row beside the harness. */
+  harnessProfileName?: string | null;
   disabled?: boolean;
 }>();
 
@@ -132,6 +135,10 @@ const {
 } = useDraftTerminalContext(props.sessionId);
 const { files: draftFiles, addFile, removeFile, clearFiles } = useDraftFiles(props.sessionId);
 const machine = useMachineTarget();
+const machines = useMachinesStore();
+/** The machine the session runs on: the live one, or another opened in place. */
+const runsOn = computed(() => machines.entries.find((entry) => entry.key === machine.key) ?? machines.live);
+const machineAnswering = computed(() => machines.isAnswering(machine.key));
 // After a send like ones sent before, a quiet line offers to keep it as a starter.
 const repeat = useRepeatPrompt(props.sessionId, machine);
 const preferencesStore = usePreferencesStore();
@@ -310,6 +317,10 @@ const selectedSession = computed(() => {
 });
 
 /** The session's harness can run a shell command from the composer; elsewhere `!` is just text. */
+const harnessLabel = computed(() => {
+  const type = selectedSession.value?.harnessType;
+  return type ? harnesses.value.find((h) => h.type === type)?.displayName ?? type : null;
+});
 const capabilities = computed(() => harnessCapabilities(selectedSession.value?.harnessType, harnesses.value));
 const supportsShellCommands = computed(() => capabilities.value.supportsShell);
 /** The session's harness passes images on to the model; elsewhere Attach image isn't offered. */
@@ -1411,6 +1422,19 @@ function handleKeydown(event: KeyboardEvent): void {
           <span class="composer-shell-mode__hint">Runs in the session's folder, no model turn · Esc for a prompt</span>
         </span>
         <template v-else-if="!isSideMode">
+          <!-- Where the session runs: quiet text, not buttons. The machine only when there is more than one. -->
+          <span
+            v-if="machines.hasMachines"
+            class="composer-where"
+            :class="{ 'composer-where--quiet': !machineAnswering }"
+            :title="machineAnswering ? `Runs on ${runsOn.name}` : `${runsOn.name} isn't answering`"
+            data-testid="session-machine"
+          >on {{ runsOn.name }}<template v-if="!machineAnswering"> · not answering</template></span>
+          <span
+            v-if="harnessLabel"
+            class="composer-where"
+            :title="props.harnessProfileName ? `Started with the ${props.harnessProfileName} profile, which it keeps` : undefined"
+          ><span data-testid="session-harness-label">{{ harnessLabel }}</span><template v-if="props.harnessProfileName"> · <span data-testid="session-profile-label">{{ props.harnessProfileName }}</span></template></span>
           <AgentSelector
             v-model="selectedAgentId"
             class="composer-chip composer-chip--agent"
@@ -1584,7 +1608,20 @@ function handleKeydown(event: KeyboardEvent): void {
   color: var(--muted);
 }
 
-.composer-pill .composer-side-mode {
+.composer-pill .composer-where {
+  flex-shrink: 0;
+  max-width: 14rem;
+  overflow: hidden;
+  padding: 0 4px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.composer-where--quiet {
+  opacity: 0.7;
+}
+
+.composer-side-mode {
   align-self: center;
 }
 
