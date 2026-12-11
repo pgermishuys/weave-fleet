@@ -454,6 +454,9 @@ internal sealed class FakeSessionRepository : ISessionRepository
     public Task UpdateLineageDetachedAsync(string id, string? detachedAt) => throw new NotImplementedException();
     public Task UpdatePinOrderAsync(string id, double? pinOrder) => throw new NotImplementedException();
     public Task<IReadOnlyList<(string Id, double PinOrder)>> ListPinnedAsync() => throw new NotImplementedException();
+    public Task<IReadOnlyList<SessionTreeNode>> ListTreeNodesAsync(IReadOnlyList<string>? retentionStatuses) => throw new NotImplementedException();
+    public Task<IReadOnlyList<Session>> GetByIdsAsync(IReadOnlyCollection<string> ids) => throw new NotImplementedException();
+    public Task UpdateLastActivityAsync(string id, string at) => throw new NotImplementedException();
     public Task UpdateSelectedModelAsync(string id, string providerId, string modelId) => throw new NotImplementedException();
     public Task UpdateSelectedAgentAsync(string id, string agent) => throw new NotImplementedException();
     public Task UpdateSelectedEffortAsync(string id, string effort) => throw new NotImplementedException();

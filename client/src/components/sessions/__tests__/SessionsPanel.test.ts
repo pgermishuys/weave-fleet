@@ -30,6 +30,35 @@ vi.mock("@/composables/use-sessions", () => ({
 vi.mock("@/composables/use-projects", () => ({
   useProjects: () => ({ projects: ref(liveProjects.value), isLoading: shallowRef(false), error: shallowRef(undefined), refetch: vi.fn() }),
 }));
+// The tree reads Fleet through apiFetch: answer from the sessions the test put in the store, every one a root of its
+// project, and from the live projects.
+vi.mock("@/lib/api-client", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/api-client")>();
+  const answer = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+  return {
+    ...actual,
+    apiFetch: vi.fn(async (path: string) => {
+      const { useSessionsStore: sessionsStore } = await import("@/stores/sessions");
+      const url = new URL(path, "http://fleet.test");
+      const listed = sessionsStore().sessions.filter((row) => !row.parentSessionId);
+      const asItem = (row: SessionListItem) => ({
+        ...row, treeParentId: null, childCount: 0, descendantCount: 0, liveCount: 0, waitingCount: 0, treeActivityAt: null,
+      });
+      if (url.pathname === "/api/projects") {
+        return answer(liveProjects.value.map((p) => ({ ...p, rootCount: listed.filter((row) => row.projectId === p.id).length })));
+      }
+      if (url.pathname === "/api/sessions/tree") {
+        const ids = url.searchParams.get("ids")?.split(",");
+        const projectId = url.searchParams.get("projectId");
+        const items = ids ? listed.filter((row) => ids.includes(row.session.id))
+          : url.searchParams.has("parentId") ? []
+            : listed.filter((row) => (row.projectId ?? "__scratch__") === projectId);
+        return answer({ items: items.map(asItem), nextBefore: null });
+      }
+      return new Response("", { status: 404 });
+    }),
+  };
+});
 vi.mock("@/composables/use-running-work", () => ({
   useRunningWorkAcrossSessions: () => ({ running: ref([]), groups: ref([]) }),
 }));
@@ -75,7 +104,8 @@ enableAutoUnmount(afterEach);
 
 /** The rows marked open, as `machine/session`: `live/` for the live machine's tree. */
 function openRows(view: ReturnType<typeof mountPanel>): string[] {
-  return view.findAll("[aria-current='true']").map((row) => {
+  // The picked project in the list is aria-current too: only session rows count here.
+  return view.findAll("[aria-current='true']").filter((row) => row.element.closest("[data-session-id]")).map((row) => {
     const machine = row.element.closest("[data-testid='machine-group']")?.getAttribute("data-machine") ?? "live";
     return `${machine}/${row.element.closest("[data-session-id]")?.getAttribute("data-session-id")}`;
   });
@@ -591,7 +621,9 @@ describe("SessionsPanel with no other machines", () => {
 
     await view.get("[data-session-id='home-1'] [data-testid='session-row-pin']").trigger("click");
     await flushPromises();
-    expect(view.find("[data-testid='pinned-group'] [data-session-id='home-1']").exists()).toBe(true);
+    // A pinned session leaves its project's tree for Pinned, at the top of the project list.
+    expect(view.find("[data-testid='tree-project'] [data-session-id='home-1']").exists()).toBe(false);
+    expect(view.find("[data-testid='project-list-pinned']").exists()).toBe(true);
 
     const selection = useSessionSelectionStore();
     await view.get("[data-session-id='home-2'] [data-testid='session-row']").trigger("click", { ctrlKey: true });
@@ -606,5 +638,52 @@ describe("SessionsPanel with no other machines", () => {
       "PATCH /api/sessions/home-2/retention",
     ]);
     view.unmount();
+  });
+});
+
+describe("SessionsPanel's session tree", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+    setActiveMachine(null);
+    saveMachines([]);
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 404 })));
+    liveProjects.value = [project("p-fleet", "weave-fleet", 1), project("p-kestrel", "kestrel-app", 2)];
+    route.path.value = "/";
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    document.body.innerHTML = "";
+  });
+
+  const listed = (view: ReturnType<typeof mountPanel>) =>
+    view.findAll("[data-testid='sessions-tree'] [data-session-id]").map((row) => row.attributes("data-session-id"));
+
+  it("lists the projects on top and only the picked project's sessions below, and remembers the pick", async () => {
+    useSessionsStore().setSessions([item("home-1", "Local work", "p-fleet"), item("home-2", "Fix the build", "p-kestrel")]);
+    const view = mountPanel();
+    await flushPromises();
+
+    expect(view.findAll("[data-testid='project-list-row']").map((row) => row.get(".project-list__name").text()))
+      .toEqual(["weave-fleet", "kestrel-app"]);
+    expect(listed(view)).toEqual(["home-1"]);
+
+    await view.findAll("[data-testid='project-list-row']")[1]!.trigger("click");
+    await flushPromises();
+    expect(listed(view)).toEqual(["home-2"]);
+    expect(localStorage.getItem("weave:session-tree:project")).toBe("p-kestrel");
+  });
+
+  it("lists as before while a search is typed, across every project", async () => {
+    useSessionsStore().setSessions([item("home-1", "Local work", "p-fleet"), item("home-2", "Fix the build", "p-kestrel")]);
+    const view = mountPanel();
+    await flushPromises();
+
+    await view.get("input[type='search']").setValue("build");
+    await flushPromises();
+    expect(view.find("[data-testid='sessions-tree']").exists()).toBe(false);
+    expect(view.find("[data-session-id='home-2']").exists()).toBe(true);
+    expect(view.find("[data-session-id='home-1']").exists()).toBe(false);
   });
 });

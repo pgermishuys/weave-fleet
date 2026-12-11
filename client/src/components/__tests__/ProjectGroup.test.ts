@@ -476,4 +476,73 @@ describe("ProjectGroup", () => {
       expect(wrapper.emitted("moveSession")).toBeUndefined();
     });
   });
+
+  describe("the session tree", () => {
+    const base = {
+      instanceId: "instance-1", workspaceId: "workspace-1", harnessType: "opencode", workspaceDirectory: "/repo",
+      workspaceDisplayName: null, isolationStrategy: "worktree", sessionStatus: "idle", instanceStatus: "running",
+      lifecycleStatus: "running", retentionStatus: "active", typedInstanceStatus: "running", isHidden: false, tags: [],
+    };
+    const tracks = { ...base, session: { id: "tracks", title: "Lay the tracks", time: { created: 1, updated: 1 }, tags: [] } };
+    const signals = {
+      ...base,
+      spawnedBySessionId: "tracks",
+      spawnKind: "started",
+      session: { id: "signals", title: "Wire the signals", time: { created: 1, updated: 1 }, tags: [] },
+    };
+    const project = (sessions: unknown[]) => ({ ...createProjectGroup(), sessionCount: 12, sessions });
+
+    it("names the project without folding it", async () => {
+      const wrapper = mountProjectGroup({ fixed: true, project: project([tracks]) });
+      expect(wrapper.find(".project-chevron").exists()).toBe(false);
+      expect(wrapper.get("button.project-header").attributes("aria-expanded")).toBeUndefined();
+      await wrapper.get("button.project-header").trigger("click");
+      expect(wrapper.emitted("toggle")).toBeUndefined();
+    });
+
+    it("gives a session with children that aren't loaded its disclosure, and asks for them when it's opened", async () => {
+      const wrapper = mountProjectGroup({
+        fixed: true,
+        project: project([tracks]),
+        treeCounts: new Map([["tracks", { childCount: 2, liveCount: 0, waitingCount: 0 }]]),
+      });
+      const row = wrapper.get("[data-id='tracks']");
+      expect(row.attributes("data-expanded")).toBe("false");
+      expect(wrapper.emitted("needChildren")).toBeUndefined();
+
+      await row.trigger("click");
+      expect(wrapper.emitted("needChildren")).toEqual([["tracks"]]);
+      expect(wrapper.find("[data-testid='session-children-loading']").exists()).toBe(true);
+    });
+
+    it("opens by itself, and asks for its children, when something under it is working", () => {
+      const wrapper = mountProjectGroup({
+        fixed: true,
+        project: project([tracks]),
+        treeCounts: new Map([["tracks", { childCount: 2, liveCount: 1, waitingCount: 0 }]]),
+      });
+      expect(wrapper.get("[data-id='tracks']").attributes("data-expanded")).toBe("true");
+      expect(wrapper.emitted("needChildren")).toEqual([["tracks"]]);
+    });
+
+    it("shows the loaded children once they're all here, without asking again", () => {
+      const wrapper = mountProjectGroup({
+        fixed: true,
+        project: project([tracks, signals]),
+        treeCounts: new Map([["tracks", { childCount: 1, liveCount: 1, waitingCount: 0 }]]),
+        childrenLoaded: new Set(["tracks"]),
+      });
+      expect(wrapper.get("[data-testid='session-children'] [data-id='signals']").text()).toBe("Wire the signals");
+      expect(wrapper.find("[data-testid='session-children-loading']").exists()).toBe(false);
+      expect(wrapper.emitted("needChildren")).toBeUndefined();
+    });
+
+    it("offers Load more while the project has older sessions", async () => {
+      const wrapper = mountProjectGroup({ fixed: true, project: project([tracks]), hasMore: true });
+      await wrapper.get("[data-testid='project-load-more']").trigger("click");
+      expect(wrapper.emitted("loadMore")).toHaveLength(1);
+      await wrapper.setProps({ hasMore: false });
+      expect(wrapper.find("[data-testid='project-load-more']").exists()).toBe(false);
+    });
+  });
 });

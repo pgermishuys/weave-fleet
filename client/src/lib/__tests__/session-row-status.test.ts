@@ -56,6 +56,12 @@ describe("an idle row's age", () => {
     expect(sessionRowStatus(item("idle"), NOW).title).toBeTruthy();
   });
 
+  it("in the sidebar's tree, is the newest activity in the session or under it, which the tree is ordered by", () => {
+    const row = { ...item("idle", {}, NOW - 10 * 24 * 60 * MIN), treeActivityAt: new Date(NOW - 4 * MIN).toISOString() };
+    expect(sessionRowStatus(row, NOW).label).toBe("4m");
+    expect(sessionRowDim(row, NOW)).toBe(0);
+  });
+
   it("is empty when the session has no time", () => {
     const none = { ...item("idle"), session: { id: "s1", title: "Session", time: {} } } as unknown as SessionListItem;
     expect(sessionRowStatus(none, NOW).label).toBe("");

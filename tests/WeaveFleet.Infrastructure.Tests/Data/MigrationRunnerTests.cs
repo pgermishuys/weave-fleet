@@ -702,6 +702,52 @@ public sealed class MigrationRunnerTests
             )
             """);
 
+    [Fact]
+    public async Task Migration_079_backfills_last_activity_for_listed_sessions_from_their_newest_message()
+    {
+        using var conn = CreateInMemoryConnection();
+        var runner = CreateRunner(new SingleConnectionFactory(conn));
+
+        var scriptsThrough078 = MigrationRunner.LoadScripts("Migrations")
+            .TakeWhile(script => string.CompareOrdinal(MigrationRunner.ExtractMigrationName(script.Name), "079") < 0)
+            .ToList();
+        scriptsThrough078.Select(script => MigrationRunner.ExtractMigrationName(script.Name)).ShouldContain("078_repeat_prompts.sql");
+        foreach (var script in scriptsThrough078)
+            await conn.ExecuteAsync(script.Contents);
+        await SeedDbUpJournalAsync(conn, scriptsThrough078);
+
+        await conn.ExecuteAsync(
+            "INSERT INTO workspaces (id, directory, isolation_strategy, created_at, user_id) VALUES ('ws-1', '/tmp/proj', 'existing', '2026-01-01', 'local-user')");
+        await conn.ExecuteAsync(
+            "INSERT INTO instances (id, port, directory, url, status, created_at, user_id) VALUES ('inst-1', 0, '/tmp/proj', 'http://127.0.0.1:0', 'running', '2026-01-01', 'local-user')");
+        // Sessions are written with .NET's "O" (7 decimals, Z); messages with an offset. The newest message wins only
+        // when it's later than the session's creation.
+        await conn.ExecuteAsync(
+            """
+            INSERT INTO sessions (id, workspace_id, instance_id, opencode_session_id, title, status, directory, created_at, user_id, parent_session_id, retention_status)
+            VALUES ('talked', 'ws-1', 'inst-1', 'oc-1', 'Talked', 'idle', '/tmp/proj', '2026-12-11T14:38:29.7858500Z', 'local-user', NULL, 'active'),
+                   ('quiet', 'ws-1', 'inst-1', 'oc-2', 'Quiet', 'idle', '/tmp/proj', '2026-12-11T15:00:00.0000000Z', 'local-user', NULL, 'active'),
+                   ('archived', 'ws-1', 'inst-1', 'oc-3', 'Archived', 'idle', '/tmp/proj', '2026-12-01T09:00:00.0000000Z', 'local-user', NULL, 'archived'),
+                   ('sub', 'ws-1', 'inst-1', 'oc-4', 'Sub', 'idle', '/tmp/proj', '2026-12-11T14:40:00.0000000Z', 'local-user', 'talked', 'active');
+            INSERT INTO messages (id, session_id, role, parts_json, timestamp)
+            VALUES ('m1', 'talked', 'user', '[]', '2026-12-11T16:10:00.1234567+00:00'),
+                   ('m2', 'talked', 'assistant', '[]', '2026-12-11T16:12:30.5+00:00'),
+                   ('m3', 'quiet', 'user', '[]', '2026-12-11T14:00:00+00:00'),
+                   ('m4', 'sub', 'user', '[]', '2026-12-11T17:00:00+00:00');
+            """);
+
+        await runner.ApplyMigrationsAsync(conn);
+
+        var rows = (await conn.QueryAsync<(string Id, string? At)>("SELECT id, last_activity_at FROM sessions ORDER BY id"))
+            .ToDictionary(row => row.Id, row => row.At);
+        rows["talked"].ShouldBe("2026-12-11T16:12:30.500Z");
+        rows["quiet"].ShouldBe("2026-12-11T15:00:00.000Z");
+        rows["archived"].ShouldBe("2026-12-01T09:00:00.000Z");
+        rows["sub"].ShouldBeNull();
+        (await conn.ExecuteScalarAsync<int>(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name = 'idx_sessions_user_project_last_activity'")).ShouldBe(1);
+    }
+
     private static async Task SeedDbUpJournalAsync(SqliteConnection conn, IReadOnlyList<DbUp.Engine.SqlScript> scripts)
     {
         await conn.ExecuteAsync($$"""

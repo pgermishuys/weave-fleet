@@ -3,6 +3,7 @@ using System.Data.Common;
 using System.Text;
 using System.Text.Json;
 using WeaveFleet.Application.Data;
+using WeaveFleet.Application.Sessions.Tree;
 using WeaveFleet.Application.Users;
 using WeaveFleet.Domain.Entities;
 using WeaveFleet.Domain.Repositories;
@@ -37,14 +38,14 @@ public sealed class SessionRepository(
                 harness_type, runtime_mode, harness_profile_id, harness_resume_token, git_baseline_ref, git_repo_root, user_id,
                 source_reference, tags, selected_agent, selected_effort, selected_provider_id, selected_model_id, workflow_run_id, workflow_user_finishes,
                 side_of_session_id, side_boundary_message_id, kept_from_side, side_minimized, side_discarded_at, side_seen_answer_id,
-                forked_from_session_id, spawned_by_session_id, spawn_kind)
+                forked_from_session_id, spawned_by_session_id, spawn_kind, last_activity_at)
             SELECT @Id, @WorkspaceId, @InstanceId, @ProjectId, @OpencodeSessionId, @Title,
                 @Status, @Directory, @CreatedAt, @StoppedAt, @ParentSessionId,
                 @LifecycleStatus, @RetentionStatus, @ArchivedAt, @IsHidden, @TotalTokens, @TotalCost,
                 @HarnessType, @RuntimeMode, @HarnessProfileId, @HarnessResumeToken, @GitBaselineRef, @GitRepoRoot, @UserId,
                 @SourceReference, @Tags, @SelectedAgent, @SelectedEffort, @SelectedProviderId, @SelectedModelId, @WorkflowRunId, @WorkflowUserFinishes,
                 @SideOfSessionId, @SideBoundaryMessageId, @KeptFromSide, @SideMinimized, @SideDiscardedAt, @SideSeenAnswerId,
-                @ForkedFromSessionId, @SpawnedBySessionId, @SpawnKind
+                @ForkedFromSessionId, @SpawnedBySessionId, @SpawnKind, @LastActivityAt
             FROM workspaces workspace_row
             WHERE workspace_row.id = @WorkspaceId
               AND workspace_row.user_id = @UserId
@@ -100,6 +101,7 @@ public sealed class SessionRepository(
                 cmd.AddParameter("ForkedFromSessionId", session.ForkedFromSessionId);
                 cmd.AddParameter("SpawnedBySessionId", session.SpawnedBySessionId);
                 cmd.AddParameter("SpawnKind", session.SpawnKind);
+                cmd.AddParameter("LastActivityAt", SessionActivityTime.ForCreated(session.CreatedAt));
             },
             transaction);
     }
@@ -836,6 +838,82 @@ public sealed class SessionRepository(
         while (await reader.ReadAsync())
             pinned.Add((reader.GetString(0), reader.GetDouble(1)));
         return pinned;
+    }
+
+    public async Task<IReadOnlyList<SessionTreeNode>> ListTreeNodesAsync(IReadOnlyList<string>? retentionStatuses)
+    {
+        using var conn = connectionFactory.CreateConnection();
+        var dbConn = (DbConnection)conn;
+        await using var cmd = dbConn.CreateCommand();
+        var sql = new StringBuilder(
+            """
+            SELECT id, project_id, title, forked_from_session_id, spawned_by_session_id, spawn_kind, lineage_detached_at,
+                pin_order, created_at, last_activity_at, status
+            FROM sessions
+            WHERE user_id = @UserId AND parent_session_id IS NULL AND side_of_session_id IS NULL
+            """);
+        cmd.AddParameter("UserId", userContext.UserId);
+        if (retentionStatuses is { Count: > 0 })
+        {
+            sql.Append(" AND retention_status ");
+            SqlInExpander.AppendInClause(sql, cmd, "RetentionStatus", retentionStatuses);
+        }
+
+        cmd.CommandText = sql.ToString();
+        await using var reader = await cmd.ExecuteReaderAsync();
+        var nodes = new List<SessionTreeNode>();
+        while (await reader.ReadAsync())
+        {
+            nodes.Add(new SessionTreeNode(
+                Id: reader.GetString(0),
+                ProjectId: reader.IsDBNull(1) ? null : reader.GetString(1),
+                Title: reader.GetString(2),
+                ForkedFromSessionId: reader.IsDBNull(3) ? null : reader.GetString(3),
+                SpawnedBySessionId: reader.IsDBNull(4) ? null : reader.GetString(4),
+                SpawnKind: reader.IsDBNull(5) ? null : reader.GetString(5),
+                LineageDetachedAt: reader.IsDBNull(6) ? null : reader.GetString(6),
+                PinOrder: reader.IsDBNull(7) ? null : reader.GetDouble(7),
+                CreatedAt: reader.GetString(8),
+                LastActivityAt: reader.IsDBNull(9) ? null : reader.GetString(9),
+                Status: reader.GetString(10)));
+        }
+        return nodes;
+    }
+
+    public async Task<IReadOnlyList<Session>> GetByIdsAsync(IReadOnlyCollection<string> ids)
+    {
+        var sessions = new List<Session>(ids.Count);
+        if (ids.Count == 0)
+            return sessions;
+
+        using var conn = connectionFactory.CreateConnection();
+        var dbConn = (DbConnection)conn;
+        // Well inside SQLite's limit on parameters in one statement.
+        foreach (var chunk in ids.Distinct(StringComparer.Ordinal).Chunk(500))
+        {
+            await using var cmd = dbConn.CreateCommand();
+            var sql = new StringBuilder("SELECT * FROM sessions WHERE user_id = @UserId AND id ");
+            cmd.AddParameter("UserId", userContext.UserId);
+            SqlInExpander.AppendInClause(sql, cmd, "Id", chunk);
+            cmd.CommandText = sql.ToString();
+            await using var reader = await cmd.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
+                sessions.Add(ReadSession(reader));
+        }
+        return sessions;
+    }
+
+    public async Task UpdateLastActivityAsync(string id, string at)
+    {
+        using var conn = connectionFactory.CreateConnection();
+        // Never backwards: an event that comes late doesn't make a session look older.
+        await conn.ExecuteNonQueryAsync(
+            "UPDATE sessions SET last_activity_at = @At WHERE id = @Id AND (last_activity_at IS NULL OR last_activity_at < @At)",
+            cmd =>
+            {
+                cmd.AddParameter("Id", id);
+                cmd.AddParameter("At", at);
+            });
     }
 
     public async Task UpdateSelectedModelAsync(string id, string providerId, string modelId)

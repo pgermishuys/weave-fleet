@@ -243,6 +243,7 @@ public sealed partial class TerminalSessionService(
         {
             await sessions.UpdateTitleAsync(session.Id, title).ConfigureAwait(false);
             session.Title = title;
+            await WeaveFleet.Application.Sessions.Tree.SessionTreeEvents.BroadcastChangedAsync(broadcaster, session.Id, session.ProjectId, user.UserId, ct).ConfigureAwait(false);
         }
 
         var claimed = await messages.GetClaimedTranscriptEntriesAsync(session.Id).ConfigureAwait(false);

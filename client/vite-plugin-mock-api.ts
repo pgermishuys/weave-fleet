@@ -527,7 +527,40 @@ export function mockApiPlugin(options: MockApiOptions = {}): Plugin {
     ];
   }
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- fixture rows are loosely typed JSON
+  type MockRow = Record<string, any>;
   const routes: MockRoute[] = [
+    // The sidebar's session tree (before /api/sessions/{id}, which "tree" would match). The fixtures have no lineage,
+    // so every session is a root of its project.
+    {
+      pattern: /^\/api\/sessions\/tree(\/search)?$/,
+      handler: (url) => {
+        const listed = (fixtures.sessions as Array<MockRow>).filter((item) => !item.parentSessionId);
+        const asItem = (item: MockRow) => ({
+          ...item,
+          treeParentId: null,
+          childCount: 0,
+          descendantCount: 0,
+          liveCount: 0,
+          waitingCount: 0,
+          treeActivityAt: new Date(item.session?.time?.updated ?? item.session?.time?.created ?? 0).toISOString(),
+        });
+        let items: Array<MockRow>;
+        if (url.pathname.endsWith("/search")) {
+          const q = (url.searchParams.get("q") ?? "").toLowerCase();
+          items = listed.filter((item) => String(item.session?.title ?? "").toLowerCase().includes(q));
+        } else if (url.searchParams.has("ids")) {
+          const ids = new Set((url.searchParams.get("ids") ?? "").split(","));
+          items = listed.filter((item) => ids.has(item.session?.id));
+        } else if (url.searchParams.has("parentId")) {
+          items = [];
+        } else {
+          const key = url.searchParams.get("projectId");
+          items = listed.filter((item) => (item.projectId ?? "__scratch__") === key);
+        }
+        return json({ items: items.map(asItem), nextBefore: null });
+      },
+    },
     // ─── Mods at tool rows: no mod hooks anything in mock mode ─────────────────
     { pattern: /^\/api\/sessions\/([^/]+)\/mods\/sites$/, handler: () => json({ sites: [] }) },
     { pattern: /^\/api\/sessions\/([^/]+)\/mods\/render$/, handler: () => json({ tree: null, mods: [] }) },
@@ -837,7 +870,19 @@ export function mockApiPlugin(options: MockApiOptions = {}): Plugin {
       pattern: /^\/api\/projects(\?.*)?$/,
       handler: () => {
         console.log("[mock-api] GET /api/projects");
-        return new Response(JSON.stringify(fixtures.projects), {
+        const listed = (fixtures.sessions as Array<MockRow>).filter((item) => !item.parentSessionId);
+        const projects = (fixtures.projects as Array<MockRow>).map((project) => {
+          const own = listed.filter((item) => item.projectId === project.id);
+          const latest = Math.max(0, ...own.map((item) => Number(item.session?.time?.updated ?? item.session?.time?.created ?? 0)));
+          return {
+            ...project,
+            rootCount: own.length,
+            liveCount: own.filter((item) => item.sessionStatus === "active").length,
+            waitingCount: own.filter((item) => item.sessionStatus === "waiting_input").length,
+            lastActivityAt: latest > 0 ? new Date(latest).toISOString() : null,
+          };
+        });
+        return new Response(JSON.stringify(projects), {
           status: 200,
           headers: { "Content-Type": "application/json" },
         });
