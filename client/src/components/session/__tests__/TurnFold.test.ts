@@ -17,5 +17,11 @@ describe("TurnFoldRow", () => {
     await w.trigger("click");
     expect(w.emitted("toggle")).toHaveLength(1);
   });
-});
 
+  it("shows the turn's +/− counts after the summary, only when files changed", () => {
+    const withDiff = mount(TurnFoldRow, { props: { turn: { ...turn, summary: { ...turn.summary, additions: 38, deletions: 2 } }, open: false } });
+    expect(withDiff.get("[data-testid='turn-fold-diff']").text()).toBe("+38−2");
+    const without = mount(TurnFoldRow, { props: { turn, open: false } });
+    expect(without.find("[data-testid='turn-fold-diff']").exists()).toBe(false);
+  });
+});
