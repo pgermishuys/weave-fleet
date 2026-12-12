@@ -13,6 +13,7 @@ import type { ProjectEntry } from "~/fleet/projects-core";
 import type { SessionEntry } from "~/fleet/session-list";
 import { Button, EmptyState, FleetMark, InterruptionBanner, JoinedBanner, ProjectRow, SectionHeader, SessionRow, Sheet, Text, glyphStatusOf } from "~/kit";
 import { Heading, PanelPage } from "~/ui/page";
+import { useSessionActions } from "~/ui/session-actions";
 import { useTheme } from "~/theme";
 import type { ConnectionState } from "~/fleet/hub";
 
@@ -22,6 +23,7 @@ export default function Sessions() {
   const [cutOff, setCutOff] = useState(false);
   const [stopping, setStopping] = useState(false);
   const banner = interruptionBanner(interrupted);
+  const actions = useSessionActions();
   const [now, setNow] = useState(Date.now());
   usePagesSeen();
   useEffect(() => {
@@ -101,6 +103,7 @@ export default function Sessions() {
             machine={machines.length > 1 ? row.entry.machineName : undefined}
             newPages={row.entry.item.pageCount ? newPagesOf(row.entry.item, pagesSeen.get(row.entry.machineId, row.entry.item.session.id), pagesSeen.since) : 0}
             onPress={() => openSession(row.entry)}
+            onLongPress={() => actions.open(row.entry.machineId, row.entry.item)}
           />
         ) : (
           <ProjectRow
@@ -127,6 +130,7 @@ export default function Sessions() {
           ))}
         </View>
       </Sheet>
+      {actions.sheet}
     </PanelPage>
   );
 }
