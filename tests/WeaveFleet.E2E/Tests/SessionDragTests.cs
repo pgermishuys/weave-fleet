@@ -27,17 +27,14 @@ public sealed class SessionDragTests : E2ETestBase,
             var sessionId = await CreateSessionAsync("Drag me into a project");
             await Page.ReloadAsync();
 
-            // The sidebar lists the projects on top and the picked project's sessions below: drop on the project's
-            // row, then pick it to see the session there.
-            var projectRow = Page.Locator($"[data-testid='project-list-row'][data-project-id='{projectId}']");
+            // One list: drop on the project's heading, and its session shows under it.
+            var project = Page.Locator($".project-group[data-project-id='{projectId}']");
             var sidebar = new FleetSidebarPage(Page);
-            await DragAsync(sidebar.GetSessionLeaf(sessionId), projectRow);
+            await DragAsync(sidebar.GetSessionLeaf(sessionId), project.Locator(".project-header"));
 
-            await projectRow.ClickAsync();
-            await Assertions.Expect(sidebar.GetSessionLeaf(sessionId)).ToBeVisibleAsync(new() { Timeout = 10_000 });
+            await Assertions.Expect(project.Locator($"[data-session-id='{sessionId}']")).ToBeVisibleAsync(new() { Timeout = 10_000 });
             await Page.ReloadAsync();
-            await projectRow.ClickAsync();
-            await Assertions.Expect(sidebar.GetSessionLeaf(sessionId)).ToBeVisibleAsync(new() { Timeout = 10_000 });
+            await Assertions.Expect(project.Locator($"[data-session-id='{sessionId}']")).ToBeVisibleAsync(new() { Timeout = 10_000 });
         });
     }
 
@@ -49,10 +46,8 @@ public sealed class SessionDragTests : E2ETestBase,
             var sessionId = await CreateSessionAsync("Drag me into Pinned");
             await Assertions.Expect(Page.GetByTestId("pinned-group")).ToHaveCountAsync(0);
 
-            // The Pinned row joins the project list while a session is dragged.
-            await DragAsync(new FleetSidebarPage(Page).GetSessionLeaf(sessionId), Page.GetByTestId("project-list-pinned"));
+            await DragAsync(new FleetSidebarPage(Page).GetSessionLeaf(sessionId), Page.GetByTestId("pinned-empty"));
 
-            await Page.GetByTestId("project-list-pinned").ClickAsync();
             await Assertions.Expect(Page.GetByTestId("pinned-group").Locator($"[data-session-id='{sessionId}']"))
                 .ToBeVisibleAsync(new() { Timeout = 10_000 });
         });

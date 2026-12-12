@@ -11,7 +11,7 @@ import type { SessionTreeItem } from "@/api/client";
 export const SCRATCH_PROJECT_KEY = "__scratch__";
 
 /** How many roots a page holds. */
-export const TREE_PAGE_SIZE = 30;
+export const TREE_PAGE_SIZE = 10;
 
 export const projectKeyOf = (item: Pick<SessionTreeItem, "projectId">): string => item.projectId ?? SCRATCH_PROJECT_KEY;
 

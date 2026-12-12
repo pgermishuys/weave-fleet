@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, shallowRef, watch } from "vue";
-import { ArrowDown, ArrowUp, ChevronDown, Folder, Pencil, Pin, Plus, Trash2 } from "lucide-vue-next";
+import { ArrowDown, ArrowUp, ChevronDown, Ellipsis, Folder, MessageCircleQuestion, Pencil, Pin, Plus, Trash2 } from "lucide-vue-next";
 import {
   ContextMenu,
   ContextMenuContent,
@@ -9,6 +9,15 @@ import {
   ContextMenuShortcut,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { formatCount } from "@/lib/format";
+import StatusGlyph from "./StatusGlyph.vue";
 import {
   useDeleteProject,
   useReorderProject,
@@ -82,8 +91,12 @@ interface Props {
   /** Sessions whose children are being fetched, and those whose children are all here. */
   loadingChildren?: ReadonlySet<string>;
   childrenLoaded?: ReadonlySet<string>;
-  /** The group fills the pane on its own: its header names it and doesn't fold it. */
-  fixed?: boolean;
+  /**
+   * The sidebar's one list: the heading is a 32px row, its sessions have no indent (their mark sits in the folder's
+   * column), and while it's folded the heading says what waits on you or runs inside (`rollup`).
+   */
+  list?: boolean;
+  rollup?: { waiting: number; running: number };
   /** More of the project's sessions to load ("Show older"), and whether they're loading. */
   hasMore?: boolean;
   loadingMore?: boolean;
@@ -165,6 +178,15 @@ const familyRows = computed(() => new Map(entries.value.flatMap((entry) => {
 const lineX = (level: number) => 13 + (level - 1) * 16;
 const lineStyle = (level: number) => ({ "--lx": `${lineX(level)}px` });
 const rowStyle = (depth: number) => ({ "--lineage-indent": `${lineX(depth) + 12}px` });
+
+/** A folded heading's one slot: what waits on you, else what runs; nothing when neither. */
+const summary = computed(() => {
+  if (!props.list || props.expanded || !props.rollup) return null;
+  const { waiting, running } = props.rollup;
+  if (waiting > 0) return { kind: "waiting" as const, count: waiting, label: `${formatCount(waiting)} waiting on you` };
+  if (running > 0) return { kind: "running" as const, count: running, label: `${formatCount(running)} running` };
+  return null;
+});
 
 const treeCountsOf = (session: SessionListItem) => props.treeCounts?.get(session.session.id);
 
@@ -417,7 +439,6 @@ function rowKey(session: SessionListItem): string {
 }
 
 function handleToggle(): void {
-  if (props.fixed) return;
   emit("toggle", props.project.id);
 }
 
@@ -539,7 +560,7 @@ async function handleDelete(mode: DeleteProjectMode): Promise<void> {
 <template>
   <section
     class="project-group"
-    :class="{ 'project-group--pinned': pinned }"
+    :class="{ 'project-group--pinned': pinned, 'project-group--list': list }"
     :data-project-id="project.projectId"
     @dragover="handleDragOver"
     @dragenter="handleDragEnter"
@@ -554,19 +575,18 @@ async function handleDelete(mode: DeleteProjectMode): Promise<void> {
       <ContextMenuTrigger as-child>
         <div
           class="project-shell"
-          :class="{ 'project-shell--label': fixed }"
+
         >
           <button
             type="button"
             class="project-header"
-            :class="{ collapsed: !expanded, 'project-header--drop-target': isDropTarget, 'project-header--fixed': fixed }"
-            :aria-expanded="fixed ? undefined : expanded"
+            :class="{ collapsed: !expanded, 'project-header--drop-target': isDropTarget }"
+            :aria-expanded="expanded"
             :aria-dropeffect="isDropTarget ? 'move' : 'none'"
             @click="handleToggle"
             @keydown="handleHeaderKeydown"
           >
             <span
-              v-if="!fixed"
               class="project-lead"
               aria-hidden="true"
             >
@@ -581,7 +601,27 @@ async function handleDelete(mode: DeleteProjectMode): Promise<void> {
               <ChevronDown class="project-chevron" />
             </span>
             <span class="project-copy">
-              <span class="project-title">{{ fixed ? `Sessions · ${project.name}` : project.name }}</span>
+              <span class="project-title">{{ project.name }}</span>
+            </span>
+            <span
+              v-if="summary"
+              class="project-summary"
+              :class="`project-summary--${summary.kind}`"
+              :data-slot="summary.kind"
+              data-testid="project-summary"
+            >
+              <MessageCircleQuestion
+                v-if="summary.kind === 'waiting'"
+                aria-hidden="true"
+              />
+              <StatusGlyph
+                v-else
+                status="active"
+                :label="summary.label"
+                aria-hidden="true"
+              />
+              <span aria-hidden="true">{{ formatCount(summary.count) }}</span>
+              <span class="sr-only">{{ summary.label }}</span>
             </span>
           </button>
 
@@ -597,6 +637,59 @@ async function handleDelete(mode: DeleteProjectMode): Promise<void> {
           >
             <Plus aria-hidden="true" />
           </button>
+
+          <DropdownMenu v-if="list">
+            <DropdownMenuTrigger as-child>
+              <Button
+                variant="toolbar-icon"
+                size="toolbar"
+                class="project-more"
+                :aria-label="`More actions for ${project.name}`"
+                title="More"
+                data-testid="project-more"
+                :disabled="isAnyActionPending"
+                @click.stop
+              >
+                <Ellipsis aria-hidden="true" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              align="start"
+              class="w-48"
+            >
+              <DropdownMenuItem @select="handleNewSessionRequest">
+                <Plus class="size-3.5" />
+                New session
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem @select="startRename">
+                <Pencil class="size-3.5" />
+                Rename
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                v-if="project.canMoveUp"
+                @select="handleMoveUp"
+              >
+                <ArrowUp class="size-3.5" />
+                Move up
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                v-if="project.canMoveDown"
+                @select="handleMoveDown"
+              >
+                <ArrowDown class="size-3.5" />
+                Move down
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                variant="destructive"
+                @select="openDeleteDialog"
+              >
+                <Trash2 class="size-3.5" />
+                Delete…
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </ContextMenuTrigger>
 
@@ -654,21 +747,19 @@ async function handleDelete(mode: DeleteProjectMode): Promise<void> {
     <div
       v-else
       class="project-shell"
-      :class="{ 'project-shell--label': fixed }"
     >
       <button
         v-if="!isInlineEditing"
         type="button"
         class="project-header"
-        :class="{ collapsed: !expanded, 'project-header--drop-target': isDropTarget, 'project-header--fixed': fixed }"
-        :aria-expanded="fixed ? undefined : expanded"
+        :class="{ collapsed: !expanded, 'project-header--drop-target': isDropTarget }"
+        :aria-expanded="expanded"
         :aria-dropeffect="isDropTarget ? 'move' : 'none'"
         :data-testid="pinned ? 'pinned-header' : undefined"
         @click="handleToggle"
         @keydown="handleHeaderKeydown"
       >
         <span
-          v-if="!fixed"
           class="project-lead"
           aria-hidden="true"
         >
@@ -683,8 +774,28 @@ async function handleDelete(mode: DeleteProjectMode): Promise<void> {
           <ChevronDown class="project-chevron" />
         </span>
         <span class="project-copy">
-          <span class="project-title">{{ fixed ? `Sessions · ${project.name}` : project.name }}</span>
-        </span>
+          <span class="project-title">{{ project.name }}</span>
+      </span>
+        <span
+          v-if="summary"
+          class="project-summary"
+          :class="`project-summary--${summary.kind}`"
+          :data-slot="summary.kind"
+          data-testid="project-summary"
+        >
+          <MessageCircleQuestion
+            v-if="summary.kind === 'waiting'"
+            aria-hidden="true"
+          />
+          <StatusGlyph
+            v-else
+            status="active"
+            :label="summary.label"
+            aria-hidden="true"
+          />
+          <span aria-hidden="true">{{ formatCount(summary.count) }}</span>
+            <span class="sr-only">{{ summary.label }}</span>
+          </span>
       </button>
 
       <div
@@ -693,7 +804,6 @@ async function handleDelete(mode: DeleteProjectMode): Promise<void> {
         :class="{ collapsed: !expanded }"
       >
         <span
-          v-if="!fixed"
           class="project-lead"
           aria-hidden="true"
         >
@@ -924,7 +1034,7 @@ async function handleDelete(mode: DeleteProjectMode): Promise<void> {
 }
 
 .project-shell:hover .project-new,
-.project-shell:focus-within .project-new {
+.project-shell:has(:focus-visible) .project-new {
   opacity: 1;
 }
 
@@ -1080,33 +1190,6 @@ async function handleDelete(mode: DeleteProjectMode): Promise<void> {
   justify-content: center;
 }
 
-/* The picked project's heading is a quiet section label, "Sessions · Name", with the + on its right. */
-.project-header--fixed {
-  cursor: default;
-  min-height: 28px;
-  padding: 0 8px;
-}
-
-.project-header--fixed:hover {
-  background: transparent;
-  color: var(--muted);
-}
-
-.project-header--fixed .project-title {
-  font-size: 0.85714rem;
-  font-weight: 400;
-}
-
-.project-shell--label > .project-header .project-title {
-  margin-right: 24px;
-}
-
-.project-shell--label .project-new {
-  top: 3px;
-  right: 4px;
-  opacity: 1;
-}
-
 /* "Show older": a quiet row, as tall as a session row. */
 .project-load-more {
   width: 100%;
@@ -1209,5 +1292,122 @@ async function handleDelete(mode: DeleteProjectMode): Promise<void> {
   border-color: var(--accent);
   color: var(--accent-text);
   background: color-mix(in srgb, var(--accent) 7%, transparent);
+}
+/* ── The sidebar's one list: a 32px heading per project, and sessions with no indent ─────────────────────────── */
+.project-group--list {
+  /* The same corner as a session row. */
+  --row-radius: calc(var(--radius-btn) - 2px);
+}
+
+.project-group--list .project-header {
+  min-height: 32px;
+  gap: 8px;
+  padding: 0 8px;
+  border-radius: var(--row-radius);
+  color: var(--text);
+}
+
+.project-group--list .project-shell > .project-header .project-title {
+  margin-right: 0;
+  font-size: 0.92857rem;
+  font-weight: 400;
+}
+
+.project-group--list .project-content {
+  padding-top: 0;
+}
+
+/* The one slot on a folded heading: what waits on you, else what runs. */
+.project-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  font-size: 0.85714rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.project-summary svg {
+  width: 14px;
+  height: 14px;
+}
+
+.project-summary--waiting {
+  color: var(--status-waiting-text);
+}
+
+.project-summary--waiting svg {
+  color: var(--status-waiting);
+}
+
+.project-summary--running {
+  color: var(--running-text);
+}
+
+/* ⋯ and + sit on the heading's right and take the summary's place while it's hovered or focused. */
+.project-group--list .project-new,
+.project-more {
+  top: 5px;
+}
+
+.project-group--list .project-new {
+  right: 4px;
+}
+
+.project-more {
+  position: absolute;
+  right: 28px;
+  opacity: 0;
+  transition: opacity var(--transition), background var(--transition), color var(--transition);
+}
+
+.project-more svg {
+  width: 16px;
+  height: 16px;
+}
+
+.project-shell:hover .project-more,
+.project-shell:has(:focus-visible) .project-more,
+.project-more[data-state="open"] {
+  opacity: 1;
+}
+
+@media (hover: hover) {
+  .project-shell:hover .project-summary,
+  .project-shell:has(:focus-visible) .project-summary {
+    visibility: hidden;
+  }
+
+  /* Sessions have no indent: the status mark takes the folder icon's column and the title starts under the name.
+     A parent's caret takes the mark's place while the row is hovered or focused, as the chevron does the folder. */
+  .project-group--list :deep(.session-item--top) {
+    position: relative;
+    padding-left: 7px;
+  }
+
+  .project-group--list :deep(.session-item--top .session-caret-slot) {
+    display: none;
+  }
+
+  .project-group--list :deep(.session-item--top .session-caret) {
+    position: absolute;
+    left: 8px;
+    top: 50%;
+    margin: 0;
+    transform: translateY(-50%);
+  }
+
+  .project-group--list :deep(.session-item--top:hover:has(.session-caret) .session-mark),
+  .project-group--list :deep(.session-item--top:focus-visible:has(.session-caret) .session-mark) {
+    visibility: hidden;
+  }
+
+  .project-group--list :deep(.session-item--top .session-mark) {
+    margin-right: -1px;
+  }
+}
+
+.project-group--list .project-load-more {
+  padding-left: 30px;
 }
 </style>

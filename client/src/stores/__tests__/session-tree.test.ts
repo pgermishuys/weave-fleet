@@ -71,7 +71,7 @@ describe("session tree store", () => {
   });
 
   it("loads a project's roots, with the working sessions under them filed under their parents", async () => {
-    answers.set("/api/sessions/tree?projectId=p-skate&limit=30", {
+    answers.set("/api/sessions/tree?projectId=p-skate&limit=10", {
       items: [
         row("r1", "2026-12-11T10:00:00.000Z", { childCount: 3, liveCount: 1 }),
         row("r2", "2026-12-10T10:00:00.000Z"),
@@ -88,8 +88,8 @@ describe("session tree store", () => {
   });
 
   it("loads the next page after the last one, and asks once while a page is loading", async () => {
-    answers.set("/api/sessions/tree?projectId=p-skate&limit=30", { items: [row("r1", "2026-12-11T10:00:00.000Z")], nextBefore: "c1" });
-    answers.set("/api/sessions/tree?projectId=p-skate&limit=30&before=c1", { items: [row("r0", "2026-11-01T10:00:00.000Z")], nextBefore: null });
+    answers.set("/api/sessions/tree?projectId=p-skate&limit=10", { items: [row("r1", "2026-12-11T10:00:00.000Z")], nextBefore: "c1" });
+    answers.set("/api/sessions/tree?projectId=p-skate&limit=10&before=c1", { items: [row("r0", "2026-11-01T10:00:00.000Z")], nextBefore: null });
     const tree = useSessionTreeStore();
     await Promise.all([tree.loadRoots("p-skate"), tree.loadRoots("p-skate")]);
     await tree.loadRoots("p-skate", { more: true });
@@ -109,7 +109,7 @@ describe("session tree store", () => {
   });
 
   it("files a session started meanwhile under its loaded parent, and a new root at the top of its project", async () => {
-    answers.set("/api/sessions/tree?projectId=p-skate&limit=30", { items: [row("r1", "2026-12-10T00:00:00.000Z", { childCount: 1 })], nextBefore: null });
+    answers.set("/api/sessions/tree?projectId=p-skate&limit=10", { items: [row("r1", "2026-12-10T00:00:00.000Z", { childCount: 1 })], nextBefore: null });
     answers.set("/api/sessions/tree?parentId=r1", { items: [row("c1", "2026-12-10T00:00:00.000Z", { treeParentId: "r1" })], nextBefore: null });
     answers.set("/api/sessions/tree?ids=c2,r9", {
       items: [row("c2", "2026-12-11T09:00:00.000Z", { treeParentId: "r1" }), row("r9", "2026-12-11T09:00:00.000Z")],
@@ -125,11 +125,11 @@ describe("session tree store", () => {
   });
 
   it("moves a session to the project it was moved to, and drops one Fleet no longer lists", async () => {
-    answers.set("/api/sessions/tree?projectId=p-skate&limit=30", {
+    answers.set("/api/sessions/tree?projectId=p-skate&limit=10", {
       items: [row("r1", "2026-12-10T00:00:00.000Z"), row("r2", "2026-12-09T00:00:00.000Z")],
       nextBefore: null,
     });
-    answers.set("/api/sessions/tree?projectId=p-docs&limit=30", { items: [], nextBefore: null });
+    answers.set("/api/sessions/tree?projectId=p-docs&limit=10", { items: [], nextBefore: null });
     answers.set("/api/sessions/tree?ids=r1,r2", { items: [row("r1", "2026-12-10T00:00:00.000Z", { projectId: "p-docs" })], nextBefore: null });
     const tree = useSessionTreeStore();
     await tree.loadRoots("p-skate");
@@ -142,7 +142,7 @@ describe("session tree store", () => {
   });
 
   it("gets every live patch the sessions store makes, and lends its rows to sessionById", async () => {
-    answers.set("/api/sessions/tree?projectId=p-skate&limit=30", { items: [row("r1", "2026-12-10T00:00:00.000Z")], nextBefore: null });
+    answers.set("/api/sessions/tree?projectId=p-skate&limit=10", { items: [row("r1", "2026-12-10T00:00:00.000Z")], nextBefore: null });
     const tree = useSessionTreeStore();
     await tree.loadRoots("p-skate");
     const sessions = useSessionsStore();
@@ -155,9 +155,4 @@ describe("session tree store", () => {
     expect(tree.roots.get("p-skate")?.ids).toEqual([]);
   });
 
-  it("remembers the picked project", () => {
-    useSessionTreeStore().selectProject("p-docs");
-    setActivePinia(createPinia());
-    expect(useSessionTreeStore().selectedProject).toBe("p-docs");
-  });
 });

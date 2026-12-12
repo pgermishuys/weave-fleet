@@ -64,7 +64,7 @@ describe("useSessionTreeUpdates", () => {
   });
 
   it("fetches a created session and files it in its loaded project, with the projects' counts", async () => {
-    answers.set("/api/sessions/tree?projectId=p-skate&limit=30", { items: [root("r1")], nextBefore: null });
+    answers.set("/api/sessions/tree?projectId=p-skate&limit=10", { items: [root("r1")], nextBefore: null });
     answers.set("/api/sessions/tree?ids=s-new", { items: [{ ...root("s-new"), treeActivityAt: "2026-12-11T00:00:00.000Z" }], nextBefore: null });
     const tree = useSessionTreeStore();
     await tree.loadRoots("p-skate");
@@ -76,7 +76,7 @@ describe("useSessionTreeUpdates", () => {
   });
 
   it("takes an archived or deleted session out of the tree", async () => {
-    answers.set("/api/sessions/tree?projectId=p-skate&limit=30", { items: [root("r1"), root("r2")], nextBefore: null });
+    answers.set("/api/sessions/tree?projectId=p-skate&limit=10", { items: [root("r1"), root("r2")], nextBefore: null });
     const tree = useSessionTreeStore();
     await tree.loadRoots("p-skate");
     mountUpdates();
