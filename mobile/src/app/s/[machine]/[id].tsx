@@ -15,10 +15,12 @@ import { dontAskAgainWording, permissionHeading } from "@fleet/lib/tools/permiss
 import { manager, useFleet, useSessionActivity, useSession, useSessionInterruption } from "~/fleet/hooks";
 import { conversationPages, waitingPage, type SessionPage } from "~/fleet/pages";
 import { drafts } from "~/fleet/drafts";
+import { addPhotos, MAX_PHOTOS, promptAttachments, type Photo } from "~/fleet/photos-core";
+import * as ImagePicker from "expo-image-picker";
 import { isPageNew, pagesSeen, usePagesSeen } from "~/fleet/pages-seen";
 import {
-  Button, Composer, EmptyState, Icon, InterruptedCard, Panel, Markdown, PageCard, PagePickCard, PageRow, PermissionCard, QuestionCard, SectionHeader,
-  SessionTabBar, StatusGlyph, Text, ToolBox, ToolRow, UserBubble, type GlyphStatus, type SessionTab,
+  Button, Composer, EmptyState, Icon, InterruptedCard, OptionRow, Panel, Markdown, PageCard, PagePickCard, PageRow, PermissionCard, QuestionCard, SectionHeader,
+  SessionTabBar, Sheet, StatusGlyph, Text, ToolBox, ToolRow, UserBubble, type GlyphStatus, type SessionTab,
 } from "~/kit";
 import { runningCount, SessionLineage } from "~/ui/session-lineage";
 import { SessionTerminal } from "~/ui/session-terminal";
@@ -61,6 +63,9 @@ export default function Session() {
   }, [machine, id]);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Pictures held for the next message: the paperclip offers the library or the camera.
+  const [photos, setPhotos] = useState<Photo[]>([]);
+  const [attachOpen, setAttachOpen] = useState(false);
   const [view, setView] = useState<View_>("chat");
   // The bar steps aside while the keyboard is up: you don't switch views mid-sentence, and the composer gets the room.
   const [typing, setTyping] = useState(false);
@@ -156,15 +161,46 @@ export default function Session() {
     }
   }
 
+  async function pickPhotos(from: "library" | "camera") {
+    setAttachOpen(false);
+    setError(null);
+    const room = MAX_PHOTOS - photos.length;
+    if (room <= 0) {
+      setError(`Up to ${MAX_PHOTOS} pictures per message.`);
+      return;
+    }
+    try {
+      // The camera asks first; the library's picker is the system's own and needs no permission.
+      if (from === "camera" && !(await ImagePicker.requestCameraPermissionsAsync()).granted) {
+        setError("Fleet can't use the camera. Allow it in the phone's settings.");
+        return;
+      }
+      // Re-encoded at 0.8, a phone's photo comes well under the 5 MB a picture may be.
+      const options: ImagePicker.ImagePickerOptions = { mediaTypes: "images", base64: true, quality: 0.8 };
+      const result = from === "camera"
+        ? await ImagePicker.launchCameraAsync(options)
+        : await ImagePicker.launchImageLibraryAsync({ ...options, allowsMultipleSelection: true, selectionLimit: room });
+      if (result.canceled) return;
+      const added = addPhotos(photos, result.assets);
+      setPhotos(added.photos);
+      if (added.error) setError(added.error);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  }
+
   async function send() {
     const text = draft.trim();
-    if (!text) return;
+    const sent = photos;
+    if (!text && !sent.length) return;
     setSending(true);
     setError(null);
     list.current?.scrollToOffset({ offset: 0, animated: true });
     try {
-      await api?.prompt(id, text);
+      await api?.prompt(id, text, promptAttachments(sent));
       setDraft("");
+      // Pictures picked while it was sending stay for the next message.
+      setPhotos((held) => held.filter((photo) => !sent.includes(photo)));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -297,7 +333,10 @@ export default function Session() {
           ) : (
             <View style={{ gap: 10 }}>
               {pick ? <PagePickCard title={pick.title} onOpen={() => openPage(pick)} /> : null}
-              <Composer value={draft} onChangeText={setDraft} onSend={() => void send()} sending={sending} working={working} machine={machines.length > 1 ? machineName : undefined} placeholder="Message the agent" />
+              <Composer
+                value={draft} onChangeText={setDraft} onSend={() => void send()} sending={sending} working={working} machine={machines.length > 1 ? machineName : undefined} placeholder="Message the agent"
+                onAttach={() => setAttachOpen(true)} photos={photos} onRemovePhoto={(index) => setPhotos((held) => held.filter((_, i) => i !== index))}
+              />
             </View>
           )}
         </View>
@@ -305,6 +344,10 @@ export default function Session() {
       </>
       )}
       </Panel>
+      <Sheet open={attachOpen} onClose={() => setAttachOpen(false)} title="Attach" testID="attach-sheet">
+        <OptionRow testID="attach-library" icon="image" title="Choose pictures" detail={`Up to ${MAX_PHOTOS} per message`} onPress={() => void pickPhotos("library")} />
+        <OptionRow testID="attach-camera" icon="camera" title="Take a picture" onPress={() => void pickPhotos("camera")} />
+      </Sheet>
       {typing ? null : <SessionTabBar tabs={tabs} value={view} onChange={setView} bottomInset={insets.bottom} />}
     </KeyboardAvoidingView>
   );

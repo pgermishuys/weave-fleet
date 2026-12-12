@@ -62,9 +62,10 @@ export function machineApi(machine: Pick<Machine, "baseUrl" | "token">, onSigned
     projects: () => request<ProjectSummary[]>("/api/projects"),
     /** A new project on this machine, as the desktop's New project makes one; it has no sessions yet. */
     createProject: (name: string, description?: string) => post<ProjectSummary>("/api/projects", { name, ...(description ? { description } : {}) }),
-    prompt: (sessionId: string, text: string) =>
+    /** A message to the session; `attachments` are pictures, base64, as the desktop sends a pasted image. */
+    prompt: (sessionId: string, text: string, attachments?: { mime: string; filename: string; data: string }[]) =>
       post(`/api/sessions/${id(sessionId)}/prompt`, {
-        text, agent: null, model: null, attachments: null, userMessageId: null, effort: null,
+        text, agent: null, model: null, attachments: attachments?.length ? attachments : null, userMessageId: null, effort: null,
         correlationId: `phone-${Date.now().toString(36)}`,
       }),
     /** What the New session screen reads: the folders Fleet found, a repository's worktrees, the harnesses and what one offers in a folder. */
