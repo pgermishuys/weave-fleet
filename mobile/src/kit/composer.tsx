@@ -7,9 +7,16 @@ import { Icon } from "./icons";
 import { Sheet } from "./sheet";
 import { Text } from "./text";
 
-export function Composer({ value, onChangeText, onSend, placeholder = "Message", sending, working, machine, model, disabled, chip, sendDisabled, autoFocus, onAttach, photos, onRemovePhoto, files, onRemoveFile }: {
+export function Composer({ value, onChangeText, onSend, placeholder = "Message", sending, working, onStop, stopping, machine, model, disabled, chip, sendDisabled, autoFocus, onAttach, photos, onRemovePhoto, files, onRemoveFile }: {
   value: string; onChangeText: (text: string) => void; onSend: () => void; placeholder?: string;
   sending?: boolean; working?: boolean; machine?: string; model?: string; disabled?: boolean;
+  /**
+   * Stops the agent's turn. While it's working and the box holds nothing to send, Send becomes Stop; typing brings
+   * Send back (the message waits for the turn, as on the desktop).
+   */
+  onStop?: () => void;
+  /** The stop was asked for and the turn hasn't ended yet. */
+  stopping?: boolean;
   /** Replaces the machine and model text in the toolbar: a tappable chip. */
   chip?: ReactNode;
   /** Send is off, but the box still takes text. */
@@ -27,7 +34,9 @@ export function Composer({ value, onChangeText, onSend, placeholder = "Message",
   const { color, font, radius } = useTheme();
   const hasPhotos = (photos?.length ?? 0) > 0;
   const hasFiles = (files?.length ?? 0) > 0;
-  const canSend = !disabled && !sendDisabled && !sending && (value.trim().length > 0 || hasPhotos || hasFiles);
+  const hasContent = value.trim().length > 0 || hasPhotos || hasFiles;
+  const canSend = !disabled && !sendDisabled && !sending && hasContent;
+  const showStop = !!onStop && !!working && !hasContent && !sending;
   return (
     <View style={{
       borderWidth: 1, borderColor: color.tint9, borderRadius: radius.panel, backgroundColor: color.card,
@@ -71,14 +80,24 @@ export function Composer({ value, onChangeText, onSend, placeholder = "Message",
           {machine ? <Text size={12.5} tone="muted" numberOfLines={1} style={{ flexShrink: 1 }}>{machine}</Text> : null}
           {model ? <Text size={12.5} tone="muted" numberOfLines={1} style={{ flexShrink: 1 }}>{model}</Text> : null}
         </View>
-        <Pressable
+        {showStop ? (
+          <Pressable
+            testID="stop" onPress={onStop} disabled={disabled || stopping} accessibilityRole="button"
+            accessibilityLabel={stopping ? "Stopping" : "Stop turn"} accessibilityState={{ busy: !!stopping, disabled: !!(disabled || stopping) }}
+            style={{ width: 44, height: 44, marginRight: -6, alignItems: "center", justifyContent: "center" }}
+          >
+            <View style={{ width: 32, height: 32, borderRadius: 16, borderWidth: 1.5, borderColor: color.text, alignItems: "center", justifyContent: "center", opacity: stopping ? 0.6 : 1 }}>
+              {stopping ? <ActivityIndicator size="small" color={color.text} /> : <View style={{ width: 11, height: 11, borderRadius: 2, backgroundColor: color.text }} />}
+            </View>
+          </Pressable>
+        ) : <Pressable
           testID="send" onPress={onSend} disabled={!canSend} accessibilityRole="button" accessibilityLabel="Send"
           style={{ width: 44, height: 44, marginRight: -6, alignItems: "center", justifyContent: "center" }}
         >
           <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: color.accent, alignItems: "center", justifyContent: "center", opacity: canSend || sending ? 1 : 0.4 }}>
             {sending ? <ActivityIndicator size="small" color={color.onAccent} /> : <Icon name="send" size={17} color={color.onAccent} />}
           </View>
-        </Pressable>
+        </Pressable>}
       </View>
     </View>
   );

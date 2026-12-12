@@ -98,6 +98,8 @@ export function machineApi(machine: Pick<Machine, "baseUrl" | "token">, onSigned
     /** Starts a session from the desktop's request builder's answer; the first message goes along as `initialPrompt`. */
     createSession: ({ directory, options }: NewSessionRequest) =>
       post<CreateSessionResponse>("/api/sessions", { directory: directory ?? null, ...options }),
+    /** Stops the turn the agent is on, as the desktop's Stop turn does; a page waiting for a pick ends unpicked. */
+    abort: (sessionId: string) => post(`/api/sessions/${id(sessionId)}/abort`, {}),
     permissions: (sessionId: string) => request<PermissionAsk[]>(`/api/sessions/${id(sessionId)}/permissions`),
     replyPermission: (sessionId: string, requestId: string, reply: "once" | "always" | "reject") =>
       post(`/api/sessions/${id(sessionId)}/permissions/${id(requestId)}`, { reply }),

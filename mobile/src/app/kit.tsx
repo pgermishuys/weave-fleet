@@ -218,7 +218,9 @@ function Gallery({ override, setOverride }: { override: Scheme | null; setOverri
           <Composer value={text} onChangeText={setText} onSend={noop} onAttach={noop} machine="hangar" model="sonnet-5" />
           <Composer value="The header overlaps here" onChangeText={noop} onSend={noop} onAttach={noop} photos={KIT_PHOTOS} onRemovePhoto={noop} machine="hangar" model="sonnet-5" />
           <Composer value="" onChangeText={noop} onSend={noop} onAttach={noop} photos={KIT_PHOTOS.slice(0, 1)} onRemovePhoto={noop} files={KIT_FILES} onRemoveFile={noop} machine="hangar" model="sonnet-5" />
-          <Composer value="Keep going" onChangeText={noop} onSend={noop} working machine="falcon" model="sonnet-5" />
+          <Composer value="Keep going" onChangeText={noop} onSend={noop} working onStop={noop} machine="falcon" model="sonnet-5" />
+          <Composer value="" onChangeText={noop} onSend={noop} onAttach={noop} working onStop={noop} machine="falcon" model="sonnet-5" />
+          <Composer value="" onChangeText={noop} onSend={noop} onAttach={noop} working onStop={noop} stopping machine="falcon" model="sonnet-5" />
           <Composer value="Send this one" onChangeText={noop} onSend={noop} sending machine="falcon" model="sonnet-5" />
         </Section>
 
