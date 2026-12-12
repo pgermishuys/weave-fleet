@@ -936,12 +936,3 @@ function handleTagInputKeydown(event: KeyboardEvent): void {
   }
 }
 </style>
-
-<style>
-/* The terminal button is in a phone's ⋯ menu instead. */
-@media (max-width: 716px), (max-height: 500px) and (pointer: coarse) {
-  .session-detail-header__desktop-only {
-    display: none;
-  }
-}
-</style>
