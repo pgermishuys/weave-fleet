@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, shallowRef, useTemplateRef, watch } from "vue";
+import { computed, onMounted, onUnmounted, shallowRef, watch } from "vue";
 import { useLocation, useRouter } from "@tanstack/vue-router";
 import { Archive, ArchiveRestore, ArrowLeft, FolderPlus, Plus, Search, X } from "lucide-vue-next";
 import { storeToRefs } from "pinia";
@@ -37,7 +37,6 @@ import MachineSessionsGroup from "./MachineSessionsGroup.vue";
 import NewProjectDialog from "./NewProjectDialog.vue";
 
 import ProjectGroup from "./ProjectGroup.vue";
-import ProjectList from "./ProjectList.vue";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorNote } from "@/components/ui/error-note";
 import { useSessionTreeStore } from "@/stores/session-tree";
@@ -173,7 +172,6 @@ watch(
   (ids) => machines.rememberLiveSessions(ids),
 );
 
-const sessionsList = useTemplateRef<HTMLElement>("sessionsList");
 
 /** Opening another machine's session happens in place, without a reload: its views ask its machine. */
 function handleMachineSessionOpen(machine: MachineEntry, session: SessionListItem): void {
@@ -294,7 +292,7 @@ const filteredProjectGroups = computed<ProjectTreeGroup[]>(() => {
   return filterProjectGroups(projectGroups.value, normalizedQuery.value, matchesQuery);
 });
 
-// ── The session tree: the live machine's projects on top, the picked one's sessions below ──────────────────────
+// ── The session tree: one list, each project's heading followed by its tree ───────────────────────────────────────
 const tree = useSessionTreeStore();
 useSessionTreeUpdates();
 onMounted(() => void tree.loadProjects());
@@ -302,52 +300,57 @@ onMounted(() => void tree.loadProjects());
 /** The tree shows unless the archived view or a search is: those list as they always have. */
 const treeMode = computed(() => !isArchivedView.value && !normalizedQuery.value);
 
-/** The projects in the list: Fleet's, with their counts, once read; until then the ones the panel has. */
+/** The projects in the list, in their fixed order: Fleet's, with their counts, once read; until then the ones the panel has. */
 const treeProjects = computed<readonly ProjectResponse[]>(() => [
   ...[...(tree.projectsLoaded ? tree.projects : projects.value)].sort((a, b) => a.position - b.position),
   ...(tree.ungrouped ? [tree.ungrouped] : []),
 ]);
 
-/** The picked project: the one picked before while it's there, else the one with the latest activity. */
-const pickedKey = computed<string | null>(() => {
-  const picked = tree.selectedProject;
-  if (picked === PINNED_GROUP_ID && filteredPinnedSessions.value.length > 0) return picked;
-  if (picked && treeProjects.value.some((project) => project.id === picked)) return picked;
-  const latest = [...treeProjects.value]
-    .filter((project) => project.lastActivityAt)
-    .sort((a, b) => (a.lastActivityAt! < b.lastActivityAt! ? 1 : -1))[0];
-  return latest?.id ?? treeProjects.value[0]?.id ?? null;
-});
-const pickedIsProject = computed(() => pickedKey.value !== null && pickedKey.value !== PINNED_GROUP_ID);
-const pickedProject = computed(() => treeProjects.value.find((project) => project.id === pickedKey.value) ?? null);
-const pickedRoots = computed(() => (pickedIsProject.value ? tree.roots.get(pickedKey.value!) : undefined));
+const groupIdOf = (projectId: string) => (projectId === SCRATCH_PROJECT_KEY ? "ungrouped" : projectId);
 
-watch([treeMode, pickedKey], ([on, key]) => {
-  if (on && key && key !== PINNED_GROUP_ID) void tree.loadRoots(key);
+// A project that's open loads its first page of roots; a folded one reads nothing until it's opened.
+const openProjectKeys = computed(() => treeMode.value && liveMachineExpanded.value
+  ? treeProjects.value.filter((project) => isProjectExpanded(groupIdOf(project.id))).map((project) => project.id)
+  : []);
+watch(openProjectKeys, (keys) => {
+  for (const key of keys) void tree.loadRoots(key);
 }, { immediate: true });
 
-function handlePickProject(key: string): void {
-  tree.selectProject(key);
-}
-
-/** The picked project's loaded sessions, less pinned ones (they're in Pinned) and ones waiting on Undo. */
+/** The loaded sessions of every project, less pinned ones (they're in Pinned) and ones waiting on Undo. */
 const treeRows = computed(() => {
-  if (!pickedIsProject.value) return [];
-  const rows = tree.rowsForProject(pickedKey.value!)
+  const rows = treeProjects.value
+    .flatMap((project) => tree.rowsForProject(project.id))
     .filter((row) => !archiveQueue.pendingIds.has(row.session.id) && row.retentionStatus !== "archived");
   return splitPinned(rows).rest;
 });
 
-/** The picked project as a group, with the count of sessions the user started there (not just the loaded ones). */
-const pickedGroup = computed<ProjectTreeGroup | null>(() => {
-  if (pickedKey.value === PINNED_GROUP_ID) return pinnedGroup.value;
-  const project = pickedProject.value;
-  if (!project) return null;
-  // Sessions without a project make the "ungrouped" group.
-  const groupId = project.id === SCRATCH_PROJECT_KEY ? "ungrouped" : project.id;
-  const group = buildProjectGroups(treeRows.value, treeProjects.value, draftGroupKey.value)
-    .find((candidate) => candidate.id === groupId);
-  return group ? { ...group, sessionCount: project.rootCount ?? group.sessionCount } : null;
+interface TreeListEntry {
+  group: ProjectTreeGroup;
+  /** Fleet's project behind the group: its counts, and the pages of roots loaded. */
+  project: ProjectResponse | undefined;
+}
+
+/** Each project as a group, with the count of sessions the user started there (not just the loaded ones). */
+const treeEntries = computed<TreeListEntry[]>(() => {
+  const groups = buildProjectGroups(treeRows.value, treeProjects.value, draftGroupKey.value);
+  const byGroupId = new Map(treeProjects.value.map((project) => [groupIdOf(project.id), project]));
+  const entries = groups.map((group) => {
+    const project = byGroupId.get(group.id);
+    return { group: project ? { ...group, sessionCount: project.rootCount ?? group.sessionCount } : group, project };
+  });
+  // Ungrouped shows while there are sessions in it, even folded (nothing of it is loaded then).
+  const ungrouped = byGroupId.get("ungrouped");
+  if (ungrouped && !entries.some((entry) => entry.group.id === "ungrouped")) {
+    entries.push({
+      group: {
+        id: "ungrouped", projectId: null, name: ungrouped.name, isUngrouped: true,
+        canMoveUp: false, canMoveDown: false, moveUpTargets: [], moveDownTargets: [],
+        sessionCount: ungrouped.rootCount ?? 0, sessions: [],
+      },
+      project: ungrouped,
+    });
+  }
+  return entries;
 });
 
 const treeCounts = computed(() => new Map([...tree.rows.values()].map((row) => [
@@ -361,78 +364,6 @@ function handleNeedChildren(sessionId: string): void {
   void tree.loadChildren(sessionId);
 }
 
-function handleLoadMore(): void {
-  if (pickedIsProject.value) void tree.loadRoots(pickedKey.value!, { more: true });
-}
-
-function handleRetryRoots(): void {
-  if (pickedIsProject.value) void tree.loadRoots(pickedKey.value!, { refresh: true });
-}
-
-/** A session dropped on a project in the list moves there; on its own project, a pinned one is unpinned; on Pinned, pinned. */
-function handleDropOnProject(key: string): void {
-  const sessionId = activeSessionDrag.value?.sessionId;
-  if (!sessionId || key === SCRATCH_PROJECT_KEY) return;
-  if (key === PINNED_GROUP_ID) {
-    handlePinSession(sessionId, null);
-    return;
-  }
-  const session = sessionsStore.sessionById(sessionId);
-  if (session && (session.projectId ?? null) === key) {
-    if (isPinned(session)) handleUnpinSession(sessionId);
-    else activeSessionDrag.value = null;
-    return;
-  }
-  void handleMoveSession(sessionId, key);
-}
-
-// The list and the tree share the panel's height: the list keeps what it was given last, the tree the rest.
-const TOP_HEIGHT_KEY = "weave:session-tree:top";
-const MIN_TOP = 72;
-const MIN_TREE = 120;
-const topHeight = shallowRef(readTopHeight());
-
-function readTopHeight(): number {
-  try {
-    const saved = Number(globalThis.localStorage?.getItem(TOP_HEIGHT_KEY));
-    return Number.isFinite(saved) && saved >= MIN_TOP ? saved : 180;
-  } catch {
-    return 180;
-  }
-}
-
-function setTopHeight(next: number): void {
-  const room = sessionsList.value?.clientHeight ?? 0;
-  const max = room > 0 ? Math.max(MIN_TOP, room - MIN_TREE) : next;
-  topHeight.value = Math.round(Math.min(max, Math.max(MIN_TOP, next)));
-  try {
-    globalThis.localStorage?.setItem(TOP_HEIGHT_KEY, String(topHeight.value));
-  } catch {
-    // Private mode: the height lasts for this page.
-  }
-}
-
-function handleSplitPointerDown(event: PointerEvent): void {
-  const handle = event.currentTarget as HTMLElement;
-  const startY = event.clientY;
-  const start = topHeight.value;
-  handle.setPointerCapture(event.pointerId);
-  const move = (next: PointerEvent) => setTopHeight(start + next.clientY - startY);
-  const up = () => {
-    handle.removeEventListener("pointermove", move);
-    handle.removeEventListener("pointerup", up);
-    handle.removeEventListener("pointercancel", up);
-  };
-  handle.addEventListener("pointermove", move);
-  handle.addEventListener("pointerup", up);
-  handle.addEventListener("pointercancel", up);
-}
-
-function handleSplitKeydown(event: KeyboardEvent): void {
-  if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
-  event.preventDefault();
-  setTopHeight(topHeight.value + (event.key === "ArrowDown" ? 24 : -24));
-}
 
 // A search asks Fleet, so it finds sessions in every project, not just the loaded ones.
 const search = useSessionSearch(normalizedQuery);
@@ -444,11 +375,12 @@ function showArchived(show: boolean): void {
 
 // Shift-click ranges follow the rows as the list shows them.
 watch(
-  () => treeMode.value
-    ? (liveMachineExpanded.value ? (pickedGroup.value?.sessions ?? []).map((session) => session.session.id) : [])
-    : [...(showPinnedGroup.value ? [pinnedGroup.value] : []), ...filteredProjectGroups.value]
-      .filter((group) => liveMachineExpanded.value && isProjectExpanded(group.id))
-      .flatMap((group) => group.sessions.map((session) => session.session.id)),
+  () => [
+    ...(showPinnedGroup.value ? [pinnedGroup.value] : []),
+    ...(treeMode.value ? treeEntries.value.map((entry) => entry.group) : filteredProjectGroups.value),
+  ]
+    .filter((group) => liveMachineExpanded.value && isProjectExpanded(group.id))
+    .flatMap((group) => group.sessions.map((session) => session.session.id)),
   (order) => selection.setVisibleOrder(order),
   { immediate: true },
 );
@@ -481,7 +413,6 @@ const draftGroupId = computed<string | null>(() => draftGroupIdFor(draftGroupKey
 
 // A draft shows in its group, so that group opens when a draft lands in it.
 watch(draftGroupId, (groupId) => {
-  if (groupId && groupId !== "ungrouped") tree.selectProject(groupId);
   if (groupId) {
     sidebarStore.setGroupCollapsed(machineGroupKey(machines.liveKey), false);
     sidebarStore.setGroupCollapsed(projectGroupKey(machines.liveKey, groupId), false);
@@ -572,7 +503,6 @@ async function handleProjectCreated(_project: ProjectResponse, machineKey: strin
     return;
   }
   await Promise.all([refetchProjects(), tree.loadProjects()]);
-  tree.selectProject(_project.id);
   await refetchSessions();
 }
 
@@ -825,15 +755,8 @@ function handleCompleteDropZoneDrop(event: DragEvent): void {
     </div>
 
     <div
-      ref="sessionsList"
       class="sessions-list"
-      :class="{ 'sessions-list--split': treeMode && liveMachineExpanded }"
     >
-      <div
-        class="sessions-top"
-        :class="{ 'sessions-top--split': treeMode && liveMachineExpanded }"
-        :style="treeMode && liveMachineExpanded ? { height: `${topHeight}px` } : undefined"
-      >
       <template
         v-for="machine in listedMachines"
         :key="machine.key"
@@ -913,7 +836,7 @@ function handleCompleteDropZoneDrop(event: DragEvent): void {
                 @retry="tree.loadProjects()"
               />
               <div class="sessions-label">
-                <span class="sessions-label__text">Projects</span>
+                <span class="sessions-label__text">Sessions</span>
                 <Button
                   variant="toolbar-icon"
                   size="toolbar"
@@ -926,16 +849,73 @@ function handleCompleteDropZoneDrop(event: DragEvent): void {
                   <Plus aria-hidden="true" />
                 </Button>
               </div>
-              <ProjectList
-                :projects="treeProjects"
-                :selected="pickedKey"
-                :pinned-count="filteredPinnedSessions.length"
-                :dragging="activeSessionDrag !== null && isSessionDragUnderway"
-                @select="handlePickProject"
-                @drop-session="handleDropOnProject"
-                @new-session="handleProjectSessionCreate"
-                @changed="handleProjectChanged"
+              <ProjectGroup
+                v-if="showPinnedGroup"
+                key="pinned"
+                :project="pinnedGroup"
+                pinned
+                list
+                :expanded="isProjectExpanded(PINNED_GROUP_ID)"
+                :active-session-id="liveActiveSessionId"
+                :active-drag-session-id="activeSessionDrag?.sessionId ?? null"
+                :active-drag-project-id="activeSessionDrag?.projectId ?? null"
+                :row-keys="sessionRowKeys"
+                :running-counts="runningCounts"
+                :running-subagents="runningSubagents"
+                data-testid="pinned-group"
+                @session-changed="handleRetry"
+                @toggle="handleToggleProject"
+                @select-session="handleSessionSelect"
+                @drag-session-start="handleSessionDragStart"
+                @drag-session-end="handleSessionDragEnd"
+                @pin-session="handlePinSession"
               />
+              <template
+                v-for="entry in treeEntries"
+                :key="entry.group.id"
+              >
+                <ProjectGroup
+                  :project="entry.group"
+                  list
+                  :expanded="isProjectExpanded(entry.group.id)"
+                  :rollup="entry.project ? { waiting: entry.project.waitingCount ?? 0, running: entry.project.liveCount ?? 0 } : undefined"
+                  :active-session-id="liveActiveSessionId"
+                  :active-drag-session-id="activeSessionDrag?.sessionId ?? null"
+                  :active-drag-project-id="activeSessionDrag?.projectId ?? null"
+                  :row-keys="sessionRowKeys"
+                  :running-counts="runningCounts"
+                  :running-subagents="runningSubagents"
+                  :draft="entry.group.id === draftGroupId ? newSessionDraftRow : null"
+                  :draft-active="isNewSessionOpen"
+                  :active-drag-pinned="activeDragPinned"
+                  :tree-counts="treeCounts"
+                  :loading-children="loadingChildren"
+                  :children-loaded="childrenLoaded"
+                  :has-more="Boolean(entry.project && tree.roots.get(entry.project.id)?.nextBefore)"
+                  :loading-more="Boolean(entry.project && tree.roots.get(entry.project.id)?.loading && tree.roots.get(entry.project.id)?.loaded)"
+                  data-testid="tree-project"
+                  @new-session="handleProjectSessionCreate"
+                  @open-draft="handleOpenDraft"
+                  @project-changed="handleProjectChanged"
+                  @session-changed="handleRetry"
+                  @toggle="handleToggleProject"
+                  @select-session="handleSessionSelect"
+                  @drag-session-start="handleSessionDragStart"
+                  @drag-session-end="handleSessionDragEnd"
+                  @move-session="handleMoveSession"
+                  @move-out-of-parent="handleMoveOutOfParent"
+                  @unpin-session="handleUnpinSession"
+                  @need-children="handleNeedChildren"
+                  @load-more="entry.project && tree.loadRoots(entry.project.id, { more: true })"
+                />
+                <ErrorNote
+                  v-if="entry.project && isProjectExpanded(entry.group.id) && tree.roots.get(entry.project.id)?.error"
+                  message="Couldn't load this project's sessions"
+                  :reason="tree.roots.get(entry.project.id)?.error ?? undefined"
+                  compact
+                  @retry="tree.loadRoots(entry.project.id, { refresh: true })"
+                />
+              </template>
             </template>
 
             <template v-else>
@@ -1025,84 +1005,6 @@ function handleCompleteDropZoneDrop(event: DragEvent): void {
         />
         Add a machine
       </button>
-      </div>
-
-      <template v-if="treeMode && liveMachineExpanded && pickedGroup">
-        <div
-          class="sessions-split"
-          role="separator"
-          tabindex="0"
-          aria-orientation="horizontal"
-          aria-label="Resize the project list"
-          :aria-valuenow="topHeight"
-          title="Drag to resize"
-          data-testid="sessions-split"
-          @pointerdown="handleSplitPointerDown"
-          @keydown="handleSplitKeydown"
-        />
-        <div
-          class="sessions-tree"
-          data-testid="sessions-tree"
-        >
-          <ProjectGroup
-            :key="pickedGroup.id"
-            :project="pickedGroup"
-            :pinned="pickedKey === PINNED_GROUP_ID"
-            fixed
-            expanded
-            :active-session-id="liveActiveSessionId"
-            :active-drag-session-id="activeSessionDrag?.sessionId ?? null"
-            :active-drag-project-id="activeSessionDrag?.projectId ?? null"
-            :draft="pickedGroup.id === draftGroupId ? newSessionDraftRow : null"
-            :draft-active="isNewSessionOpen"
-            :row-keys="sessionRowKeys"
-            :running-counts="runningCounts"
-            :running-subagents="runningSubagents"
-            :active-drag-pinned="activeDragPinned"
-            :tree-counts="pickedIsProject ? treeCounts : undefined"
-            :loading-children="loadingChildren"
-            :children-loaded="childrenLoaded"
-            :has-more="pickedIsProject && Boolean(pickedRoots?.nextBefore)"
-            :loading-more="pickedRoots?.loading && pickedRoots?.loaded"
-            :data-testid="pickedKey === PINNED_GROUP_ID ? 'pinned-group' : 'tree-project'"
-            @new-session="handleProjectSessionCreate"
-            @open-draft="handleOpenDraft"
-            @project-changed="handleProjectChanged"
-            @session-changed="handleRetry"
-            @select-session="handleSessionSelect"
-            @drag-session-start="handleSessionDragStart"
-            @drag-session-end="handleSessionDragEnd"
-            @move-session="handleMoveSession"
-            @move-out-of-parent="handleMoveOutOfParent"
-            @pin-session="handlePinSession"
-            @unpin-session="handleUnpinSession"
-            @need-children="handleNeedChildren"
-            @load-more="handleLoadMore"
-          />
-          <div
-            v-if="pickedIsProject && pickedRoots?.loading && !pickedRoots.loaded"
-            class="sessions-tree__state"
-          >
-            <Spinner
-              size="sm"
-              label="Loading sessions"
-            />
-          </div>
-          <ErrorNote
-            v-else-if="pickedIsProject && pickedRoots?.error"
-            message="Couldn't load this project's sessions"
-            :reason="pickedRoots.error"
-            compact
-            @retry="handleRetryRoots"
-          />
-          <EmptyState
-            v-else-if="pickedIsProject && pickedRoots?.loaded && pickedGroup.sessions.length === 0 && pickedGroup.id !== draftGroupId"
-            title="No sessions yet"
-            description="Start one with + above."
-            compact
-          />
-        </div>
-      </template>
 
       <!-- Complete drop zone -->
       <Transition name="complete-drop-zone">
@@ -1454,59 +1356,6 @@ function handleCompleteDropZoneDrop(event: DragEvent): void {
   scrollbar-color: var(--muted) transparent;
 }
 
-/* The tree: the project list on top at the height it was given, a handle, then the picked project's sessions. */
-.sessions-list--split {
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  padding-bottom: 0;
-}
-
-.sessions-top {
-  display: contents;
-}
-
-.sessions-top--split {
-  display: block;
-  flex-shrink: 0;
-  overflow-y: auto;
-  min-height: 0;
-  scrollbar-width: thin;
-}
-
-/* The divider is the 1px line; it resizes like the other gutters and shows its grip only on hover or focus. */
-.sessions-split {
-  position: relative;
-  flex-shrink: 0;
-  height: 9px;
-  margin: 2px -8px 0;
-  display: grid;
-  place-items: center;
-  cursor: row-resize;
-  border-top: 1px solid var(--border);
-  touch-action: none;
-}
-
-.sessions-split::after {
-  content: "";
-  width: 28px;
-  height: 3px;
-  border-radius: 50%;
-  background: var(--muted);
-  opacity: 0;
-  transition: opacity var(--transition);
-}
-
-.sessions-split:hover::after,
-.sessions-split:focus-visible::after {
-  opacity: 1;
-}
-
-.sessions-split:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: -2px;
-}
-
 /* A quiet section label above the project list, with its + on the right. */
 .sessions-label {
   display: flex;
@@ -1516,20 +1365,6 @@ function handleCompleteDropZoneDrop(event: DragEvent): void {
   padding: 0 4px 0 8px;
   color: var(--muted);
   font-size: 0.85714rem;
-}
-
-.sessions-tree {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 6px 0 12px;
-  scrollbar-width: thin;
-}
-
-.sessions-tree__state {
-  display: flex;
-  justify-content: center;
-  padding: 16px;
 }
 
 .sessions-feedback-state {

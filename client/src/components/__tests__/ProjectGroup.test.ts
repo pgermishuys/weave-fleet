@@ -492,17 +492,33 @@ describe("ProjectGroup", () => {
     };
     const project = (sessions: unknown[]) => ({ ...createProjectGroup(), sessionCount: 12, sessions });
 
-    it("names the project without folding it", async () => {
-      const wrapper = mountProjectGroup({ fixed: true, project: project([tracks]) });
-      expect(wrapper.find(".project-chevron").exists()).toBe(false);
-      expect(wrapper.get("button.project-header").attributes("aria-expanded")).toBeUndefined();
+    it("folds and opens from its heading, which shows a chevron", async () => {
+      const wrapper = mountProjectGroup({ list: true, project: project([tracks]) });
+      expect(wrapper.find(".project-chevron").exists()).toBe(true);
+      expect(wrapper.get("button.project-header").attributes("aria-expanded")).toBe("true");
       await wrapper.get("button.project-header").trigger("click");
-      expect(wrapper.emitted("toggle")).toBeUndefined();
+      expect(wrapper.emitted("toggle")).toEqual([["project-2"]]);
+    });
+
+    it("says what waits on you on a folded heading, else what runs, and nothing while it's open", async () => {
+      const wrapper = mountProjectGroup({ list: true, expanded: false, project: project([]), rollup: { waiting: 1, running: 2 } });
+      const slot = wrapper.get("[data-testid='project-summary']");
+      expect(slot.attributes("data-slot")).toBe("waiting");
+      expect(slot.get(".sr-only").text()).toBe("1 waiting on you");
+
+      await wrapper.setProps({ rollup: { waiting: 0, running: 2 } });
+      expect(wrapper.get("[data-testid='project-summary']").attributes("data-slot")).toBe("running");
+      expect(wrapper.get("[data-testid='project-summary'] .sr-only").text()).toBe("2 running");
+
+      await wrapper.setProps({ rollup: { waiting: 0, running: 0 } });
+      expect(wrapper.find("[data-testid='project-summary']").exists()).toBe(false);
+
+      await wrapper.setProps({ rollup: { waiting: 1, running: 0 }, expanded: true });
+      expect(wrapper.find("[data-testid='project-summary']").exists()).toBe(false);
     });
 
     it("gives a session with children that aren't loaded its disclosure, and asks for them when it's opened", async () => {
       const wrapper = mountProjectGroup({
-        fixed: true,
         project: project([tracks]),
         treeCounts: new Map([["tracks", { childCount: 2, liveCount: 0, waitingCount: 0 }]]),
       });
@@ -517,7 +533,6 @@ describe("ProjectGroup", () => {
 
     it("opens by itself, and asks for its children, when something under it is working", () => {
       const wrapper = mountProjectGroup({
-        fixed: true,
         project: project([tracks]),
         treeCounts: new Map([["tracks", { childCount: 2, liveCount: 1, waitingCount: 0 }]]),
       });
@@ -527,7 +542,6 @@ describe("ProjectGroup", () => {
 
     it("shows the loaded children once they're all here, without asking again", () => {
       const wrapper = mountProjectGroup({
-        fixed: true,
         project: project([tracks, signals]),
         treeCounts: new Map([["tracks", { childCount: 1, liveCount: 1, waitingCount: 0 }]]),
         childrenLoaded: new Set(["tracks"]),
@@ -537,18 +551,11 @@ describe("ProjectGroup", () => {
       expect(wrapper.emitted("needChildren")).toBeUndefined();
     });
 
-    it("labels the tree \"Sessions · name\" and leaves the total out", () => {
-      const wrapper = mountProjectGroup({ fixed: true, project: project([tracks]) });
-      const header = wrapper.get("button.project-header");
-      expect(header.text()).toBe(`Sessions · ${createProjectGroup().name}`);
-      expect(header.text()).not.toContain("12");
-    });
-
     it("offers Show older while the project has older sessions", async () => {
-      const probe = mountProjectGroup({ fixed: true, project: project([tracks]), hasMore: true });
+      const probe = mountProjectGroup({ project: project([tracks]), hasMore: true });
       expect(probe.get("[data-testid='project-load-more']").text()).toBe("Show older");
       probe.unmount();
-      const wrapper = mountProjectGroup({ fixed: true, project: project([tracks]), hasMore: true });
+      const wrapper = mountProjectGroup({ project: project([tracks]), hasMore: true });
       await wrapper.get("[data-testid='project-load-more']").trigger("click");
       expect(wrapper.emitted("loadMore")).toHaveLength(1);
       await wrapper.setProps({ hasMore: false });

@@ -32,16 +32,7 @@ export interface TreeChildren {
   error: string | null;
 }
 
-const SELECTED_KEY = "weave:session-tree:project";
 const IDS_PER_REQUEST = 50;
-
-function readSelected(): string | null {
-  try {
-    return globalThis.localStorage?.getItem(SELECTED_KEY) ?? null;
-  } catch {
-    return null;
-  }
-}
 
 // Loaded when first asked, once: the sessions store loads this store, and much loads the sessions store.
 let apiClient: Promise<typeof import("@/lib/api-client")> | null = null;
@@ -70,7 +61,6 @@ export const useSessionTreeStore = defineStore("session-tree", () => {
   const rows = shallowRef<ReadonlyMap<string, SessionTreeItem>>(new Map());
   const roots = shallowRef<ReadonlyMap<string, TreeRoots>>(new Map());
   const children = shallowRef<ReadonlyMap<string, TreeChildren>>(new Map());
-  const selectedProject = shallowRef<string | null>(readSelected());
 
   const rowOf = (id: string) => rows.value.get(id);
 
@@ -103,16 +93,6 @@ export const useSessionTreeStore = defineStore("session-tree", () => {
       } else {
         setChildren(parent, { ids: insertSorted(known?.ids ?? [], item, rowOf, compareActivity), complete: false });
       }
-    }
-  }
-
-  function selectProject(key: string | null): void {
-    selectedProject.value = key;
-    try {
-      if (key) globalThis.localStorage?.setItem(SELECTED_KEY, key);
-      else globalThis.localStorage?.removeItem(SELECTED_KEY);
-    } catch {
-      // Private mode: the pick lasts for this page.
     }
   }
 
@@ -294,8 +274,6 @@ export const useSessionTreeStore = defineStore("session-tree", () => {
     rows,
     roots,
     children,
-    selectedProject,
-    selectProject,
     loadProjects,
     loadRoots,
     loadChildren,

@@ -632,9 +632,9 @@ describe("SessionsPanel with no other machines", () => {
 
     await pickFromMenu(view, "[data-session-id='home-1'] [data-testid='session-row']", "session-context-pin");
     await flushPromises();
-    // A pinned session leaves its project's tree for Pinned, at the top of the project list.
+    // A pinned session leaves its project's tree for Pinned, at the top of the list.
     expect(view.find("[data-testid='tree-project'] [data-session-id='home-1']").exists()).toBe(false);
-    expect(view.find("[data-testid='project-list-pinned']").exists()).toBe(true);
+    expect(view.find("[data-testid='pinned-group'] [data-session-id='home-1']").exists()).toBe(true);
 
     const selection = useSessionSelectionStore();
     await view.get("[data-session-id='home-2'] [data-testid='session-row']").trigger("click", { ctrlKey: true });
@@ -669,21 +669,33 @@ describe("SessionsPanel's session tree", () => {
   });
 
   const listed = (view: ReturnType<typeof mountPanel>) =>
-    view.findAll("[data-testid='sessions-tree'] [data-session-id]").map((row) => row.attributes("data-session-id"));
+    view.findAll("[data-testid='tree-project'] [data-session-id]").map((row) => row.attributes("data-session-id"));
 
-  it("lists the projects on top and only the picked project's sessions below, and remembers the pick", async () => {
+  it("lists every project in its fixed order, each followed by its own sessions, with no project picked", async () => {
     useSessionsStore().setSessions([item("home-1", "Local work", "p-fleet"), item("home-2", "Fix the build", "p-kestrel")]);
     const view = mountPanel();
     await flushPromises();
 
-    expect(view.findAll("[data-testid='project-list-row']").map((row) => row.get(".project-row__name").text()))
+    expect(view.findAll("[data-testid='tree-project']").map((group) => group.get(".project-title").text()))
       .toEqual(["weave-fleet", "kestrel-app"]);
-    expect(listed(view)).toEqual(["home-1"]);
+    expect(listed(view)).toEqual(["home-1", "home-2"]);
+    expect(view.find("[data-testid='sessions-split']").exists()).toBe(false);
+    expect(view.find(".sessions-label__text").text()).toBe("Sessions");
+  });
 
-    await view.findAll("[data-testid='project-list-row']")[1]!.trigger("click");
+  it("folds a project on click and remembers it, without opening it when something inside starts waiting", async () => {
+    useSessionsStore().setSessions([item("home-1", "Local work", "p-fleet"), item("home-2", "Fix the build", "p-kestrel")]);
+    const view = mountPanel();
+    await flushPromises();
+
+    await view.findAll("[data-testid='tree-project'] .project-header")[0]!.trigger("click");
     await flushPromises();
     expect(listed(view)).toEqual(["home-2"]);
-    expect(localStorage.getItem("weave:session-tree:project")).toBe("p-kestrel");
+    expect(view.findAll("[data-testid='tree-project'] .project-header")[0]!.attributes("aria-expanded")).toBe("false");
+
+    useSessionsStore().patchSession("home-1", { sessionStatus: "waiting_input" });
+    await flushPromises();
+    expect(listed(view)).toEqual(["home-2"]);
   });
 
   it("lists as before while a search is typed, across every project", async () => {
