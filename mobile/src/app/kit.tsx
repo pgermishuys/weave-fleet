@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   AddressList, NoFleetYet, PairWarningView, ReachNoteView, Button, Card, Chip, Composer, EmptyState, FleetMark, glyphStatusOf, InterruptedCard, InterruptionBanner, Markdown, ModelChip, Notice, OptionRow, PageCard, PageChoiceBar, PagePickCard,
   PageReplyBar, PageRow, PermissionCard, Pill, ProjectRow, QuestionCard, RouteLine, SearchField, SectionHeader, TextField, Segments, SessionGroup, SessionRow, SessionTabBar, Sheet, TerminalKeys, TerminalTabs, StatusGlyph, Text,
-  ToolBox, ToolRow, UserBubble, WhereLine, type GlyphStatus,
+  ToolBox, ToolRow, UserBubble, WhereLine, QueuedMessageSheet, type BubbleStatus, type GlyphStatus,
 } from "~/kit";
 import { moveAddress, type MachineAddress } from "~/fleet/routes-core";
 import { ThemeProvider, useTheme, type Scheme } from "~/theme";
@@ -78,6 +78,7 @@ function Gallery({ override, setOverride }: { override: Scheme | null; setOverri
   const { color } = useTheme();
   const [text, setText] = useState("Add a retry budget to the webhooks");
   const [sheet, setSheet] = useState(false);
+  const [queued, setQueued] = useState<BubbleStatus | null>(null);
   const [segment, setSegment] = useState<"changes" | "pages">("pages");
   const [sessionView, setSessionView] = useState<"chat" | "canvas" | "terminal" | "usage" | "sessions">("chat");
   const [addresses, setAddresses] = useState(ADDRESSES);
@@ -275,6 +276,9 @@ function Gallery({ override, setOverride }: { override: Scheme | null; setOverri
 
         <Section label="Conversation">
           <UserBubble text="A burst of requests gets 200 where it should get 429. Find out why and fix it." />
+          <UserBubble text="Also check the retry header." status="sending" />
+          <UserBubble text="Then run the load test again." status="waiting" onPress={() => setQueued("waiting")} />
+          <UserBubble text="And open a PR." status="failed" reason="The session was deleted." onPress={() => setQueued("failed")} />
           <Markdown text={MARKDOWN} />
         </Section>
 
@@ -319,6 +323,10 @@ function Gallery({ override, setOverride }: { override: Scheme | null; setOverri
         <Section label="Sheet">
           <Row><Button label="Open sheet" icon="chevron-up" onPress={() => setSheet(true)} /></Row>
         </Section>
+        <QueuedMessageSheet
+          open={!!queued} onClose={() => setQueued(null)} text="And open a PR." status={queued ?? "failed"}
+          reason="The session was deleted." onTryAgain={() => setQueued(null)} onEdit={() => setQueued(null)} onRemove={() => setQueued(null)}
+        />
         <Sheet open={sheet} onClose={() => setSheet(false)} title="Changes">
           <Text tone="muted">Changes, Files and Pages come here.</Text>
         </Sheet>

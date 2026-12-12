@@ -2,7 +2,10 @@ import { describe, expect, test } from "bun:test";
 import type { DomainEvent, MessageLifecyclePayload } from "@fleet/lib/domain-events";
 import type { SessionHistoryPage, SessionSnapshot } from "@fleet/lib/session-snapshot";
 import { Resource } from "./resource";
-import { SessionStore, type SessionApi, type SessionHub } from "./session-store";
+import { createSessionStreamState } from "@fleet/lib/domain-event-reducer";
+import type { SavedSession } from "./offline-core";
+import type { SessionPage } from "./pages";
+import { SessionStore, type SessionApi, type SessionHub, type SessionKeep } from "./session-store";
 import type { TerminalSummary } from "./terminal-core";
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -60,7 +63,7 @@ describe("Resource", () => {
   });
 });
 
-function setup(terminals: TerminalSummary[] = [], history: Record<string, SessionHistoryPage | null> = {}) {
+function setup(terminals: TerminalSummary[] = [], history: Record<string, SessionHistoryPage | null> = {}, keep?: SessionKeep) {
   let onSnapshot: ((s: SessionSnapshot) => void) | null = null;
   let onEvent: ((e: DomainEvent) => void) | null = null;
   let subscriptions = 0;
@@ -83,7 +86,7 @@ function setup(terminals: TerminalSummary[] = [], history: Record<string, Sessio
     contextBreakdown: async () => { calls.push("breakdown"); return null; },
   };
   const frames: (() => void)[] = [];
-  const store = new SessionStore("s1", () => hub, () => api, (run) => { frames.push(run); return () => {}; });
+  const store = new SessionStore("s1", () => hub, () => api, (run) => { frames.push(run); return () => {}; }, keep);
   return { store, calls, frames, send: (e: unknown) => onEvent!(e as DomainEvent), snapshot: (s: unknown) => onSnapshot!(s as SessionSnapshot), subscriptions: () => subscriptions };
 }
 
@@ -219,5 +222,78 @@ describe("older messages", () => {
     snapshot(page(["m3"], null, false));
     await store.loadOlder();
     expect(ids(store)).toEqual(["m3"]);
+  });
+});
+
+describe("the phone's copy", () => {
+  const shown: SessionPage = { key: "cv1", title: "Shopping list", pageId: "p1", entry: "index.html", shownAt: "2026-12-10T09:00:00Z", place: "tab" };
+  const copy = (messageIds: string[], cursor: string | null, hasMore: boolean): SavedSession => ({
+    title: "Plan the weekly shop", stream: createSessionStreamState(page(messageIds, null) as SessionSnapshot), cursor, hasMore, pages: [shown],
+  });
+  function keeping(saved: SavedSession | null | Promise<SavedSession | null>) {
+    const writes: (() => SavedSession)[] = [];
+    return { writes, keep: { read: () => Promise.resolve(saved), save: (s: () => SavedSession) => void writes.push(s) } };
+  }
+
+  test("a conversation opened before shows from the copy before the machine answers", async () => {
+    const { keep } = keeping(copy(["m1", "m2"], "c0", true));
+    const { store } = setup([], {}, keep);
+    store.subscribe(() => {});
+    await tick();
+    expect(ids(store)).toEqual(["m1", "m2"]);
+    expect(store.snapshot().title).toBe("Plan the weekly shop");
+    expect(store.snapshot().older.hasMore).toBe(true);
+  });
+
+  test("with the machine away, the pages it had shown stay, and showing the copy doesn't write it back", async () => {
+    const { keep, writes } = keeping(copy(["m1"], null, false));
+    const store = new SessionStore("s1", () => undefined, () => undefined, undefined, keep);
+    store.subscribe(() => {});
+    await tick();
+    expect(store.snapshot().pages).toEqual([shown]);
+    expect(writes).toHaveLength(0);
+  });
+
+  test("the machine's snapshot takes over, keeping the older messages the copy held and where they start", async () => {
+    const { keep } = keeping(copy(["m1", "m2", "m3"], "c0", true));
+    const { store, snapshot } = setup([], { c0: { messages: [message("m0")], cursor: null, hasMore: false } }, keep);
+    store.subscribe(() => {});
+    await tick();
+    snapshot(page(["m2", "m3", "m4"], "c2", true));
+    expect(ids(store)).toEqual(["m1", "m2", "m3", "m4"]);
+    await store.loadOlder();
+    expect(ids(store)).toEqual(["m0", "m1", "m2", "m3", "m4"]);
+  });
+
+  test("a copy cut short starts again from the snapshot, which knows where its older messages start", async () => {
+    const { keep } = keeping(copy(["m1", "m2", "m3"], null, true));
+    const { store, snapshot } = setup([], {}, keep);
+    store.subscribe(() => {});
+    await tick();
+    snapshot(page(["m3", "m4"], "c3", true));
+    expect(ids(store)).toEqual(["m3", "m4"]);
+    expect(store.snapshot().older.hasMore).toBe(true);
+  });
+
+  test("a snapshot that lands before the copy is read wins", async () => {
+    const read = deferred<SavedSession | null>();
+    const { keep } = keeping(read.promise);
+    const { store, snapshot } = setup([], {}, keep);
+    store.subscribe(() => {});
+    snapshot(page(["m5"], null));
+    read.resolve(copy(["m1"], null, false));
+    await tick();
+    expect(ids(store)).toEqual(["m5"]);
+  });
+
+  test("what the machine sends is written to the copy", async () => {
+    const { keep, writes } = keeping(null);
+    const { store, snapshot } = setup([], {}, keep);
+    store.subscribe(() => {});
+    await tick();
+    snapshot(page(["m1", "m2"], "c1", true));
+    const saved = writes.at(-1)!();
+    expect(saved.stream.messages.map((m) => m.messageId)).toEqual(["m1", "m2"]);
+    expect(saved).toMatchObject({ title: "Plan the weekly shop", cursor: "c1", hasMore: true });
   });
 });
