@@ -1,6 +1,6 @@
 // Every kit component in every state, for checking the look on a device. Opened by long-pressing the Fleet mark.
 import { useState, type ReactNode } from "react";
-import { Pressable, ScrollView, View } from "react-native";
+import { Image, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   AddressList, NoFleetYet, PairWarningView, ReachNoteView, Button, Card, Chip, Composer, EmptyState, FleetMark, glyphStatusOf, InterruptedCard, InterruptionBanner, Markdown, ModelChip, Notice, OptionRow, PageCard, PageChoiceBar, PagePickCard,
@@ -17,6 +17,11 @@ const ADDRESSES: MachineAddress[] = [
   { url: "http://192.168.1.17:6262", kind: "lan", learned: true, lastResult: "other-machine" },
   { url: "http://studio-desktop:6262", kind: "hostname", learned: true },
 ];
+
+// Two held pictures for the composer (the app's own icon, so nothing real is shown).
+const KIT_PHOTO = Image.resolveAssetSource(require("../../assets/icon.png"))?.uri ?? "";
+const KIT_PHOTOS = [{ uri: KIT_PHOTO }, { uri: KIT_PHOTO }];
+const KIT_FILES = [{ label: "PDF", name: "rate-limits.pdf", detail: "2.1 MB" }, { label: "LOG", name: "webhook-retries-2026-12-12.log", detail: "84 KB" }];
 
 const STATUSES: GlyphStatus[] = ["working", "retry", "needs-you", "idle", "error", "done", "running"];
 const MARKDOWN = `## Why the burst got through
@@ -209,8 +214,10 @@ function Gallery({ override, setOverride }: { override: Scheme | null; setOverri
         </Section>
 
         <Section label="Composer">
-          <Composer value="" onChangeText={noop} onSend={noop} placeholder="Message hangar" machine="hangar" model="sonnet-5" />
-          <Composer value={text} onChangeText={setText} onSend={noop} machine="hangar" model="sonnet-5" />
+          <Composer value="" onChangeText={noop} onSend={noop} onAttach={noop} placeholder="Message hangar" machine="hangar" model="sonnet-5" />
+          <Composer value={text} onChangeText={setText} onSend={noop} onAttach={noop} machine="hangar" model="sonnet-5" />
+          <Composer value="The header overlaps here" onChangeText={noop} onSend={noop} onAttach={noop} photos={KIT_PHOTOS} onRemovePhoto={noop} machine="hangar" model="sonnet-5" />
+          <Composer value="" onChangeText={noop} onSend={noop} onAttach={noop} photos={KIT_PHOTOS.slice(0, 1)} onRemovePhoto={noop} files={KIT_FILES} onRemoveFile={noop} machine="hangar" model="sonnet-5" />
           <Composer value="Keep going" onChangeText={noop} onSend={noop} working machine="falcon" model="sonnet-5" />
           <Composer value="Send this one" onChangeText={noop} onSend={noop} sending machine="falcon" model="sonnet-5" />
         </Section>
@@ -279,6 +286,8 @@ function Gallery({ override, setOverride }: { override: Scheme | null; setOverri
           <UserBubble text="Also check the retry header." status="sending" />
           <UserBubble text="Then run the load test again." status="waiting" onPress={() => setQueued("waiting")} />
           <UserBubble text="And open a PR." status="failed" reason="The session was deleted." onPress={() => setQueued("failed")} />
+          <UserBubble text="Here are the logs from last night" files={KIT_FILES} />
+          <UserBubble text="" files={KIT_FILES.slice(0, 1)} />
           <Markdown text={MARKDOWN} />
         </Section>
 

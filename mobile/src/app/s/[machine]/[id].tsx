@@ -17,10 +17,15 @@ import { manager, outbox, useFleet, useQueued, useSessionActivity, useSession, u
 import { againstConversation, type QueuedMessage } from "~/fleet/outbox-core";
 import { conversationPages, waitingPage, type SessionPage } from "~/fleet/pages";
 import { drafts } from "~/fleet/drafts";
+import { addPhotos, MAX_PHOTOS, promptAttachments, type Photo } from "~/fleet/photos-core";
+import { addFiles, fileChip, messageWithFiles, type DraftFile } from "~/fleet/files-core";
+import { fileExtensionLabel, parseAttachedNote } from "@fleet/lib/attached-files";
+import * as DocumentPicker from "expo-document-picker";
+import * as ImagePicker from "expo-image-picker";
 import { isPageNew, pagesSeen, usePagesSeen } from "~/fleet/pages-seen";
 import {
-  Button, Composer, EmptyState, Icon, InterruptedCard, Panel, Markdown, PageCard, PagePickCard, PageRow, PermissionCard, QuestionCard, QueuedMessageSheet, SectionHeader,
-  SessionTabBar, StatusGlyph, Text, ToolBox, ToolRow, UserBubble, type GlyphStatus, type SessionTab,
+  Button, Composer, EmptyState, Icon, InterruptedCard, OptionRow, Panel, Markdown, PageCard, PagePickCard, PageRow, PermissionCard, QuestionCard, QueuedMessageSheet, SectionHeader,
+  SessionTabBar, Sheet, StatusGlyph, Text, ToolBox, ToolRow, UserBubble, type GlyphStatus, type SessionTab,
 } from "~/kit";
 import { runningCount, SessionLineage } from "~/ui/session-lineage";
 import { SessionTerminal } from "~/ui/session-terminal";
@@ -65,6 +70,11 @@ export default function Session() {
     if (draftLoaded.current) void drafts.write(machine, id, text);
   }, [machine, id]);
   const [error, setError] = useState<string | null>(null);
+  // Pictures held for the next message: the paperclip offers the library or the camera.
+  const [photos, setPhotos] = useState<Photo[]>([]);
+  const [files, setFiles] = useState<DraftFile[]>([]);
+  const [attachOpen, setAttachOpen] = useState(false);
+  const [sending, setSending] = useState(false);
   const [view, setView] = useState<View_>("chat");
   // The bar steps aside while the keyboard is up: you don't switch views mid-sentence, and the composer gets the room.
   const [typing, setTyping] = useState(false);
@@ -203,13 +213,84 @@ export default function Session() {
     }
   }
 
-  // Sending goes through the outbox: the message shows at once, and goes when the machine can be reached, in order.
-  function send() {
+  async function pickPhotos(from: "library" | "camera") {
+    setAttachOpen(false);
+    setError(null);
+    const room = MAX_PHOTOS - photos.length;
+    if (room <= 0) {
+      setError(`Up to ${MAX_PHOTOS} pictures per message.`);
+      return;
+    }
+    try {
+      // The camera asks first; the library's picker is the system's own and needs no permission.
+      if (from === "camera" && !(await ImagePicker.requestCameraPermissionsAsync()).granted) {
+        setError("Fleet can't use the camera. Allow it in the phone's settings.");
+        return;
+      }
+      // Re-encoded at 0.8, a phone's photo comes well under the 5 MB a picture may be.
+      const options: ImagePicker.ImagePickerOptions = { mediaTypes: "images", base64: true, quality: 0.8 };
+      const result = from === "camera"
+        ? await ImagePicker.launchCameraAsync(options)
+        : await ImagePicker.launchImageLibraryAsync({ ...options, allowsMultipleSelection: true, selectionLimit: room });
+      if (result.canceled) return;
+      const added = addPhotos(photos, result.assets);
+      setPhotos(added.photos);
+      if (added.error) setError(added.error);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  async function pickFiles() {
+    setAttachOpen(false);
+    setError(null);
+    try {
+      // Copied into the app's cache, so the file can still be read when it's sent.
+      const result = await DocumentPicker.getDocumentAsync({ multiple: true, copyToCacheDirectory: true });
+      if (result.canceled) return;
+      const added = addFiles(files, result.assets);
+      setFiles(added.files);
+      if (added.error) setError(added.error);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  // Text goes through the outbox: it shows at once, and goes when the machine can be reached, in order. The outbox
+  // holds text only, so a message with pictures or files goes straight to the machine, and stays in the composer if
+  // it can't.
+  async function send() {
     const text = draft.trim();
-    if (!text) return;
-    outbox.add(machine, id, text);
-    setDraft("");
+    const sent = photos;
+    const sentFiles = files;
+    if (!text && !sent.length && !sentFiles.length) return;
     list.current?.scrollToOffset({ offset: 0, animated: true });
+    if (!sent.length && !sentFiles.length) {
+      outbox.add(machine, id, text);
+      setDraft("");
+      return;
+    }
+    if (!api) return;
+    setSending(true);
+    setError(null);
+    try {
+      // Files go first: a small text file into the message, any other saved in the session's folder and named in it.
+      const message = sentFiles.length
+        ? await messageWithFiles(text, sentFiles, {
+          read: async (file) => (await fetch(file.uri)).text(),
+          upload: (file) => api.uploadAttachment(id, file),
+        })
+        : text;
+      await api.prompt(id, message, undefined, promptAttachments(sent));
+      setDraft("");
+      // Pictures and files picked while it was sending stay for the next message.
+      setPhotos((held) => held.filter((photo) => !sent.includes(photo)));
+      setFiles((held) => held.filter((file) => !sentFiles.includes(file)));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setSending(false);
+    }
   }
 
   // Taken back to edit: out of the queue and into the composer, ahead of anything typed since.
@@ -355,7 +436,11 @@ export default function Session() {
           ) : (
             <View style={{ gap: 10 }}>
               {pick ? <PagePickCard title={pick.title} onOpen={() => openPage(pick)} /> : null}
-              <Composer value={draft} onChangeText={setDraft} onSend={send} working={working} machine={machines.length > 1 ? machineName : undefined} placeholder="Message the agent" />
+              <Composer
+                value={draft} onChangeText={setDraft} onSend={() => void send()} sending={sending} working={working} machine={machines.length > 1 ? machineName : undefined} placeholder="Message the agent"
+                onAttach={() => setAttachOpen(true)} photos={photos} onRemovePhoto={(index) => setPhotos((held) => held.filter((_, i) => i !== index))}
+                files={files.map(fileChip)} onRemoveFile={(index) => setFiles((held) => held.filter((_, i) => i !== index))}
+              />
             </View>
           )}
         </View>
@@ -372,6 +457,11 @@ export default function Session() {
           onRemove={() => { setPickedQueued(null); outbox.remove(picked.id); }}
         />
       ) : null}
+      <Sheet open={attachOpen} onClose={() => setAttachOpen(false)} title="Attach" testID="attach-sheet">
+        <OptionRow testID="attach-library" icon="image" title="Choose pictures" detail={`Up to ${MAX_PHOTOS} per message`} onPress={() => void pickPhotos("library")} />
+        <OptionRow testID="attach-camera" icon="camera" title="Take a picture" onPress={() => void pickPhotos("camera")} />
+        <OptionRow testID="attach-file" icon="file" title="Choose a file" detail="Any kind, up to 25 MB, for the agent to read" onPress={() => void pickFiles()} />
+      </Sheet>
       {typing ? null : <SessionTabBar tabs={tabs} value={view} onChange={setView} bottomInset={insets.bottom} />}
     </KeyboardAvoidingView>
   );
@@ -422,7 +512,11 @@ function stepPage(step: FoldedStep, pages: readonly SessionPage[]): SessionPage 
 function ItemRow({ item, pages, waiting, onOpen, sentBy }: { sentBy?: string; item: PhoneItem; pages: readonly SessionPage[]; waiting: SessionPage | null; onOpen: (page: SessionPage) => void }) {
   switch (item.kind) {
     case "user":
-      return <UserBubble text={item.text} sentBy={sentBy} />;
+    {
+      // A message sent with files ends with a note naming them (see attached-files): shown as file chips, as on desktop.
+      const { text, files } = parseAttachedNote(item.text);
+      return <UserBubble text={text} sentBy={sentBy} files={files.map((file) => ({ label: fileExtensionLabel(file.name), name: file.name, detail: file.details }))} />;
+    }
     case "text":
       return <Markdown text={item.text} />;
     case "tools": {
