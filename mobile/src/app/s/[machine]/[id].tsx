@@ -129,6 +129,28 @@ export default function Session() {
     if (following && (newestKey || newestQueued)) list.current?.scrollToOffset({ offset: 0, animated: false });
   }, [newestKey, newestQueued]);
   const working = state ? isStreamWorking(state.sessionStatus) : false;
+  // Stop turn: the button holds its spinner from the tap until the live status says the turn ended (or 10 s pass,
+  // so a harness that ignores the stop doesn't leave it stuck).
+  const [stopping, setStopping] = useState(false);
+  useEffect(() => {
+    if (!working) setStopping(false);
+  }, [working]);
+  useEffect(() => {
+    if (!stopping) return;
+    const timer = setTimeout(() => setStopping(false), 10_000);
+    return () => clearTimeout(timer);
+  }, [stopping]);
+  async function stop() {
+    if (!api || stopping) return;
+    setStopping(true);
+    setError(null);
+    try {
+      await api.abort(id);
+    } catch (e) {
+      setStopping(false);
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  }
   const dock = chooseDock({ permissions, question: pendingQuestion(messages), later: new Set() });
   const inConversation = useMemo(() => conversationPages(messages), [messages]);
   const allPages = useMemo(() => [...pages, ...inConversation], [pages, inConversation]);
@@ -437,7 +459,7 @@ export default function Session() {
             <View style={{ gap: 10 }}>
               {pick ? <PagePickCard title={pick.title} onOpen={() => openPage(pick)} /> : null}
               <Composer
-                value={draft} onChangeText={setDraft} onSend={() => void send()} sending={sending} working={working} machine={machines.length > 1 ? machineName : undefined} placeholder="Message the agent"
+                value={draft} onChangeText={setDraft} onSend={() => void send()} sending={sending} working={working} onStop={api ? () => void stop() : undefined} stopping={stopping} machine={machines.length > 1 ? machineName : undefined} placeholder="Message the agent"
                 onAttach={() => setAttachOpen(true)} photos={photos} onRemovePhoto={(index) => setPhotos((held) => held.filter((_, i) => i !== index))}
                 files={files.map(fileChip)} onRemoveFile={(index) => setFiles((held) => held.filter((_, i) => i !== index))}
               />
