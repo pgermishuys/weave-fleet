@@ -390,11 +390,19 @@ describe("session route: actions", () => {
     expect(h.abortSession).toHaveBeenCalledWith("session-1");
   });
 
-  it("abort_is_skipped_when_capabilities_forbid_it", async () => {
-    respond({ id: "session-1", capabilities: { ...capabilities, canAbort: false } });
+  it("abort_is_skipped_when_no_turn_is_running", async () => {
+    respond({ id: "session-1", activityStatus: "idle", capabilities: { ...capabilities, canAbort: false } });
     const wrapper = await mountRoute();
     await wrapper.get('[data-testid="act-abort"]').trigger("click");
     expect(h.abortSession).not.toHaveBeenCalled();
+  });
+
+  it("abort_follows_the_live_status_when_the_listed_capabilities_are_stale", async () => {
+    // The list resolved capabilities while the session was idle; a turn has started since.
+    respond({ id: "session-1", activityStatus: "busy", capabilities: { ...capabilities, canAbort: false } });
+    const wrapper = await mountRoute();
+    await wrapper.get('[data-testid="act-abort"]').trigger("click");
+    expect(h.abortSession).toHaveBeenCalledWith("session-1");
   });
 
   it("abort_failure_is_swallowed", async () => {
