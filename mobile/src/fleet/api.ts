@@ -4,6 +4,7 @@ import type { NewSessionRequest } from "@fleet/lib/new-session-request";
 import type { PermissionAsk } from "@fleet/composables/use-session-permissions";
 import type { ServerCanvasSnapshot } from "@fleet/lib/server-canvas";
 import type { ContextBreakdown } from "@fleet/lib/context-breakdown";
+import type { AttachedFile } from "@fleet/lib/attached-files";
 import type { TerminalSummary } from "./terminal-core";
 import type { Machine } from "~/fleet/machines-core";
 import type { Grant, ListedMachine } from "~/fleet/your-fleet-core";
@@ -68,6 +69,16 @@ export function machineApi(machine: Pick<Machine, "baseUrl" | "token">, onSigned
         text, agent: null, model: null, attachments: attachments?.length ? attachments : null, userMessageId: null, effort: null,
         correlationId: `phone-${Date.now().toString(36)}`,
       }),
+    /**
+     * Saves a file in the session's folder for the agent to read (the desktop's upload): the file's bytes are the body.
+     * The machine refuses one over 25 MB, or once the session's files reach 100 MB, and says why.
+     */
+    uploadAttachment: async (sessionId: string, file: { uri: string; name: string; mime: string }) => {
+      const body = await (await fetch(file.uri)).blob();
+      return request<AttachedFile>(`/api/sessions/${id(sessionId)}/attachments?name=${id(file.name)}`, {
+        method: "POST", headers: { "Content-Type": file.mime || "application/octet-stream" }, body,
+      });
+    },
     /** What the New session screen reads: the folders Fleet found, a repository's worktrees, the harnesses and what one offers in a folder. */
     repositories: () => request<RepositoryScanResponse>("/api/repositories"),
     worktrees: (path: string) => request<RepositoryWorktreesResponse>(`/api/repositories/worktrees?path=${id(path)}`),

@@ -5,7 +5,7 @@ import { StatusGlyph } from "./glyph";
 import { Icon } from "./icons";
 import { Text } from "./text";
 
-export function Composer({ value, onChangeText, onSend, placeholder = "Message", sending, working, machine, model, disabled, chip, sendDisabled, autoFocus, onAttach, photos, onRemovePhoto }: {
+export function Composer({ value, onChangeText, onSend, placeholder = "Message", sending, working, machine, model, disabled, chip, sendDisabled, autoFocus, onAttach, photos, onRemovePhoto, files, onRemoveFile }: {
   value: string; onChangeText: (text: string) => void; onSend: () => void; placeholder?: string;
   sending?: boolean; working?: boolean; machine?: string; model?: string; disabled?: boolean;
   /** Replaces the machine and model text in the toolbar: a tappable chip. */
@@ -18,10 +18,14 @@ export function Composer({ value, onChangeText, onSend, placeholder = "Message",
   /** The pictures held for the message, shown above the text; a message of only pictures can be sent. */
   photos?: { uri: string }[];
   onRemovePhoto?: (index: number) => void;
+  /** Files held for the message, any kind: a chip each (PDF, the name, the size) after the pictures. */
+  files?: { label: string; name: string; detail: string }[];
+  onRemoveFile?: (index: number) => void;
 }) {
   const { color, font, radius } = useTheme();
   const hasPhotos = (photos?.length ?? 0) > 0;
-  const canSend = !disabled && !sendDisabled && !sending && (value.trim().length > 0 || hasPhotos);
+  const hasFiles = (files?.length ?? 0) > 0;
+  const canSend = !disabled && !sendDisabled && !sending && (value.trim().length > 0 || hasPhotos || hasFiles);
   return (
     <View style={{
       borderWidth: 1, borderColor: color.tint9, borderRadius: radius.panel, backgroundColor: color.card,
@@ -33,19 +37,18 @@ export function Composer({ value, onChangeText, onSend, placeholder = "Message",
           <Text size={12.5} tone="muted">Working</Text>
         </View>
       ) : null}
-      {hasPhotos ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingTop: 4 }}>
-          {photos!.map((photo, index) => (
+      {hasPhotos || hasFiles ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingTop: 6, paddingRight: 6 }}>
+          {(photos ?? []).map((photo, index) => (
             <View key={photo.uri + index} style={{ width: 64, height: 64 }}>
               <Image source={{ uri: photo.uri }} accessibilityLabel={`Picture ${index + 1}`} style={{ width: 64, height: 64, borderRadius: radius.button, borderWidth: 1, borderColor: color.border }} />
-              {onRemovePhoto ? (
-                <Pressable
-                  testID={`remove-photo-${index}`} onPress={() => onRemovePhoto(index)} accessibilityRole="button" accessibilityLabel={`Remove picture ${index + 1}`} hitSlop={8}
-                  style={{ position: "absolute", top: -6, right: -6, width: 22, height: 22, borderRadius: 11, backgroundColor: color.card, borderWidth: 1, borderColor: color.border, alignItems: "center", justifyContent: "center" }}
-                >
-                  <Icon name="x" size={12} color={color.text} />
-                </Pressable>
-              ) : null}
+              {onRemovePhoto ? <RemoveBadge testID={`remove-photo-${index}`} label={`Remove picture ${index + 1}`} onPress={() => onRemovePhoto(index)} /> : null}
+            </View>
+          ))}
+          {(files ?? []).map((file, index) => (
+            <View key={file.name + index}>
+              <FileChip label={file.label} name={file.name} detail={file.detail} height={64} />
+              {onRemoveFile ? <RemoveBadge testID={`remove-file-${index}`} label={`Remove ${file.name}`} onPress={() => onRemoveFile(index)} /> : null}
             </View>
           ))}
         </ScrollView>
@@ -79,14 +82,49 @@ export function Composer({ value, onChangeText, onSend, placeholder = "Message",
   );
 }
 
-export function UserBubble({ text, sentBy }: { text: string; sentBy?: string }) {
+/** The × on a held picture or file. */
+function RemoveBadge({ onPress, label, testID }: { onPress: () => void; label: string; testID?: string }) {
   const { color } = useTheme();
   return (
-    <View style={{ alignSelf: "flex-end", maxWidth: "84%", gap: 3, alignItems: "flex-end" }}>
-      {sentBy ? <Text size={12} tone="muted">Sent by {sentBy}</Text> : null}
-      <View style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 14, backgroundColor: color.tint5, borderWidth: 1, borderColor: color.border }}>
-        <Text selectable>{text}</Text>
+    <Pressable
+      testID={testID} onPress={onPress} accessibilityRole="button" accessibilityLabel={label} hitSlop={8}
+      style={{ position: "absolute", top: -6, right: -6, width: 22, height: 22, borderRadius: 11, backgroundColor: color.card, borderWidth: 1, borderColor: color.border, alignItems: "center", justifyContent: "center" }}
+    >
+      <Icon name="x" size={12} color={color.text} />
+    </Pressable>
+  );
+}
+
+/** A file: its kind in a box (PDF, LOG, FILE), its name and a detail (the size, or lines and size). */
+export function FileChip({ label, name, detail, height }: { label: string; name: string; detail?: string; height?: number }) {
+  const { color, radius } = useTheme();
+  return (
+    <View
+      accessible accessibilityLabel={detail ? `${name}, ${detail}` : name}
+      style={{ height, maxWidth: 220, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 8, paddingVertical: 6, borderRadius: radius.button, borderWidth: 1, borderColor: color.border, backgroundColor: color.panel }}
+    >
+      <View style={{ minWidth: 36, height: 36, paddingHorizontal: 4, borderRadius: 6, backgroundColor: color.tint5, alignItems: "center", justifyContent: "center" }}>
+        <Text size={10} weight="semibold" tone="muted">{label}</Text>
       </View>
+      <View style={{ flexShrink: 1 }}>
+        <Text size={13} weight="medium" numberOfLines={1} ellipsizeMode="middle">{name}</Text>
+        {detail ? <Text size={11.5} tone="muted" numberOfLines={1}>{detail}</Text> : null}
+      </View>
+    </View>
+  );
+}
+
+export function UserBubble({ text, sentBy, files }: { text: string; sentBy?: string; files?: { label: string; name: string; detail: string }[] }) {
+  const { color } = useTheme();
+  return (
+    <View style={{ alignSelf: "flex-end", maxWidth: "84%", gap: 4, alignItems: "flex-end" }}>
+      {sentBy ? <Text size={12} tone="muted">Sent by {sentBy}</Text> : null}
+      {text ? (
+        <View style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 14, backgroundColor: color.tint5, borderWidth: 1, borderColor: color.border }}>
+          <Text selectable>{text}</Text>
+        </View>
+      ) : null}
+      {(files ?? []).map((file, index) => <FileChip key={file.name + index} label={file.label} name={file.name} detail={file.detail} />)}
     </View>
   );
 }

@@ -21,6 +21,7 @@ const ADDRESSES: MachineAddress[] = [
 // Two held pictures for the composer (the app's own icon, so nothing real is shown).
 const KIT_PHOTO = Image.resolveAssetSource(require("../../assets/icon.png"))?.uri ?? "";
 const KIT_PHOTOS = [{ uri: KIT_PHOTO }, { uri: KIT_PHOTO }];
+const KIT_FILES = [{ label: "PDF", name: "rate-limits.pdf", detail: "2.1 MB" }, { label: "LOG", name: "webhook-retries-2026-12-12.log", detail: "84 KB" }];
 
 const STATUSES: GlyphStatus[] = ["working", "retry", "needs-you", "idle", "error", "done", "running"];
 const MARKDOWN = `## Why the burst got through
@@ -215,6 +216,7 @@ function Gallery({ override, setOverride }: { override: Scheme | null; setOverri
           <Composer value="" onChangeText={noop} onSend={noop} onAttach={noop} placeholder="Message hangar" machine="hangar" model="sonnet-5" />
           <Composer value={text} onChangeText={setText} onSend={noop} onAttach={noop} machine="hangar" model="sonnet-5" />
           <Composer value="The header overlaps here" onChangeText={noop} onSend={noop} onAttach={noop} photos={KIT_PHOTOS} onRemovePhoto={noop} machine="hangar" model="sonnet-5" />
+          <Composer value="" onChangeText={noop} onSend={noop} onAttach={noop} photos={KIT_PHOTOS.slice(0, 1)} onRemovePhoto={noop} files={KIT_FILES} onRemoveFile={noop} machine="hangar" model="sonnet-5" />
           <Composer value="Keep going" onChangeText={noop} onSend={noop} working machine="falcon" model="sonnet-5" />
           <Composer value="Send this one" onChangeText={noop} onSend={noop} sending machine="falcon" model="sonnet-5" />
         </Section>
@@ -280,6 +282,8 @@ function Gallery({ override, setOverride }: { override: Scheme | null; setOverri
 
         <Section label="Conversation">
           <UserBubble text="A burst of requests gets 200 where it should get 429. Find out why and fix it." />
+          <UserBubble text="Here are the logs from last night" files={KIT_FILES} />
+          <UserBubble text="" files={KIT_FILES.slice(0, 1)} />
           <Markdown text={MARKDOWN} />
         </Section>
 
