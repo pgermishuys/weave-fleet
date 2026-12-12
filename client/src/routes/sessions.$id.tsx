@@ -290,7 +290,9 @@ const SessionDetailPage = defineComponent({
     const fallbackCanAbort = computed(() => effectiveLifecycleStatus.value === "running" && isActiveActivityStatus(effectiveActivityStatus.value));
     // Matches SessionCapabilitiesResolver: any session that isn't archived yet can be.
     const fallbackCanArchive = computed(() => !isArchived.value);
-    const canAbort = computed(() => effectiveActionCapabilities.value?.canAbort ?? fallbackCanAbort.value);
+    // Live status, not the list's capabilities: those are resolved when the list loads, so a turn started since then
+    // would still read "can't stop". The server's rule is the same (running and busy, not archived).
+    const canAbort = computed(() => !isArchived.value && fallbackCanAbort.value);
     // Capabilities are resolved when the list loads, so the retention state wins once it changes here.
     const canArchive = computed(() => !isArchived.value && (effectiveActionCapabilities.value?.canArchive ?? fallbackCanArchive.value));
     const canRestore = computed(() => isArchived.value);
