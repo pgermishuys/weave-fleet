@@ -7,6 +7,9 @@ const e2e = process.env.FLEET_E2E === "1";
 // The Expo project (expo.dev, account weavefleets) that builds the app and serves its over-the-air updates.
 const EAS_PROJECT_ID = "887a9ea8-49ad-4a4f-bdf3-b923a3194a0e";
 
+// Both the pairing scanner and the picture picker use the camera; iOS keeps one reason for it.
+const CAMERA_REASON = "Fleet scans the pairing code your machine shows, and takes pictures you send to an agent.";
+
 const config: ExpoConfig = {
   name: "Fleet",
   slug: "fleet",
@@ -38,7 +41,9 @@ const config: ExpoConfig = {
     "expo-font",
     "expo-dev-client",
     "expo-updates",
-    ["expo-camera", { cameraPermission: "Fleet scans the pairing code that Fleet shows on your machine.", recordAudioAndroid: false }],
+    ["expo-camera", { cameraPermission: CAMERA_REASON, recordAudioAndroid: false }],
+    // Pictures for a message: the library, or one taken now. No video, so no microphone.
+    ["expo-image-picker", { photosPermission: "Fleet sends the pictures you pick to the agent you're messaging.", cameraPermission: CAMERA_REASON, microphonePermission: false }],
     "./plugins/with-home-network.ts",
   ],
   // An update only reaches builds whose native side matches it.
