@@ -5,12 +5,22 @@ import { AppState } from "react-native";
 import { foregroundChange } from "~/fleet/foreground-core";
 import { FleetManager } from "~/fleet/manager";
 import { machines, storage } from "~/fleet/machines";
+import { offline } from "~/fleet/offline";
+import { makeOutbox } from "~/fleet/outbox";
 import { Roster } from "~/fleet/your-fleet-core";
 import type { MachineData } from "~/fleet/machine-data";
 import { mergeProjectItems } from "~/fleet/projects-core";
 import type { Resource, ResourceState } from "~/fleet/resource";
 
-export const manager = new FleetManager(machines, undefined, undefined, new Roster(storage));
+export const manager = new FleetManager(machines, undefined, undefined, new Roster(storage), offline);
+/** Messages sent but not yet taken by their machine, sent in order as each machine can be reached. */
+export const outbox = makeOutbox(manager);
+
+/** A session's messages still in the outbox, oldest first. */
+export function useQueued(machineId: string, sessionId: string) {
+  const version = useSyncExternalStore(outbox.subscribe, outbox.snapshot);
+  return useMemo(() => outbox.forSession(machineId, sessionId), [version, machineId, sessionId]); // eslint-disable-line react-hooks/exhaustive-deps
+}
 
 /** Stops the sockets while the app is in the background and starts them again when it comes back. */
 export function useForegroundConnections() {

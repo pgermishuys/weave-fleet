@@ -40,6 +40,11 @@ export class Resource<T> {
     if (this.state.value !== undefined || this.state.loading || this.state.error !== null) void this.load();
   }
 
+  /** Shows a value kept from before (the phone's copy) until the first read answers; one already read wins. */
+  seed(value: T): void {
+    if (this.state.value === undefined) this.set({ ...this.state, value });
+  }
+
   /**
    * Changes the value where it is (an event, an action's answer). A read on its way may predate the change and would
    * undo it when it lands, so the read goes again.

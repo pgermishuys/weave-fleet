@@ -368,6 +368,16 @@ jobs:
 
       - name: Walk through the app
         run: bash mobile/e2e/walk-all.sh ios "$RUNNER_TEMP/shots" "$UDID"
+      # Maestro's simulator log leaves the app's own process out: when the walk fails, keep the app's crash reports (a
+      # fatal JS error is in the report's exception reason) and its log, so the artifact says why it stopped.
+      - name: The app's crash reports and log
+        if: failure()
+        run: |
+          mkdir -p "$RUNNER_TEMP/shots/app"
+          find ~/Library/Logs/DiagnosticReports -name "Fleet*" -mmin -90 -exec cp {} "$RUNNER_TEMP/shots/app/" \; 2>/dev/null || true
+          xcrun simctl spawn "$UDID" log show --last 60m --style compact --predicate 'process == "Fleet"' > "$RUNNER_TEMP/shots/app/fleet.log" 2>&1 || true
+          ls -l "$RUNNER_TEMP/shots/app"
+          grep -hE "Unhandled JS Exception|RCTFatal|exception_reason|\"reason\"" "$RUNNER_TEMP/shots/app/"* | head -20 || true
 
       - name: Shots in the summary
         if: always()

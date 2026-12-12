@@ -63,11 +63,13 @@ export function machineApi(machine: Pick<Machine, "baseUrl" | "token">, onSigned
     projects: () => request<ProjectSummary[]>("/api/projects"),
     /** A new project on this machine, as the desktop's New project makes one; it has no sessions yet. */
     createProject: (name: string, description?: string) => post<ProjectSummary>("/api/projects", { name, ...(description ? { description } : {}) }),
-    /** A message to the session; `attachments` are pictures, base64, as the desktop sends a pasted image. */
-    prompt: (sessionId: string, text: string, attachments?: { mime: string; filename: string; data: string }[]) =>
-      post(`/api/sessions/${id(sessionId)}/prompt`, {
-        text, agent: null, model: null, attachments: attachments?.length ? attachments : null, userMessageId: null, effort: null,
-        correlationId: `phone-${Date.now().toString(36)}`,
+    /**
+     * `correlationId` names the message: the machine takes a message sent again under the same one once.
+     * `attachments` are pictures, base64, as the desktop sends a pasted image.
+     */
+    prompt: (sessionId: string, text: string, correlationId = `phone-${Date.now().toString(36)}`, attachments?: { mime: string; filename: string; data: string }[]) =>
+      post<{ correlationId: string; messageId?: string | null }>(`/api/sessions/${id(sessionId)}/prompt`, {
+        text, agent: null, model: null, attachments: attachments?.length ? attachments : null, userMessageId: null, effort: null, correlationId,
       }),
     /**
      * Saves a file in the session's folder for the agent to read (the desktop's upload): the file's bytes are the body.

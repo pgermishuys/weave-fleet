@@ -46,7 +46,8 @@ public sealed partial class SessionPrompting(
     ModTurnHook? modTurns = null,
     SessionUpdates? updates = null,
     SessionTurnOutcomes? turnOutcomes = null,
-    UserActivityClock? activity = null)
+    UserActivityClock? activity = null,
+    PromptReceipts? receipts = null)
 {
     /// <summary>The error code of a prompt the harness refused because its turn is still running.</summary>
     public const string BusyErrorCode = "Session.Busy";
@@ -85,7 +86,13 @@ public sealed partial class SessionPrompting(
         string? userMessageId,
         string? correlationId,
         CancellationToken ct)
-        => await PromptSessionCoreAsync(id, text, options, userMessageId, correlationId, saveUserMessage: false, rememberChoices: true, ct).ConfigureAwait(false);
+    {
+        // A client that sends its own correlation id may send the same prompt again (it never got the answer): once.
+        if (receipts is null || string.IsNullOrWhiteSpace(correlationId))
+            return await PromptSessionCoreAsync(id, text, options, userMessageId, correlationId, saveUserMessage: false, rememberChoices: true, ct).ConfigureAwait(false);
+        return await receipts.OnceAsync(id, correlationId, () =>
+            PromptSessionCoreAsync(id, text, options, userMessageId, correlationId, saveUserMessage: false, rememberChoices: true, ct)).ConfigureAwait(false);
+    }
 
     /// <summary>
     /// Prompts a session with an agent or model for this prompt only; later prompts that name none still get the

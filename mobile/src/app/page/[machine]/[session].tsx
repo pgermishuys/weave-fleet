@@ -7,10 +7,11 @@ import { useEffect, useMemo, useRef, useState, type ComponentType, type Ref } fr
 import { KeyboardAvoidingView, PanResponder, Platform, Pressable, View, type StyleProp, type ViewStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WebView, type WebViewMessageEvent } from "react-native-webview";
-import { keepPageState, pageStateMessage } from "@fleet/lib/page-bridge";
+import { keepPageState, keptPageState, pageStateMessage } from "@fleet/lib/page-bridge";
 import { isChoiceLive, pageChoiceBar } from "@fleet/lib/page-choice";
 import { pageThemeMessage } from "@fleet/lib/page-theme-core";
 import { manager, useFleet, useSession, useSessionActivity } from "~/fleet/hooks";
+import { offline } from "~/fleet/offline";
 import { conversationPages, pagePrompt, pageShim, pageTheme, pageUrl, postToPage, readBridgeMessage, type SessionPage } from "~/fleet/pages";
 import { pagesSeen } from "~/fleet/pages-seen";
 import { Button, Composer, Icon, PageChoiceBar, PageReplyBar, Sheet, Text } from "~/kit";
@@ -22,7 +23,13 @@ const PageWebView = WebView as unknown as ComponentType<{
   ref?: Ref<WebView>; testID?: string; source: { uri: string }; injectedJavaScriptBeforeContentLoaded: string;
   onMessage: (event: WebViewMessageEvent) => void; onError: () => void; onHttpError: () => void; originWhitelist: string[];
   setSupportMultipleWindows: boolean; style?: StyleProp<ViewStyle>;
+  cacheMode: "LOAD_DEFAULT" | "LOAD_CACHE_ELSE_NETWORK";
 }>;
+
+// What pages kept of their state before the app last closed, behind anything they've kept since.
+const savedStates = offline.readPageStates().then((states) => {
+  for (const [pageId, state] of Object.entries(states)) if (keptPageState(pageId) === null) keepPageState(pageId, state);
+}, () => {});
 
 export default function PageScreen() {
   const { machine, session, key } = useLocalSearchParams<{ machine: string; session: string; key: string }>();
@@ -48,10 +55,19 @@ export default function PageScreen() {
   const takeLatest = () => {
     if (latest) setHeld((h) => ({ ...h, [latest.key]: latest }));
   };
+  // Showing the phone's copy: the page didn't load from the machine, so it opened from what the WebView kept of it.
+  const [fromCopy, setFromCopy] = useState(false);
 
   const web = useRef<WebView>(null);
   const [reloads, setReloads] = useState(0);
   const [failed, setFailed] = useState(false);
+  /** Loads the newest version from the machine. */
+  const reload = () => {
+    takeLatest();
+    setFromCopy(false);
+    setFailed(false);
+    setReloads((n) => n + 1);
+  };
   const [menu, setMenu] = useState(false);
   const [proposal, setProposal] = useState<{ value: string; summary: string } | null>(null);
   // Why Fleet refused what the page last sent as its pick (too long, empty): the bar says so instead of waiting.
@@ -72,20 +88,26 @@ export default function PageScreen() {
   useEffect(() => {
     web.current?.injectJavaScript(postToPage(pageThemeMessage(theme)));
   }, [theme]);
-  // Back on the network: load the page again.
+  // Back on the network: a page that couldn't load loads now. One on screen stays as it is, where you were in it.
   const wasOnline = useRef(online);
   useEffect(() => {
-    if (online && !wasOnline.current) {
-      takeLatest();
-      setFailed(false);
-      setReloads((n) => n + 1);
-    }
+    if (online && !wasOnline.current && failed) reload();
     wasOnline.current = online;
   }, [online]);
   // Each page shown here, opened or swiped to, is no longer new; the session's other pages stay new.
   useEffect(() => {
     if (page) void pagesSeen.markOpened(machine, session, page);
   }, [machine, session, page?.key, page?.shownAt]);
+  // Another page opens from the machine when it's there.
+  useEffect(() => {
+    if (online) setFromCopy(false);
+  }, [page?.key]);
+  // It didn't load: try the copy the phone kept, and say so only when there's none.
+  const onLoadError = () => {
+    if (fromCopy) return setFailed(true);
+    setFromCopy(true);
+    setReloads((n) => n + 1);
+  };
   // Another page, or the same page shown again: forget the old pick.
   useEffect(() => {
     setProposal(null);
@@ -97,10 +119,11 @@ export default function PageScreen() {
     if (!message || !page) return;
     switch (message.type) {
       case "fleet:page-hello":
-        web.current?.injectJavaScript(postToPage(pageStateMessage(page.pageId)));
+        void savedStates.then(() => web.current?.injectJavaScript(postToPage(pageStateMessage(page.pageId))));
         break;
       case "fleet:page-state":
         keepPageState(page.pageId, message.state);
+        void offline.savePageState(page.pageId, message.state);
         break;
       case "fleet:page-choice":
         // Kept even while the session's status hasn't loaded (live is false then): the bar only shows a pick once the
@@ -171,10 +194,10 @@ export default function PageScreen() {
         </Pressable>
         <View style={{ flex: 1, gap: 1 }}>
           <Text weight="semibold" size={15} numberOfLines={1}>{page?.title ?? " "}</Text>
-          <Text size={12} tone="muted" numberOfLines={1}>{pages.length ? `${index + 1} of ${pages.length}` : ""}{sessionTitle ? ` · ${sessionTitle}` : ""}</Text>
+          <Text size={12} tone="muted" numberOfLines={1}>{fromCopy ? "Saved copy · " : ""}{pages.length ? `${index + 1} of ${pages.length}` : ""}{sessionTitle ? ` · ${sessionTitle}` : ""}</Text>
         </View>
-        {updated ? (
-          <Button testID="page-refresh" label="Refresh" icon="reload" variant="primary" size="sm" onPress={takeLatest} />
+        {updated || (fromCopy && online) ? (
+          <Button testID="page-refresh" label="Refresh" icon="reload" variant="primary" size="sm" onPress={reload} />
         ) : null}
         <Pressable testID="page-menu" accessibilityLabel="More" hitSlop={8} onPress={() => setMenu(true)} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
           <Icon name="more" size={20} color={color.text} />
@@ -182,7 +205,8 @@ export default function PageScreen() {
       </View>
 
       <View style={{ flex: 1, backgroundColor: color.panel }}>
-        {page && machineView && online && !failed ? (
+        {/* Kept on screen when the machine drops away, and opened from the phone's copy while it's away. */}
+        {page && machineView && !failed ? (
           <PageWebView
             ref={web}
             key={`${page.key}:${page.shownAt}:${reloads}`}
@@ -190,17 +214,18 @@ export default function PageScreen() {
             source={{ uri: pageUrl(machineView.baseUrl, page) }}
             injectedJavaScriptBeforeContentLoaded={shim}
             onMessage={onMessage}
-            onError={() => setFailed(true)}
+            onError={onLoadError}
             onHttpError={() => setFailed(true)}
             originWhitelist={["*"]}
             setSupportMultipleWindows={false}
+            cacheMode={fromCopy ? "LOAD_CACHE_ELSE_NETWORK" : "LOAD_DEFAULT"}
             style={{ flex: 1, backgroundColor: color.panel }}
           />
         ) : page ? (
           <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 10, padding: 32 }}>
             <Text size={17} weight="semibold" style={{ textAlign: "center" }}>This page is on {where}</Text>
             <Text tone="muted" style={{ textAlign: "center" }}>{online ? "It didn't load." : `It opens when ${where} is reachable again.`}</Text>
-            {online ? <Button label="Reload" icon="reload" onPress={() => { takeLatest(); setFailed(false); setReloads((n) => n + 1); }} /> : null}
+            {online ? <Button label="Reload" icon="reload" onPress={reload} /> : null}
           </View>
         ) : (
           <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 32 }}>
@@ -230,7 +255,7 @@ export default function PageScreen() {
       <Sheet open={menu} onClose={() => setMenu(false)} title={page?.title}>
         <View style={{ gap: 8 }}>
           <Button label="Open in browser" icon="external-link" onPress={() => { setMenu(false); if (page && machineView) void Linking.openURL(pageUrl(machineView.baseUrl, page)); }} testID="page-open-browser" />
-          <Button label="Reload" icon="reload" onPress={() => { setMenu(false); takeLatest(); setFailed(false); setReloads((n) => n + 1); }} testID="page-reload" />
+          <Button label="Reload" icon="reload" onPress={() => { setMenu(false); reload(); }} testID="page-reload" />
         </View>
       </Sheet>
 

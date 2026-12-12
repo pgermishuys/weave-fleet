@@ -8,11 +8,13 @@ import { ActivityIndicator, FlatList, Keyboard, KeyboardAvoidingView, Platform, 
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { isStreamWorking } from "@fleet/lib/domain-event-reducer";
 import { chooseDock, pendingQuestion } from "@fleet/lib/phone/dock-state";
+import { hasNewer, holdNewest } from "~/fleet/chat-hold";
 import { foldMessages, groupTools, stepDetail, stepRow, type FoldedStep, type PhoneItem } from "@fleet/lib/phone/fold-steps";
 import { headerStatus, type HeaderTone } from "@fleet/lib/phone/session-status";
 import { formatElapsedSince, formatRelative, formatTimestamp } from "@fleet/lib/format";
 import { dontAskAgainWording, permissionHeading } from "@fleet/lib/tools/permission-wording";
-import { manager, useFleet, useSessionActivity, useSession, useSessionInterruption } from "~/fleet/hooks";
+import { manager, outbox, useFleet, useQueued, useSessionActivity, useSession, useSessionInterruption } from "~/fleet/hooks";
+import { againstConversation, type QueuedMessage } from "~/fleet/outbox-core";
 import { conversationPages, waitingPage, type SessionPage } from "~/fleet/pages";
 import { drafts } from "~/fleet/drafts";
 import { addPhotos, MAX_PHOTOS, promptAttachments, type Photo } from "~/fleet/photos-core";
@@ -22,7 +24,7 @@ import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
 import { isPageNew, pagesSeen, usePagesSeen } from "~/fleet/pages-seen";
 import {
-  Button, Composer, EmptyState, Icon, InterruptedCard, OptionRow, Panel, Markdown, PageCard, PagePickCard, PageRow, PermissionCard, QuestionCard, SectionHeader,
+  Button, Composer, EmptyState, Icon, InterruptedCard, OptionRow, Panel, Markdown, PageCard, PagePickCard, PageRow, PermissionCard, QuestionCard, QueuedMessageSheet, SectionHeader,
   SessionTabBar, Sheet, StatusGlyph, Text, ToolBox, ToolRow, UserBubble, type GlyphStatus, type SessionTab,
 } from "~/kit";
 import { runningCount, SessionLineage } from "~/ui/session-lineage";
@@ -39,6 +41,9 @@ type View_ = "chat" | "canvas" | "terminal" | "usage" | "sessions";
 /** How close to the newest message the conversation still follows new ones (the web client's SCROLL_BOTTOM_THRESHOLD). */
 const FOLLOW_THRESHOLD = 80;
 
+/** A row of the conversation: what the session holds, or a message still in the phone's queue (at the newest end). */
+type Row = PhoneItem | { kind: "queued"; key: string; message: QueuedMessage };
+
 export default function Session() {
   const { machine, id } = useLocalSearchParams<{ machine: string; id: string }>();
   const { color } = useTheme();
@@ -46,7 +51,7 @@ export default function Session() {
   const { machines } = useFleet();
   const machineName = machines.find((m) => m.machineId === machine)?.machineName ?? "";
   const api = manager.apiFor(machine);
-  const list = useRef<FlatList<PhoneItem>>(null);
+  const list = useRef<FlatList<Row>>(null);
   const [draft, setDraftText] = useState("");
   // What was typed before the app was killed or reloaded comes back (kept per machine and session, cleared on send).
   const draftLoaded = useRef(false);
@@ -64,12 +69,12 @@ export default function Session() {
     setDraftText(text);
     if (draftLoaded.current) void drafts.write(machine, id, text);
   }, [machine, id]);
-  const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Pictures held for the next message: the paperclip offers the library or the camera.
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [files, setFiles] = useState<DraftFile[]>([]);
   const [attachOpen, setAttachOpen] = useState(false);
+  const [sending, setSending] = useState(false);
   const [view, setView] = useState<View_>("chat");
   // The bar steps aside while the keyboard is up: you don't switch views mid-sentence, and the composer gets the room.
   const [typing, setTyping] = useState(false);
@@ -105,16 +110,53 @@ export default function Session() {
   const keepPlace = useMemo(() => ({ minIndexForVisible: following ? 0 : 1, autoscrollToTopThreshold: FOLLOW_THRESHOLD }), [following]);
   // At the newest message, a new one keeps you there, however many arrive at once (a snapshot after the app comes
   // back): keepPlace alone would hold on to the one that was newest.
+  // The list getting shorter or taller (the box below it grows a Working line as a turn starts) moves what's on screen
+  // by as much, the list being drawn from the bottom. Reading back, the scroll moves with it, so the words you're on stay.
+  const scrollY = useRef(0);
+  const listHeight = useRef(0);
+  const onListLayout = (height: number) => {
+    const shrunk = listHeight.current - height;
+    listHeight.current = height;
+    if (shrunk !== 0 && height > 0 && !following && scrollY.current > FOLLOW_THRESHOLD) {
+      list.current?.scrollToOffset({ offset: Math.max(0, scrollY.current + shrunk), animated: false });
+    }
+  };
+  // What you sent from the phone waits in the outbox until the conversation shows it.
+  const queued = useQueued(machine, id);
   const newestKey = items[0]?.key;
+  const newestQueued = queued.at(-1)?.id;
   useEffect(() => {
-    if (following && newestKey) list.current?.scrollToOffset({ offset: 0, animated: false });
-  }, [newestKey]);
+    if (following && (newestKey || newestQueued)) list.current?.scrollToOffset({ offset: 0, animated: false });
+  }, [newestKey, newestQueued]);
   const working = state ? isStreamWorking(state.sessionStatus) : false;
   const dock = chooseDock({ permissions, question: pendingQuestion(messages), later: new Set() });
   const inConversation = useMemo(() => conversationPages(messages), [messages]);
   const allPages = useMemo(() => [...pages, ...inConversation], [pages, inConversation]);
   const activity = useSessionActivity(machine, id, streamStatus ?? undefined);
   const pick = waitingPage(pages, activity);
+  // Reading back, the newest end of the list holds still: a message landing there, or the Working line appearing, makes
+  // the list re-plan the messages it isn't drawing, and far up that moved what you were reading by whole screens.
+  // Older pages still come in at the far end. Back at the newest message, or New messages, shows what came meanwhile.
+  const workingRow = working && dock.kind === "composer" && !pick;
+  const [held, setHeld] = useState<{ items: PhoneItem[]; workingRow: boolean } | null>(null);
+  useEffect(() => {
+    setHeld(following ? null : (h) => h ?? { items, workingRow });
+  }, [following]);
+  const shown = useMemo(() => (held ? holdNewest(held.items, items) : items), [held, items]);
+  const newer = !!held && hasNewer(held.items, items);
+  // Queued messages are drawn after the newest message.
+  const inConversation_ = useMemo(() => new Set(messages.flatMap((m) => (m.role === "user" ? [m.messageId] : []))), [messages]);
+  const pending = useMemo(() => againstConversation(queued, inConversation_), [queued, inConversation_]);
+  useEffect(() => {
+    if (pending.settled.length) outbox.settle(pending.settled);
+  }, [pending.settled.join("|")]); // eslint-disable-line react-hooks/exhaustive-deps
+  const rows = useMemo<Row[]>(() => [
+    ...pending.show.map((message) => ({ kind: "queued" as const, key: `queued:${message.id}`, message })).reverse(),
+    ...shown,
+  ], [pending.show, shown]);
+  const [pickedQueued, setPickedQueued] = useState<string | null>(null);
+  const picked = queued.find((m) => m.id === pickedQueued && (m.state === "waiting" || m.state === "failed"));
+  const showWorkingRow = held ? held.workingRow : workingRow;
   const newPages = allPages.filter(isNew).length;
   const { listVersion } = useFleet();
   const sessions = useMemo(() => manager.itemsOf(machine), [machine, listVersion, state]);
@@ -128,9 +170,15 @@ export default function Session() {
     { value: "sessions", label: "Sessions", icon: "tree", badge: running || undefined, badgeTone: "running" },
   ];
   const openPage = useCallback((page: SessionPage) => router.push({ pathname: "/page/[machine]/[session]", params: { machine, session: id, key: page.key } }), [machine, id]);
-  const renderItem = useCallback(({ item }: { item: PhoneItem }) => (
+  const renderItem = useCallback(({ item }: { item: Row }) => (item.kind === "queued" ? (
+    <UserBubble
+      testID="queued-bubble" text={item.message.text}
+      status={item.message.state === "sent" ? undefined : item.message.state} reason={item.message.error ?? undefined}
+      onPress={item.message.state === "waiting" || item.message.state === "failed" ? () => setPickedQueued(item.message.id) : undefined}
+    />
+  ) : (
     <Item item={item} pages={allPages} waiting={pick} onOpen={openPage} sentBy={item.kind === "user" ? sentBy.get(item.messageId) : undefined} />
-  ), [allPages, pick, openPage, sentBy]);
+  )), [allPages, pick, openPage, sentBy]);
   const lastUser = [...messages].reverse().find((m) => m.role === "user");
   const lastMessage = messages[messages.length - 1];
   const statusOf = (now: number) => headerStatus({
@@ -208,15 +256,23 @@ export default function Session() {
     }
   }
 
+  // Text goes through the outbox: it shows at once, and goes when the machine can be reached, in order. The outbox
+  // holds text only, so a message with pictures or files goes straight to the machine, and stays in the composer if
+  // it can't.
   async function send() {
     const text = draft.trim();
     const sent = photos;
     const sentFiles = files;
     if (!text && !sent.length && !sentFiles.length) return;
+    list.current?.scrollToOffset({ offset: 0, animated: true });
+    if (!sent.length && !sentFiles.length) {
+      outbox.add(machine, id, text);
+      setDraft("");
+      return;
+    }
     if (!api) return;
     setSending(true);
     setError(null);
-    list.current?.scrollToOffset({ offset: 0, animated: true });
     try {
       // Files go first: a small text file into the message, any other saved in the session's folder and named in it.
       const message = sentFiles.length
@@ -225,7 +281,7 @@ export default function Session() {
           upload: (file) => api.uploadAttachment(id, file),
         })
         : text;
-      await api.prompt(id, message, promptAttachments(sent));
+      await api.prompt(id, message, undefined, promptAttachments(sent));
       setDraft("");
       // Pictures and files picked while it was sending stay for the next message.
       setPhotos((held) => held.filter((photo) => !sent.includes(photo)));
@@ -235,6 +291,13 @@ export default function Session() {
     } finally {
       setSending(false);
     }
+  }
+
+  // Taken back to edit: out of the queue and into the composer, ahead of anything typed since.
+  function editQueued(message: QueuedMessage) {
+    setPickedQueued(null);
+    if (!outbox.remove(message.id)) return;
+    setDraft(draft.trim() ? `${message.text}\n${draft}` : message.text);
   }
 
   return (
@@ -290,11 +353,12 @@ export default function Session() {
         <Ticking every={30_000}>{(now) => <SessionLineage machineId={machine} sessionId={id} sessions={sessions} work={work} now={now} />}</Ticking>
       ) : (
       <>
+        <View style={{ flex: 1 }}>
         <FlatList
           ref={list}
           testID="conversation"
           inverted
-          data={items}
+          data={rows}
           keyExtractor={(item) => item.key}
           renderItem={renderItem}
           // Five screens either side, not ten: opening a long session draws what's near the bottom and stops, and a
@@ -306,7 +370,11 @@ export default function Session() {
           onEndReached={() => void store.loadOlder()}
           onEndReachedThreshold={1.5}
           ItemSeparatorComponent={Gap}
-          onScroll={(e) => setFollowing(e.nativeEvent.contentOffset.y <= FOLLOW_THRESHOLD)}
+          onScroll={(e) => {
+            scrollY.current = e.nativeEvent.contentOffset.y;
+            setFollowing(scrollY.current <= FOLLOW_THRESHOLD);
+          }}
+          onLayout={(e) => onListLayout(e.nativeEvent.layout.height)}
           maintainVisibleContentPosition={keepPlace}
           // The header sits under the newest message; flex-end keeps a short conversation at the top, not the bottom.
           ListHeaderComponent={interruption ? (
@@ -318,7 +386,7 @@ export default function Session() {
                 onDismiss={() => void resolveInterruption(() => api?.dismissInterruption(id))}
               />
             </View>
-          ) : working && dock.kind === "composer" && !pick ? (
+          ) : showWorkingRow ? (
             <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingTop: 14 }}>
               <StatusGlyph status="working" size={10} />
               <Ticking every={1000}>{(now) => <Text tone="muted" size={13}>Working · {formatElapsedSince(lastUser?.createdAt ?? null, now)}</Text>}</Ticking>
@@ -335,6 +403,12 @@ export default function Session() {
           style={{ flex: 1 }}
           contentContainerStyle={{ padding: 16, flexGrow: 1, justifyContent: "flex-end" }}
         />
+        {newer ? (
+          <View pointerEvents="box-none" style={{ position: "absolute", left: 0, right: 0, bottom: 8, alignItems: "center" }}>
+            <Button testID="new-messages" label="New messages" icon="chevron-down" variant="primary" size="sm" onPress={() => list.current?.scrollToOffset({ offset: 0, animated: true })} />
+          </View>
+        ) : null}
+        </View>
 
 
         {error && <Text tone="error" size={13} style={{ paddingHorizontal: 16, paddingTop: 6 }}>{error}</Text>}
@@ -374,6 +448,15 @@ export default function Session() {
       </>
       )}
       </Panel>
+      {picked ? (
+        <QueuedMessageSheet
+          open onClose={() => setPickedQueued(null)} text={picked.text} status={picked.state === "failed" ? "failed" : "waiting"}
+          reason={picked.error ?? undefined}
+          onTryAgain={() => { setPickedQueued(null); outbox.retry(picked.id); }}
+          onEdit={() => editQueued(picked)}
+          onRemove={() => { setPickedQueued(null); outbox.remove(picked.id); }}
+        />
+      ) : null}
       <Sheet open={attachOpen} onClose={() => setAttachOpen(false)} title="Attach" testID="attach-sheet">
         <OptionRow testID="attach-library" icon="image" title="Choose pictures" detail={`Up to ${MAX_PHOTOS} per message`} onPress={() => void pickPhotos("library")} />
         <OptionRow testID="attach-camera" icon="camera" title="Take a picture" onPress={() => void pickPhotos("camera")} />
