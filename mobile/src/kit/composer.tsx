@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import { ActivityIndicator, Image, Pressable, ScrollView, TextInput, View } from "react-native";
 import { useTheme } from "~/theme";
-import { StatusGlyph } from "./glyph";
 import { Button } from "./controls";
 import { Icon } from "./icons";
 import { Sheet } from "./sheet";
@@ -9,7 +8,10 @@ import { Text } from "./text";
 
 export function Composer({ value, onChangeText, onSend, placeholder = "Message", sending, working, onStop, stopping, machine, model, disabled, chip, sendDisabled, autoFocus, onAttach, photos, onRemovePhoto, files, onRemoveFile }: {
   value: string; onChangeText: (text: string) => void; onSend: () => void; placeholder?: string;
-  sending?: boolean; working?: boolean; machine?: string; model?: string; disabled?: boolean;
+  sending?: boolean;
+  /** The agent is on a turn: only decides Send or Stop. The header and the conversation say it's working. */
+  working?: boolean;
+  machine?: string; model?: string; disabled?: boolean;
   /**
    * Stops the agent's turn. While it's working and the box holds nothing to send, Send becomes Stop; typing brings
    * Send back (the message waits for the turn, as on the desktop).
@@ -42,12 +44,6 @@ export function Composer({ value, onChangeText, onSend, placeholder = "Message",
       borderWidth: 1, borderColor: color.tint9, borderRadius: radius.panel, backgroundColor: color.card,
       paddingHorizontal: 12, paddingTop: 8, paddingBottom: 6, gap: 2, opacity: disabled ? 0.5 : 1,
     }}>
-      {working ? (
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingTop: 2 }}>
-          <StatusGlyph status="working" size={10} />
-          <Text size={12.5} tone="muted">Working</Text>
-        </View>
-      ) : null}
       {hasPhotos || hasFiles ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingTop: 6, paddingRight: 6 }}>
           {(photos ?? []).map((photo, index) => (
