@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   AddressList, NoFleetYet, PairWarningView, ReachNoteView, Button, Card, Chip, Composer, EmptyState, FleetMark, glyphStatusOf, InterruptedCard, InterruptionBanner, Markdown, ModelChip, Notice, OptionRow, PageCard, PageChoiceBar, PagePickCard,
   PageReplyBar, PageRow, PermissionCard, Pill, ProjectRow, QuestionCard, RouteLine, SearchField, SectionHeader, TextField, Segments, SessionGroup, SessionRow, SessionTabBar, Sheet, TerminalKeys, TerminalTabs, StatusGlyph, Text,
-  ToolBox, ToolRow, UserBubble, WhereLine, QueuedMessageSheet, type BubbleStatus, type GlyphStatus,
+  ToolBox, ToolRow, UserBubble, WhereLine, QueuedMessageSheet, SessionActionsSheet, type BubbleStatus, type GlyphStatus,
 } from "~/kit";
 import { moveAddress, type MachineAddress } from "~/fleet/routes-core";
 import { ThemeProvider, useTheme, type Scheme } from "~/theme";
@@ -83,6 +83,7 @@ function Gallery({ override, setOverride }: { override: Scheme | null; setOverri
   const { color } = useTheme();
   const [text, setText] = useState("Add a retry budget to the webhooks");
   const [sheet, setSheet] = useState(false);
+  const [actions, setActions] = useState<"pinned" | "unpinned" | null>(null);
   const [queued, setQueued] = useState<BubbleStatus | null>(null);
   const [segment, setSegment] = useState<"changes" | "pages">("pages");
   const [sessionView, setSessionView] = useState<"chat" | "canvas" | "terminal" | "usage" | "sessions">("chat");
@@ -334,6 +335,16 @@ function Gallery({ override, setOverride }: { override: Scheme | null; setOverri
         <Section label="Sheet">
           <Row><Button label="Open sheet" icon="chevron-up" onPress={() => setSheet(true)} /></Row>
         </Section>
+        <Section label="Session actions (a long press on a session)">
+          <Row>
+            <Button label="Not pinned" onPress={() => setActions("unpinned")} />
+            <Button label="Pinned" onPress={() => setActions("pinned")} />
+          </Row>
+        </Section>
+        <SessionActionsSheet
+          open={!!actions} onClose={() => setActions(null)} title="Add a retry budget to the webhooks" pinned={actions === "pinned"}
+          onPin={() => setActions(null)} onRename={() => setActions(null)} onArchive={() => setActions(null)}
+        />
         <QueuedMessageSheet
           open={!!queued} onClose={() => setQueued(null)} text="And open a PR." status={queued ?? "failed"}
           reason="The session was deleted." onTryAgain={() => setQueued(null)} onEdit={() => setQueued(null)} onRemove={() => setQueued(null)}

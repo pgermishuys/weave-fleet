@@ -11,6 +11,7 @@ import { childrenSummary, projectSections, type ProjectGroup } from "~/fleet/pro
 import { rowAge, rowDetail } from "~/fleet/session-list";
 import { Button, EmptyState, Icon, SectionHeader, SessionGroup, SessionRow, StatusGlyph, Text, glyphStatusOf } from "~/kit";
 import { Heading, PanelPage } from "~/ui/page";
+import { useSessionActions } from "~/ui/session-actions";
 import { useTheme } from "~/theme";
 
 /** How many of a group's sessions show before "N more". */
@@ -22,6 +23,7 @@ export default function Project() {
   const { machines, projects } = useFleet();
   const { items, loading, error, retry } = useProjectSessions(machine, project);
   const sections = useMemo(() => projectSections(items), [items]);
+  const actions = useSessionActions();
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const [now, setNow] = useState(Date.now());
   usePagesSeen();
@@ -50,6 +52,7 @@ export default function Project() {
       running={item.runningWorkCount || undefined}
       newPages={item.pageCount ? newPagesOf(item, pagesSeen.get(machine, item.session.id), pagesSeen.since) : 0}
       onPress={() => router.push(`/s/${machine}/${item.session.id}`)}
+      onLongPress={() => actions.open(machine, item)}
     />
   );
 
@@ -114,6 +117,7 @@ export default function Project() {
         renderItem={({ item }) => group(item)}
         ListEmptyComponent={loading ? <Text tone="muted" style={{ padding: 16 }}>Loading…</Text> : <EmptyState title="No sessions yet" body="Sessions you start in this project show up here." action={{ label: "New session", onPress: () => router.push({ pathname: "/new", params: { machine, project, projectName: title } }) }} />}
       />
+      {actions.sheet}
     </PanelPage>
   );
 }

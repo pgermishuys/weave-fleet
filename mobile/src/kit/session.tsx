@@ -23,6 +23,9 @@ export function SessionRow({ title, detail, status, age, machine, newPages, dept
   return (
     <Pressable
       onPress={onPress} onLongPress={onLongPress} testID={testID} accessibilityRole="button" accessibilityLabel={label}
+      // TalkBack and VoiceOver reach the long press as an action of its own.
+      accessibilityActions={onLongPress ? [{ name: "longpress", label: "Pin, rename or archive" }] : undefined}
+      onAccessibilityAction={(e) => { if (e.nativeEvent.actionName === "longpress") onLongPress?.(); }}
       style={({ pressed }) => ({
         minHeight: depth ? 50 : 56, paddingLeft: 16 + Math.min(depth, 3) * 16, paddingRight: 16, paddingVertical: depth ? 7 : 9, flexDirection: "row", gap: 11, alignItems: "flex-start",
         backgroundColor: pressed ? color.tint5 : "transparent",

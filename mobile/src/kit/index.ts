@@ -6,6 +6,7 @@ export { SessionRow, SessionGroup, ProjectRow, SessionTabBar, PermissionCard, Qu
 export { ToolBox, ToolRow } from "./tools";
 export { Composer, FileChip, QueuedMessageSheet, UserBubble, type BubbleStatus } from "./composer";
 export { Sheet } from "./sheet";
+export { SessionActionsSheet } from "./session-actions";
 export { Markdown } from "./markdown";
 export { PageCard, PageChoiceBar, PagePickCard, PageReplyBar, PageRow, Segments } from "./pages";
 export { ModelChip, Notice, OptionRow, SearchField, WhereLine, type WherePart, TextField } from "./new-session";

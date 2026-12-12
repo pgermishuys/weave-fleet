@@ -98,6 +98,12 @@ export function machineApi(machine: Pick<Machine, "baseUrl" | "token">, onSigned
     /** Starts a session from the desktop's request builder's answer; the first message goes along as `initialPrompt`. */
     createSession: ({ directory, options }: NewSessionRequest) =>
       post<CreateSessionResponse>("/api/sessions", { directory: directory ?? null, ...options }),
+    /** The session's long-press actions, as the desktop's session menu does them. Pinned goes at the end of Pinned. */
+    pin: (sessionId: string) => request(`/api/sessions/${id(sessionId)}/pin`, { method: "PUT", body: JSON.stringify({ beforeSessionId: null }) }),
+    unpin: (sessionId: string) => request(`/api/sessions/${id(sessionId)}/pin`, { method: "DELETE" }),
+    rename: (sessionId: string, title: string) => request(`/api/sessions/${id(sessionId)}`, { method: "PATCH", body: JSON.stringify({ title }) }),
+    /** Out of the lists; Fleet on the machine can restore it from Archived. */
+    archive: (sessionId: string) => request(`/api/sessions/${id(sessionId)}/retention`, { method: "PATCH", body: JSON.stringify({ retentionStatus: "archived" }) }),
     /** Stops the turn the agent is on, as the desktop's Stop turn does; a page waiting for a pick ends unpicked. */
     abort: (sessionId: string) => post(`/api/sessions/${id(sessionId)}/abort`, {}),
     permissions: (sessionId: string) => request<PermissionAsk[]>(`/api/sessions/${id(sessionId)}/permissions`),
