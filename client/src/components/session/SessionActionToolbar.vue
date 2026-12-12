@@ -4,6 +4,8 @@ import { computed } from "vue";
 import { Archive, ArchiveRestore, ChartNoAxesColumn, Copy, Ellipsis, FileDown, GitFork, OctagonX, Pencil, SquareTerminal, Tag, Trash2 } from "lucide-vue-next";
 import { useIsMobileNav } from "@/composables/use-media-query";
 import { useAppShellStore } from "@/stores/app-shell";
+import { formatShortcut } from "@/lib/keybinding-utils";
+import { useKeybindingsStore } from "@/stores/keybindings";
 import { useTerminalsStore } from "@/stores/terminals";
 import { Button } from "@/components/ui/button";
 import {
@@ -69,8 +71,15 @@ const emit = defineEmits<{
 const phone = useIsMobileNav();
 const appShell = useAppShellStore();
 const terminals = useTerminalsStore();
-const showTerminalItem = computed(() => phone.value && Boolean(props.sessionId) && appShell.config.terminalEnabled);
+const keybindings = useKeybindingsStore();
+const showTerminalItem = computed(() => Boolean(props.sessionId) && appShell.config.terminalEnabled);
 const terminalOpen = computed(() => Boolean(props.sessionId) && terminals.isOpen(props.sessionId as string));
+const terminalRunning = computed(() => !terminalOpen.value && Boolean(props.sessionId) && terminals.terminalsFor(props.sessionId as string).length > 0);
+const isMac = typeof navigator !== "undefined" && (navigator.platform ?? "").toUpperCase().includes("MAC");
+const terminalShortcut = computed(() => {
+  const binding = keybindings.bindingFor("toggle-terminal")?.globalShortcut;
+  return binding ? formatShortcut(binding, isMac) : "";
+});
 const usage = computed(() => {
   const parts: string[] = [];
   if (props.totalTokens != null) parts.push(`${formatCount(props.totalTokens)} tokens`);
@@ -93,49 +102,6 @@ async function copyDirectory(): Promise<void> {
     class="session-action-toolbar"
     aria-label="Session actions"
   >
-    <Button
-      v-if="props.canAbort && !phone"
-      variant="toolbar-icon-danger"
-      size="toolbar"
-      data-testid="abort-button"
-      :disabled="props.isPending || !props.hasSession || !props.hasInstance"
-      title="Abort"
-      @click="emit('abort')"
-    >
-      <Spinner
-        v-if="props.isAborting"
-        size="lg"
-      />
-      <OctagonX
-        v-else
-        aria-hidden="true"
-      />
-    </Button>
-
-    <span
-      v-if="!phone"
-      class="session-action-toolbar__divider"
-    />
-
-    <!-- A disabled button shows no tooltip, so its reason sits on a wrapper. -->
-    <span
-      v-if="!phone && (props.canFork || props.forkDisabledReason)"
-      class="session-action-toolbar__fork"
-      :title="props.canFork ? 'Fork: a new session with a copy of this conversation' : props.forkDisabledReason ?? undefined"
-      data-testid="session-fork-button-wrapper"
-    >
-      <Button
-        variant="toolbar-icon"
-        size="toolbar"
-        data-testid="session-archived-fork-button"
-        :disabled="props.isPending || !props.hasSession || !props.canFork"
-        :aria-label="props.canFork ? 'Fork' : `Fork: ${props.forkDisabledReason}`"
-        @click="emit('fork')"
-      >
-        <GitFork aria-hidden="true" />
-      </Button>
-    </span>
-
     <!-- Actions that are costly to hit by mistake live one click further away. -->
     <DropdownMenu :modal="false">
       <DropdownMenuTrigger as-child>
@@ -161,36 +127,60 @@ async function copyDirectory(): Promise<void> {
         align="end"
         class="w-56"
       >
-        <template v-if="phone">
-          <DropdownMenuItem
-            v-if="usage"
-            disabled
-            data-testid="session-usage-item"
-            class="opacity-100 text-muted-foreground"
+        <DropdownMenuItem
+          v-if="props.canAbort && !phone"
+          variant="destructive"
+          data-testid="abort-button"
+          :disabled="props.isPending || !props.hasSession || !props.hasInstance"
+          @select="emit('abort')"
+        >
+          <Spinner
+            v-if="props.isAborting"
+            size="xs"
+          />
+          <OctagonX
+            v-else
+            class="size-3.5"
+          />
+          Stop turn
+          <DropdownMenuShortcut class="tracking-normal">
+            Esc
+          </DropdownMenuShortcut>
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          v-if="phone && usage"
+          disabled
+          data-testid="session-usage-item"
+          class="opacity-100 text-muted-foreground"
+        >
+          <ChartNoAxesColumn class="size-3.5" />
+          {{ usage }}
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          v-if="showTerminalItem"
+          data-testid="session-terminal-action"
+          @select="terminals.toggleOpen(props.sessionId as string)"
+        >
+          <SquareTerminal class="size-3.5" />
+          {{ terminalOpen ? "Hide terminal" : terminalRunning ? "Open terminal (shells running)" : "Open terminal" }}
+          <DropdownMenuShortcut
+            v-if="terminalShortcut"
+            class="tracking-normal"
           >
-            <ChartNoAxesColumn class="size-3.5" />
-            {{ usage }}
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            v-if="showTerminalItem"
-            data-testid="session-terminal-action"
-            @select="terminals.toggleOpen(props.sessionId as string)"
-          >
-            <SquareTerminal class="size-3.5" />
-            {{ terminalOpen ? "Hide terminal" : "Show terminal" }}
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            v-if="props.canFork || props.forkDisabledReason"
-            data-testid="session-fork-action"
-            :disabled="props.isPending || !props.hasSession || !props.canFork"
-            :title="props.canFork ? undefined : props.forkDisabledReason ?? undefined"
-            @select="emit('fork')"
-          >
-            <GitFork class="size-3.5" />
-            Fork
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-        </template>
+            {{ terminalShortcut }}
+          </DropdownMenuShortcut>
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          v-if="props.canFork || props.forkDisabledReason"
+          data-testid="session-fork-action"
+          :disabled="props.isPending || !props.hasSession || !props.canFork"
+          :title="props.canFork ? 'Fork: a new session with a copy of this conversation' : props.forkDisabledReason ?? undefined"
+          @select="emit('fork')"
+        >
+          <GitFork class="size-3.5" />
+          Fork
+        </DropdownMenuItem>
+        <DropdownMenuSeparator v-if="(props.canAbort && !phone) || showTerminalItem || props.canFork || props.forkDisabledReason || (phone && usage)" />
         <!-- First, for windows too narrow for the header to show the path. -->
         <DropdownMenuItem
           v-if="props.directory"
@@ -291,17 +281,6 @@ async function copyDirectory(): Promise<void> {
   align-items: center;
   gap: 2px;
   flex-wrap: wrap;
-}
-
-.session-action-toolbar__divider {
-  width: 1px;
-  height: 16px;
-  margin-inline: 2px;
-  background: var(--border);
-}
-
-.session-action-toolbar__fork {
-  display: inline-flex;
 }
 
 .session-action-toolbar__error {

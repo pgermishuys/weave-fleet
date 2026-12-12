@@ -17,7 +17,6 @@ import TerminalDrawer from "@/components/terminal/TerminalDrawer.vue";
 import WorkflowFinishBar from "@/components/workflows/WorkflowFinishBar.vue";
 import WorkflowRunCard from "@/components/workflows/WorkflowRunCard.vue";
 import WorkflowStepper from "@/components/workflows/WorkflowStepper.vue";
-import TerminalToggleButton from "@/components/terminal/TerminalToggleButton.vue";
 import RightPanelButton from "@/components/layout/RightPanelButton.vue";
 import { closeExportMarkdown, openExportMarkdown, useExportMarkdown } from "@/composables/use-export-markdown";
 import { useDiffs } from "@/composables/use-diffs";
@@ -509,7 +508,6 @@ const SessionDetailPage = defineComponent({
             {{
               actions: () => (
                 <>
-                <TerminalToggleButton sessionId={params.value.id} class="session-detail-header__desktop-only" />
                 <SessionActionToolbar
                   sessionId={params.value.id}
                   totalTokens={selectedSession.value?.totalTokens ?? remoteSession.value?.totalTokens ?? null}
