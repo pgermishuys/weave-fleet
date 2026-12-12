@@ -65,11 +65,19 @@ export function machineApi(machine: Pick<Machine, "baseUrl" | "token">, onSigned
     createProject: (name: string, description?: string) => post<ProjectSummary>("/api/projects", { name, ...(description ? { description } : {}) }),
     /**
      * `correlationId` names the message: the machine takes a message sent again under the same one once.
-     * `attachments` are pictures, base64, as the desktop sends a pasted image.
+     * `attachments` are pictures, base64, as the desktop sends a pasted image. `steer` sends it into a running turn (only
+     * for a harness that steers), and as a turn of its own when there's none.
      */
-    prompt: (sessionId: string, text: string, correlationId = `phone-${Date.now().toString(36)}`, attachments?: { mime: string; filename: string; data: string }[]) =>
+    prompt: (
+      sessionId: string,
+      text: string,
+      correlationId = `phone-${Date.now().toString(36)}`,
+      attachments?: { mime: string; filename: string; data: string }[],
+      delivery?: "steer",
+    ) =>
       post<{ correlationId: string; messageId?: string | null }>(`/api/sessions/${id(sessionId)}/prompt`, {
         text, agent: null, model: null, attachments: attachments?.length ? attachments : null, userMessageId: null, effort: null, correlationId,
+        ...(delivery ? { delivery } : {}),
       }),
     /**
      * Saves a file in the session's folder for the agent to read (the desktop's upload): the file's bytes are the body.

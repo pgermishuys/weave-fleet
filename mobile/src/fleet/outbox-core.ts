@@ -225,3 +225,17 @@ export function againstConversation(queued: readonly QueuedMessage[], inConversa
   }
   return { show, settled };
 }
+
+/**
+ * How a message goes to its session: steered where the session's harness steers by default, as the desktop's Enter
+ * sends it. A prompt that isn't steered waits on the machine for a running turn to end, so its send stays open the
+ * whole turn. Steered, the machine answers at once (an idle session takes it as a turn of its own). Undefined where the
+ * harness doesn't steer by default, or the phone doesn't know it yet: sent as usual.
+ */
+export function deliveryFor(
+  harnessType: string | undefined,
+  harnesses: readonly { type: string; capabilities: { supportsSteering?: boolean; steersByDefault?: boolean } }[] | undefined,
+): "steer" | undefined {
+  const caps = harnessType ? harnesses?.find((h) => h.type === harnessType)?.capabilities : undefined;
+  return caps?.supportsSteering === true && caps.steersByDefault === true ? "steer" : undefined;
+}

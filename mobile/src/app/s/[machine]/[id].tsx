@@ -15,6 +15,7 @@ import { formatElapsedSince, formatRelative, formatTimestamp } from "@fleet/lib/
 import { dontAskAgainWording, permissionHeading } from "@fleet/lib/tools/permission-wording";
 import { manager, outbox, useFleet, useQueued, useSessionActivity, useSession, useSessionInterruption } from "~/fleet/hooks";
 import { againstConversation, type QueuedMessage } from "~/fleet/outbox-core";
+import { deliveryOf } from "~/fleet/outbox";
 import { conversationPages, waitingPage, type SessionPage } from "~/fleet/pages";
 import { drafts } from "~/fleet/drafts";
 import { addPhotos, MAX_PHOTOS, promptAttachments, type Photo } from "~/fleet/photos-core";
@@ -281,7 +282,8 @@ export default function Session() {
           upload: (file) => api.uploadAttachment(id, file),
         })
         : text;
-      await api.prompt(id, message, undefined, promptAttachments(sent));
+      // Steered where the harness steers by default, as the outbox sends: otherwise it waits out a running turn.
+      await api.prompt(id, message, undefined, promptAttachments(sent), await deliveryOf(manager, machine, id));
       setDraft("");
       // Pictures and files picked while it was sending stay for the next message.
       setPhotos((held) => held.filter((photo) => !sent.includes(photo)));
