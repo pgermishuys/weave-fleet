@@ -1,7 +1,7 @@
 // The app's one outbox (outbox-core.ts): sends through each machine's api, keeps the queue in the phone's copy, and
 // tries again whenever a machine's connection comes back.
 import { offline } from "./offline";
-import { Outbox, outcomeOf, type QueuedMessage } from "./outbox-core";
+import { deliveryFor, Outbox, outcomeOf, type QueuedMessage } from "./outbox-core";
 import type { FleetManager } from "./manager";
 
 const newId = () => `phone-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
@@ -15,7 +15,8 @@ export function makeOutbox(manager: FleetManager): Outbox {
       const api = manager.apiFor(message.machineId);
       if (!api) return { kind: "unreachable" };
       try {
-        const receipt = await api.prompt(message.sessionId, message.text, message.id);
+        const delivery = await deliveryOf(manager, message);
+        const receipt = await api.prompt(message.sessionId, message.text, message.id, delivery);
         return { kind: "sent", messageId: receipt?.messageId ?? null };
       } catch (error) {
         return outcomeOf(error);
@@ -24,4 +25,16 @@ export function makeOutbox(manager: FleetManager): Outbox {
   });
   manager.onMachineLive((machineId) => outbox.nudge(machineId));
   return outbox;
+}
+
+/**
+ * Steered where the session's harness steers by default, as the desktop sends it: otherwise a message sent during a
+ * turn holds its send open until the turn ends, and reads as unsent. The harnesses are read once if no screen has yet.
+ */
+async function deliveryOf(manager: FleetManager, message: QueuedMessage): Promise<"steer" | undefined> {
+  const harnessType = manager.itemsOf(message.machineId).find((item) => item.session.id === message.sessionId)?.harnessType;
+  const harnesses = manager.dataOf(message.machineId)?.harnesses;
+  if (!harnessType || !harnesses) return undefined;
+  if (harnesses.state.value === undefined) await harnesses.load();
+  return deliveryFor(harnessType, harnesses.state.value);
 }

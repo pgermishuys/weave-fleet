@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { againstConversation, BACKOFF_MS, Outbox, outcomeOf, SENT_KEEP_MS, type QueuedMessage, type SendOutcome } from "./outbox-core";
+import { againstConversation, BACKOFF_MS, deliveryFor, Outbox, outcomeOf, SENT_KEEP_MS, type QueuedMessage, type SendOutcome } from "./outbox-core";
 
 /** A clock you move by hand, and the sends the outbox made, each answered when the test says. */
 function rig(saved: QueuedMessage[] = []) {
@@ -203,5 +203,26 @@ describe("againstConversation", () => {
     const { show, settled } = againstConversation(queued, new Set(["msg-1"]));
     expect(show.map((m) => m.id)).toEqual(["b", "c"]);
     expect(settled).toEqual(["a"]);
+  });
+});
+
+describe("deliveryFor", () => {
+  const harnesses = [
+    { type: "claude-code", capabilities: { supportsSteering: true, steersByDefault: true } },
+    { type: "opencode", capabilities: { supportsSteering: true, steersByDefault: false } },
+    { type: "pi", capabilities: { supportsSteering: false } },
+  ];
+
+  // A prompt that isn't steered waits on the machine for a running turn to end, holding the send open the whole turn:
+  // the phone reads it as unsent, and a dropped connection makes it try again and again.
+  test("steers into a harness that steers by default, as the desktop's Enter does", () => {
+    expect(deliveryFor("claude-code", harnesses)).toBe("steer");
+  });
+
+  test("sends as usual where the harness doesn't steer by default, can't steer, or isn't known", () => {
+    expect(deliveryFor("opencode", harnesses)).toBeUndefined();
+    expect(deliveryFor("pi", harnesses)).toBeUndefined();
+    expect(deliveryFor("claude-code", undefined)).toBeUndefined();
+    expect(deliveryFor(undefined, harnesses)).toBeUndefined();
   });
 });
