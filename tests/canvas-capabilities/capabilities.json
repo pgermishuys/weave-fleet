@@ -161,7 +161,8 @@
    "setups": ["D","Br"],
    "checks": [
     {"suite":"client","file":"client/src/stores/__tests__/sidebar.test.ts","name":"useSidebarStore > persists both panel states"},
-    {"suite":"client","file":"client/src/stores/__tests__/sidebar.test.ts","name":"useSidebarStore > remembers the right panel per session"}
+    {"suite":"client","file":"client/src/stores/__tests__/sidebar.test.ts","name":"useSidebarStore > remembers the right panel per session"},
+    {"suite":"e2e","file":"tests/WeaveFleet.E2E/Tests/CanvasTabsTests.cs","name":"WeaveFleet.E2E.Tests.CanvasTabsTests.host_persistence_a_reload_brings_the_server_tabs_back_from_fleet"}
    ]
   },
   {
@@ -246,7 +247,8 @@
     {"suite":"client","file":"client/src/lib/__tests__/panel-content.test.ts","name":"panelHasContent > counts running agents as content"},
     {"suite":"client","file":"client/src/components/sessions/__tests__/SessionsV2RightPanel.test.ts","name":"SessionsV2RightPanel diffs > does not run its own diffs instance when the session's route already holds one"},
     {"suite":"client","file":"client/src/components/sessions/__tests__/SessionsV2RightPanel.test.ts","name":"SessionsV2RightPanel diffs > doesn't take a failed /diffs for an empty session, so the panel isn't shut over the error"},
-    {"suite":"client","file":"client/src/components/sessions/__tests__/SessionsV2RightPanel.test.ts","name":"SessionsV2RightPanel diffs > runs its own diffs instance when no route holds one"}
+    {"suite":"client","file":"client/src/components/sessions/__tests__/SessionsV2RightPanel.test.ts","name":"SessionsV2RightPanel diffs > runs its own diffs instance when no route holds one"},
+    {"suite":"e2e","file":"tests/WeaveFleet.E2E/Tests/CanvasTabsTests.cs","name":"WeaveFleet.E2E.Tests.CanvasTabsTests.panel_auto_open_stays_shut_for_an_empty_session_and_opens_when_the_agent_shows_something"}
    ]
   },
   {
@@ -260,7 +262,8 @@
     {"suite":"client","file":"client/src/components/layout/__tests__/RightPanelButton.updated.test.ts","name":"RightPanelButton dot for an updated tab (characterisation) > panel-dot: a tab of this session that updates itself while the panel is closed puts the dot on"},
     {"suite":"client","file":"client/src/components/layout/__tests__/RightPanelButton.updated.test.ts","name":"RightPanelButton dot for an updated tab (characterisation) > panel-dot: an update of a tab this session doesn't have doesn't"},
     {"suite":"client","file":"client/src/components/layout/__tests__/RightPanelButton.updated.test.ts","name":"RightPanelButton dot for an updated tab (characterisation) > panel-dot: no dot for an update while the panel is open"},
-    {"suite":"client","file":"client/src/components/layout/__tests__/RightPanelButton.updated.test.ts","name":"RightPanelButton dot for an updated tab (characterisation) > panel-dot: opening the panel clears it, and so does another session"}
+    {"suite":"client","file":"client/src/components/layout/__tests__/RightPanelButton.updated.test.ts","name":"RightPanelButton dot for an updated tab (characterisation) > panel-dot: opening the panel clears it, and so does another session"},
+    {"suite":"e2e","file":"tests/WeaveFleet.E2E/Tests/CanvasTabsTests.cs","name":"WeaveFleet.E2E.Tests.CanvasTabsTests.panel_dot_marks_the_panel_button_when_the_agent_adds_a_tab_while_it_is_closed"}
    ]
   },
   {
@@ -728,7 +731,8 @@
     {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Browser/PreviewGatewayTests.cs","name":"WeaveFleet.Api.Tests.Browser.PreviewGatewayTests.A_redirect_to_another_port_of_a_running_app_gets_its_own_preview_and_others_are_left_alone"},
     {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Browser/PreviewGatewayTests.cs","name":"WeaveFleet.Api.Tests.Browser.PreviewGatewayTests.A_preview_of_an_app_that_is_not_there_says_so"},
     {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Browser/PreviewGatewayTests.cs","name":"WeaveFleet.Api.Tests.Browser.PreviewGatewayTests.A_Fleet_on_localhost_keeps_its_previews_off_the_network_and_an_open_Fleet_opens_them"},
-    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Browser/PreviewGatewayTests.cs","name":"WeaveFleet.Api.Tests.Browser.PreviewGatewayTests.Previews_take_their_ports_from_the_configured_range"}
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Browser/PreviewGatewayTests.cs","name":"WeaveFleet.Api.Tests.Browser.PreviewGatewayTests.Previews_take_their_ports_from_the_configured_range"},
+    {"suite":"e2e","file":"tests/WeaveFleet.E2E/Tests/CanvasAppTests.cs","name":"WeaveFleet.E2E.Tests.CanvasAppTests.br_frame_draws_a_loopback_page_through_the_preview_proxy_with_no_app_strip"}
    ]
   },
   {
@@ -838,7 +842,8 @@
     {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.characterise.test.ts","name":"Browser canvas (characterisation) > app-strip: Stop and Restart > app-strip: Stop on a running app posts to the stop endpoint"},
     {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.characterise.test.ts","name":"Browser canvas (characterisation) > app-strip: Stop and Restart > app-strip: a stopped app's strip says Start and has no Stop"},
     {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.characterise.test.ts","name":"Browser canvas (characterisation) > app-strip: Stop and Restart > app-strip: no strip without an appId"},
-    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.characterise.test.ts","name":"Browser canvas (characterisation) > app-strip: Stop and Restart > app-strip: a refusal shows under the strip"}
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.characterise.test.ts","name":"Browser canvas (characterisation) > app-strip: Stop and Restart > app-strip: a refusal shows under the strip"},
+    {"suite":"e2e","file":"tests/WeaveFleet.E2E/Tests/CanvasAppTests.cs","name":"WeaveFleet.E2E.Tests.CanvasAppTests.app_strip_offers_restart_stop_and_output_then_start_after_a_stop"}
    ]
   },
   {
@@ -849,7 +854,8 @@
    "checks": [
     {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.test.ts","name":"BrowserCanvas > offers Start for a stopped app, and shows the current run's output while it starts"},
     {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.test.ts","name":"BrowserCanvas > shows why an app exited and its last output"},
-    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.test.ts","name":"BrowserCanvas > opens the output when a build fails"}
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.test.ts","name":"BrowserCanvas > opens the output when a build fails"},
+    {"suite":"e2e","file":"tests/WeaveFleet.E2E/Tests/CanvasAppTests.cs","name":"WeaveFleet.E2E.Tests.CanvasAppTests.app_panel_says_the_app_is_stopped_and_starts_it_again"}
    ]
   },
   {
@@ -859,7 +865,8 @@
    "setups": ["D"],
    "checks": [
     {"suite":"client","file":"client/src/stores/__tests__/app-runs.test.ts","name":"app runs > asks only for output it doesn't have, and starts over when Fleet lost it"},
-    {"suite":"client","file":"client/src/stores/__tests__/app-runs.test.ts","name":"app runs > keeps only the current run's output for the panel"}
+    {"suite":"client","file":"client/src/stores/__tests__/app-runs.test.ts","name":"app runs > keeps only the current run's output for the panel"},
+    {"suite":"e2e","file":"tests/WeaveFleet.E2E/Tests/CanvasAppTests.cs","name":"WeaveFleet.E2E.Tests.CanvasAppTests.app_output_shows_what_the_app_printed"}
    ]
   },
   {
@@ -892,7 +899,9 @@
    "group": "Apps (strip on a browser tab)",
    "what": "An app's tab keeps its Start/Restart/Stop/Output strip after the page navigates (the browser canvas ops setPage/Replace must keep appId)",
    "setups": ["D","N"],
-   "checks": []
+   "checks": [
+    {"suite":"e2e","file":"tests/WeaveFleet.E2E/Tests/CanvasAppTests.cs","name":"WeaveFleet.E2E.Tests.CanvasAppTests.app_keeps_strip_after_navigate_when_the_agent_opens_another_page_in_the_same_tab"}
+   ]
   },
   {
    "id": "page-frame",
@@ -902,7 +911,8 @@
    "checks": [
     {"suite":"client","file":"client/src/components/canvas/__tests__/PageCanvas.test.ts","name":"PageCanvas > frames Fleet's copy of the page in a sandbox without Fleet's origin"},
     {"suite":"client","file":"client/src/components/canvas/__tests__/PageCanvas.machine.test.ts","name":"PageCanvas on another machine (characterisation) > page-frame: a session on another machine frames that machine's copy of the page, not this one's"},
-    {"suite":"client","file":"client/src/components/canvas/__tests__/PageCanvas.machine.test.ts","name":"PageCanvas on another machine (characterisation) > page-frame: Open in a new tab opens that same address"}
+    {"suite":"client","file":"client/src/components/canvas/__tests__/PageCanvas.machine.test.ts","name":"PageCanvas on another machine (characterisation) > page-frame: Open in a new tab opens that same address"},
+    {"suite":"e2e","file":"tests/WeaveFleet.E2E/Tests/CanvasPageTests.cs","name":"WeaveFleet.E2E.Tests.CanvasPageTests.page_frame_draws_the_page_in_a_sandboxed_frame_served_by_fleet"}
    ]
   },
   {
@@ -912,7 +922,8 @@
    "setups": ["D"],
    "checks": [
     {"suite":"client","file":"client/src/components/canvas/__tests__/PageCanvas.test.ts","name":"PageCanvas > loads the page again when the agent shows it again, and on Reload"},
-    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/CanvasServiceTests.cs","name":"WeaveFleet.Application.Tests.Canvases.CanvasServiceTests.OpenAsync_Page_ShowingAgainIsANewVersion"}
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/CanvasServiceTests.cs","name":"WeaveFleet.Application.Tests.Canvases.CanvasServiceTests.OpenAsync_Page_ShowingAgainIsANewVersion"},
+    {"suite":"e2e","file":"tests/WeaveFleet.E2E/Tests/CanvasPageTests.cs","name":"WeaveFleet.E2E.Tests.CanvasPageTests.page_reload_showing_the_same_file_again_reloads_the_tab_in_place"}
    ]
   },
   {
@@ -923,7 +934,8 @@
    "checks": [
     {"suite":"client","file":"client/src/components/canvas/__tests__/PageCanvas.test.ts","name":"PageCanvas > says what a page Fleet wrote itself is, in place of a file"},
     {"suite":"client","file":"client/src/components/canvas/__tests__/PageCanvas.test.ts","name":"PageCanvas > lists the links that won't load"},
-    {"suite":"client","file":"client/src/components/canvas/__tests__/PageCanvas.test.ts","name":"PageCanvas > opens the page in a tab of its own"}
+    {"suite":"client","file":"client/src/components/canvas/__tests__/PageCanvas.test.ts","name":"PageCanvas > opens the page in a tab of its own"},
+    {"suite":"e2e","file":"tests/WeaveFleet.E2E/Tests/CanvasPageTests.cs","name":"WeaveFleet.E2E.Tests.CanvasPageTests.page_bar_names_the_file_and_opens_it_in_a_new_tab"}
    ]
   },
   {
@@ -983,7 +995,8 @@
     {"suite":"client","file":"client/src/lib/__tests__/page-bridge.test.ts","name":"readPageMessage page-choice > takes a pick of several thousand characters"},
     {"suite":"client","file":"client/src/lib/__tests__/page-bridge.test.ts","name":"readPageMessage page-choice > refuses an oversized pick, saying how long it was and how long it may be"},
     {"suite":"client","file":"client/src/lib/__tests__/page-bridge.test.ts","name":"readPageMessage page-choice > refuses an empty or mistyped pick in plain words, never silently"},
-    {"suite":"client","file":"client/src/lib/__tests__/page-bridge.test.ts","name":"readPageMessage page-choice > doesn't take a refusal from the page itself"}
+    {"suite":"client","file":"client/src/lib/__tests__/page-bridge.test.ts","name":"readPageMessage page-choice > doesn't take a refusal from the page itself"},
+    {"suite":"e2e","file":"tests/WeaveFleet.E2E/Tests/CanvasChoiceTests.cs","name":"WeaveFleet.E2E.Tests.CanvasChoiceTests.choice_bar_waits_proposes_what_the_page_picked_and_sends_it_from_the_bar"}
    ]
   },
   {
@@ -1004,7 +1017,8 @@
     {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Endpoints/PageChoiceEndpointTests.cs","name":"WeaveFleet.Api.Tests.Endpoints.PageChoiceEndpointTests.The_user_sends_the_pick_once"},
     {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Endpoints/PageChoiceEndpointTests.cs","name":"WeaveFleet.Api.Tests.Endpoints.PageChoiceEndpointTests.A_page_of_many_questions_sends_every_answer"},
     {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Endpoints/PageChoiceEndpointTests.cs","name":"WeaveFleet.Api.Tests.Endpoints.PageChoiceEndpointTests.An_agent_cannot_answer_its_own_page"},
-    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Endpoints/McpEndpointTests.cs","name":"WeaveFleet.Api.Tests.Endpoints.McpEndpointTests.With_no_preference_set_a_page_that_waits_holds_the_call_until_the_user_sends_their_pick"}
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Endpoints/McpEndpointTests.cs","name":"WeaveFleet.Api.Tests.Endpoints.McpEndpointTests.With_no_preference_set_a_page_that_waits_holds_the_call_until_the_user_sends_their_pick"},
+    {"suite":"e2e","file":"tests/WeaveFleet.E2E/Tests/CanvasChoiceTests.cs","name":"WeaveFleet.E2E.Tests.CanvasChoiceTests.choice_server_hands_the_pick_to_the_waiting_tool_call_and_ends_the_wait"}
    ]
   },
   {
@@ -1017,7 +1031,8 @@
     {"suite":"client","file":"client/src/components/phone/session/__tests__/page-pick.test.ts","name":"Pick on the page (phone) > docks the page's title and opens the page"},
     {"suite":"client","file":"client/src/components/phone/session/__tests__/page-pick.test.ts","name":"Pick on the page (phone) > shows the page with the same canvas, compact, and goes back from the header"},
     {"suite":"client","file":"client/src/components/session/__tests__/PagePickCard.test.ts","name":"PagePickCard (characterisation) > choice-dock: while the session waits on a page's pick the card names the page and offers Open page"},
-    {"suite":"client","file":"client/src/components/session/__tests__/PagePickCard.test.ts","name":"PagePickCard (characterisation) > choice-dock: no card when the session is busy, the pick was answered, or the page asks nothing"}
+    {"suite":"client","file":"client/src/components/session/__tests__/PagePickCard.test.ts","name":"PagePickCard (characterisation) > choice-dock: no card when the session is busy, the pick was answered, or the page asks nothing"},
+    {"suite":"e2e","file":"tests/WeaveFleet.E2E/Tests/CanvasChoiceTests.cs","name":"WeaveFleet.E2E.Tests.CanvasChoiceTests.choice_dock_card_says_the_agent_waits_and_brings_the_page_forward"}
    ]
   },
   {
@@ -1036,7 +1051,8 @@
     {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Pages/PageBridgeTests.cs","name":"WeaveFleet.Application.Tests.Pages.PageBridgeTests.Showing_a_file_in_the_conversation_again_keeps_the_page_the_last_answer_showed"},
     {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Pages/PageBridgeTests.cs","name":"WeaveFleet.Application.Tests.Pages.PageBridgeTests.A_page_in_the_conversation_has_no_canvas_so_its_check_leaves_the_screenshot_out"},
     {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Endpoints/CanvasBridgeEndpointTests.cs","name":"WeaveFleet.Api.Tests.Endpoints.CanvasBridgeEndpointTests.A_page_shown_in_the_conversation_is_named_in_the_metadata_and_served_with_fleet_s_theme"},
-    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Endpoints/McpEndpointTests.cs","name":"WeaveFleet.Api.Tests.Endpoints.McpEndpointTests.A_page_shown_in_the_conversation_is_named_in_the_call_s_metadata_for_the_conversation"}
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Endpoints/McpEndpointTests.cs","name":"WeaveFleet.Api.Tests.Endpoints.McpEndpointTests.A_page_shown_in_the_conversation_is_named_in_the_call_s_metadata_for_the_conversation"},
+    {"suite":"e2e","file":"tests/WeaveFleet.E2E/Tests/CanvasPageTests.cs","name":"WeaveFleet.E2E.Tests.CanvasPageTests.page_inline_shows_a_conversation_page_under_the_call_and_no_tab"}
    ]
   },
   {
@@ -1227,7 +1243,8 @@
     {"suite":"client","file":"client/src/stores/__tests__/canvases.test.ts","name":"useCanvasesStore server canvases > skips a canvas kind it can't show"},
     {"suite":"client","file":"client/src/stores/__tests__/canvases.test.ts","name":"useCanvasesStore server canvases > shows a browser canvas as a browser tab with its page, app and title"},
     {"suite":"client","file":"client/src/stores/__tests__/canvases.test.ts","name":"useCanvasesStore server canvases > shows a page canvas as a page tab with Fleet's copy and its title"},
-    {"suite":"client","file":"client/src/stores/__tests__/canvases.test.ts","name":"useCanvasesStore server canvases > replaces only the server canvases when a list loads"}
+    {"suite":"client","file":"client/src/stores/__tests__/canvases.test.ts","name":"useCanvasesStore server canvases > replaces only the server canvases when a list loads"},
+    {"suite":"e2e","file":"tests/WeaveFleet.E2E/Tests/CanvasTabsTests.cs","name":"WeaveFleet.E2E.Tests.CanvasTabsTests.cli_sync_shows_what_happened_while_the_socket_was_down_once_it_reconnects"}
    ]
   },
   {
@@ -1238,7 +1255,8 @@
    "checks": [
     {"suite":"client","file":"client/src/composables/__tests__/use-server-canvases.test.ts","name":"closeServerCanvas > removes the tab at once and asks the server to close it"},
     {"suite":"client","file":"client/src/composables/__tests__/use-server-canvases.test.ts","name":"closeServerCanvas > brings the tab back when the server refuses"},
-    {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.test.ts","name":"CanvasHost > closes a server canvas through the server"}
+    {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.test.ts","name":"CanvasHost > closes a server canvas through the server"},
+    {"suite":"e2e","file":"tests/WeaveFleet.E2E/Tests/CanvasTabsTests.cs","name":"WeaveFleet.E2E.Tests.CanvasTabsTests.cli_close_srv_closing_a_server_tab_removes_it_for_good"}
    ]
   },
   {
@@ -1261,7 +1279,8 @@
     {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Endpoints/CanvasBridgeEndpointTests.cs","name":"WeaveFleet.Api.Tests.Endpoints.CanvasBridgeEndpointTests.Read_list_and_focus_answer_with_tool_text"},
     {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Endpoints/CanvasBridgeEndpointTests.cs","name":"WeaveFleet.Api.Tests.Endpoints.CanvasBridgeEndpointTests.A_call_Fleet_cannot_place_returns_not_found"},
     {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Endpoints/CanvasBridgeEndpointTests.cs","name":"WeaveFleet.Api.Tests.Endpoints.CanvasBridgeEndpointTests.A_call_from_another_machine_returns_not_found_even_with_a_valid_token"},
-    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Endpoints/CanvasBridgeEndpointTests.cs","name":"WeaveFleet.Api.Tests.Endpoints.CanvasBridgeEndpointTests.Canvas_errors_come_back_with_their_message_and_a_matching_status"}
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Endpoints/CanvasBridgeEndpointTests.cs","name":"WeaveFleet.Api.Tests.Endpoints.CanvasBridgeEndpointTests.Canvas_errors_come_back_with_their_message_and_a_matching_status"},
+    {"suite":"e2e","file":"tests/WeaveFleet.E2E/Tests/CanvasTabsTests.cs","name":"WeaveFleet.E2E.Tests.CanvasTabsTests.tool_canvas_lists_reads_and_focuses_tabs_by_the_ids_the_list_gives"}
    ]
   },
   {
@@ -1378,7 +1397,8 @@
     {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Pages/PageBridgeTests.cs","name":"WeaveFleet.Application.Tests.Pages.PageBridgeTests.A_copy_Fleet_refuses_opens_no_tab"},
     {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Pages/PageBridgeTests.cs","name":"WeaveFleet.Application.Tests.Pages.PageBridgeTests.A_title_taken_by_a_browser_canvas_is_refused_and_the_new_copy_is_dropped"},
     {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Pages/PageBridgeTests.cs","name":"WeaveFleet.Application.Tests.Pages.PageBridgeTests.A_call_Fleet_cannot_place_gets_the_same_not_found"},
-    {"suite":"dotnet","file":"tests/WeaveFleet.IntegrationTests/Harnesses/OpenCode2/OpenCode2LiveTests.cs","name":"WeaveFleet.IntegrationTests.Harnesses.OpenCode2.OpenCode2LiveTests.The_agent_shows_a_page_it_wrote_and_is_sent_there_from_a_file_server"}
+    {"suite":"dotnet","file":"tests/WeaveFleet.IntegrationTests/Harnesses/OpenCode2/OpenCode2LiveTests.cs","name":"WeaveFleet.IntegrationTests.Harnesses.OpenCode2.OpenCode2LiveTests.The_agent_shows_a_page_it_wrote_and_is_sent_there_from_a_file_server"},
+    {"suite":"e2e","file":"tests/WeaveFleet.E2E/Tests/CanvasPageTests.cs","name":"WeaveFleet.E2E.Tests.CanvasPageTests.tool_page_show_opens_a_page_tab_and_a_tool_card"}
    ]
   },
   {

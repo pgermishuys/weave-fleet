@@ -147,9 +147,10 @@ const caps = manifest.capabilities.map(c => {
     fs.copyFileSync(f, dest);
     return 'screens/' + path.basename(f);
   });
-  const bad = checks.filter(k => ['fail', 'missing', 'skip'].includes(k.status));
+  const bad = checks.filter(k => ['fail', 'missing'].includes(k.status));
+  const skipped = checks.filter(k => k.status === 'skip');
   // Proven means every check ran and passed here; one a path filter skipped makes it "not run here", not proven.
-  const status = !checks.length ? 'uncovered' : bad.length ? 'fail' : checks.some(k => k.status === 'notrun') ? 'notrun' : 'pass';
+  const status = !checks.length ? 'uncovered' : bad.length ? 'fail' : skipped.length ? 'skipped' : checks.some(k => k.status === 'notrun') ? 'notrun' : 'pass';
   return { id: c.id, group: c.group, what: c.what, setups: c.setups, status, checks, screens };
 });
 
@@ -160,9 +161,11 @@ const summary = {
   uncovered: count('uncovered'),
   failing: count('fail'),
   notRun: count('notrun'),
+  skipped: count('skipped'),
   passing: count('pass'),
   checks: caps.reduce((n, c) => n + c.checks.length, 0),
-  checksFailing: caps.reduce((n, c) => n + c.checks.filter(k => ['fail', 'missing', 'skip'].includes(k.status)).length, 0),
+  checksFailing: caps.reduce((n, c) => n + c.checks.filter(k => ['fail', 'missing'].includes(k.status)).length, 0),
+  checksSkipped: caps.reduce((n, c) => n + c.checks.filter(k => k.status === 'skip').length, 0),
 };
 
 // ── compared with an older proof ────────────────────────────────────────────
@@ -206,12 +209,15 @@ fs.writeFileSync(path.join(opt.out, 'proof.json'), JSON.stringify(proof, null, 1
 fs.writeFileSync(path.join(opt.out, 'proof.html'), renderHtml(proof, opt));
 
 // ── the verdict ─────────────────────────────────────────────────────────────
-const failingChecks = caps.flatMap(c => c.checks.filter(k => ['fail', 'missing', 'skip'].includes(k.status)).map(k => ({ c, k })));
-const line = `${summary.total} capabilities: ${summary.passing} proven, ${summary.failing} failing, ${summary.uncovered} uncovered, ${summary.notRun} not run on this run; ${summary.checks} checks`;
+// A check the runner skipped is a gap like a capability without a check: it only warns under --allow-uncovered.
+const failingChecks = caps.flatMap(c => c.checks.filter(k => ['fail', 'missing'].includes(k.status) || (k.status === 'skip' && !opt.allowUncovered)).map(k => ({ c, k })));
+const skippedChecks = caps.flatMap(c => c.checks.filter(k => k.status === 'skip').map(k => ({ c, k })));
+const line = `${summary.total} capabilities: ${summary.passing} proven, ${summary.failing} failing, ${summary.skipped} skipped, ${summary.uncovered} uncovered, ${summary.notRun} not run on this run; ${summary.checks} checks`;
 console.log(line);
 if (!loaded.vitest && !loaded.trx && !loaded.bun) console.warn('proof: no result files were read');
 for (const { c, k } of failingChecks.slice(0, 60)) console.log(`${process.env.GITHUB_ACTIONS ? '::error::' : '✗ '}${c.id}: ${k.status === 'fail' ? 'failed' : k.status === 'skip' ? 'skipped' : 'did not run'}: ${k.name} (${k.file})`);
 if (failingChecks.length > 60) console.log(`… and ${failingChecks.length - 60} more`);
+if (opt.allowUncovered) for (const { c, k } of skippedChecks) console.log(`${process.env.GITHUB_ACTIONS ? '::warning::' : '! '}${c.id}: skipped by the runner: ${k.name}`);
 if (summary.uncovered) {
   const names = caps.filter(c => c.status === 'uncovered').map(c => c.id).join(', ');
   console.log(`${process.env.GITHUB_ACTIONS ? (opt.allowUncovered ? '::warning::' : '::error::') : (opt.allowUncovered ? '! ' : '✗ ')}No check for ${summary.uncovered} capabilities: ${names}`);
@@ -222,7 +228,7 @@ process.exit(failingChecks.length || (summary.uncovered && !opt.allowUncovered) 
 // ── markdown for $GITHUB_STEP_SUMMARY ───────────────────────────────────────
 function markdownSummary(p, o) {
   const s = p.summary;
-  let t = `### Canvas capabilities\n\n| Proven | Failing | Uncovered | Not run here | Checks |\n|---|---|---|---|---|\n| ${s.passing} of ${s.total} | ${s.failing} | ${s.uncovered} | ${s.notRun} | ${s.checks} (${s.checksFailing} bad) |\n\n`;
+  let t = `### Canvas capabilities\n\n| Proven | Failing | Uncovered | Not run here | Checks |\n|---|---|---|---|---|\n| ${s.passing} of ${s.total} | ${s.failing} | ${s.uncovered + s.skipped} (${s.skipped} skipped) | ${s.notRun} | ${s.checks} (${s.checksFailing} bad) |\n\n`;
   if (p.diff) {
     const d = p.diff;
     t += `Compared with ${o.compareLabel}: ${d.regressions.length} regressed, ${d.fixed.length} fixed, ${d.added.length} new capabilities, ${d.removedCapabilities.length} capabilities and ${d.removedChecks.length} checks gone.\n\n`;
@@ -238,9 +244,9 @@ function markdownSummary(p, o) {
 // ── the page ────────────────────────────────────────────────────────────────
 function renderHtml(p, o) {
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const WORD = { pass: 'Proven', fail: 'Failing', uncovered: 'No check', notrun: 'Not run here', missing: 'Did not run', skip: 'Skipped' };
-  const pill = (st, label) => `<span class="pill ${st === 'missing' || st === 'skip' ? 'fail' : st}">${esc(label ?? WORD[st] ?? st)}</span>`;
-  const mark = st => `<span class="mk ${st === 'missing' || st === 'skip' ? 'fail' : st}" title="${esc(WORD[st] ?? st)}"></span>`;
+  const WORD = { pass: 'Proven', fail: 'Failing', uncovered: 'No check', notrun: 'Not run here', missing: 'Did not run', skip: 'Skipped', skipped: 'Skipped' };
+  const pill = (st, label) => `<span class="pill ${st === 'missing' ? 'fail' : st === 'skip' || st === 'skipped' ? 'uncovered' : st}">${esc(label ?? WORD[st] ?? st)}</span>`;
+  const mark = st => `<span class="mk ${st === 'missing' ? 'fail' : st === 'skip' ? 'uncovered' : st}" title="${esc(WORD[st] ?? st)}"></span>`;
   const SETUP = { D: 'Desktop alone', N: 'Node + desktop', MM: 'Several machines', Br: 'Browser', Ph: 'Phone app', PW: 'Phone web' };
   const s = p.summary, d = p.diff;
   const groups = [...new Set(p.capabilities.map(c => c.group))];
@@ -253,6 +259,7 @@ function renderHtml(p, o) {
 
   const capBlock = c => {
     const bad = c.checks.filter(k => ['fail', 'missing', 'skip'].includes(k.status)).length;
+    // (skipped checks are listed under "bad" in the count: they don't prove anything)
     const open = c.status === 'fail' ? ' open' : '';
     const head = cmp
       ? `<span class="pair">${c.before?.status ? pill(c.before.status) : '<span class="new">new</span>'}<span class="arrow">→</span>${pill(c.status)}</span>`
@@ -322,7 +329,7 @@ h2 small{font-weight:400;letter-spacing:0;text-transform:none}
 .chk:last-child{border-bottom:0}
 .chk .nm{overflow-wrap:anywhere}
 .chk .fl{grid-column:2;color:var(--muted);font:11px ui-monospace,monospace;overflow-wrap:anywhere}
-.chk.fail .nm,.chk.missing .nm,.chk.skip .nm{color:var(--error-text)}
+.chk.fail .nm,.chk.missing .nm{color:var(--error-text)}.chk.skip .nm{color:var(--idle-text)}
 .mk{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--muted);margin-top:5px}
 .mk.pass{background:var(--running)}.mk.fail{background:var(--error)}.mk.uncovered{background:var(--idle)}
 .none,.gone,.shots{margin:0;padding:10px 14px 12px;border-top:1px solid var(--border);color:var(--muted)}
@@ -342,11 +349,12 @@ footer{margin-top:40px;color:var(--muted);font-size:12px}
 ${tile(`${s.passing}<small style="font-size:14px;color:var(--muted);font-weight:400"> / ${s.total}</small>`, 'capabilities proven', 'pass')}
 ${tile(s.failing, 'failing', s.failing ? 'fail' : '')}
 ${tile(s.uncovered, 'without a check yet', s.uncovered ? 'uncovered' : '')}
+${s.skipped ? tile(s.skipped, 'skipped by the runner', 'uncovered') : ''}
 ${s.notRun ? tile(s.notRun, 'not run here: suite skipped', '') : ''}
 ${tile(s.checks, `checks (${s.checksFailing} bad)`, s.checksFailing ? 'fail' : '')}
 </div>
 <div class="bar" role="img" aria-label="${s.passing} proven, ${s.failing} failing, ${s.uncovered} without a check, ${s.notRun} not run">
-<i class="pass" style="flex:${s.passing}"></i><i class="fail" style="flex:${s.failing}"></i><i class="notrun" style="flex:${s.notRun}"></i><i class="uncovered" style="flex:${s.uncovered}"></i></div>
+<i class="pass" style="flex:${s.passing}"></i><i class="fail" style="flex:${s.failing}"></i><i class="notrun" style="flex:${s.notRun}"></i><i class="uncovered" style="flex:${s.uncovered + s.skipped}"></i></div>
 ${d ? `${list(`Regressed since ${esc(o.compareLabel)}`, d.regressions)}${list('Fixed', d.fixed)}${list('New capabilities', d.added)}${list('Capabilities gone', d.removedCapabilities)}${d.removedChecks.length ? `<p class="dl"><b>${d.removedChecks.length} checks</b> were listed on ${esc(o.compareLabel)} and aren't any more (open the capability to see which).</p>` : ''}` : ''}
 ${p.notRunSuites.length ? `<p class="dl"><b>Skipped in ${esc(o.label)}</b> ${p.notRunSuites.map(esc).join(', ')}: those suites didn’t run, so their checks show “not run here”. On main everything runs.</p>` : ''}
 ${groups.map(g => {
