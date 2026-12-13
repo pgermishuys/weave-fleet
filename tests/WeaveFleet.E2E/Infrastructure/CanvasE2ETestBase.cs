@@ -141,8 +141,10 @@ public abstract class CanvasE2ETestBase : E2ETestBase
                 await Assertions.Expect(Tabs).ToBeVisibleAsync();
             }
 
-            // The sheet slides in: shoot it once it has stopped moving.
-            await Page.WaitForFunctionAsync("() => document.getAnimations().every(a => a.playState !== 'running')");
+            // The sheet slides in: shoot it once it has stopped moving. Only animations that end count: a spinner or a
+            // pulse loops forever (iterations Infinity), and waiting for it to stop timed out whenever one was on screen.
+            await Page.WaitForFunctionAsync(
+                "() => document.getAnimations().every(a => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity)");
 
             await Page.ScreenshotAsync(new() { Path = Path.Combine(ScreensDirectory, $"{id}-phone.png") });
         }
