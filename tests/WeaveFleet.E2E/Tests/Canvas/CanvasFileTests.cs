@@ -128,10 +128,9 @@ public sealed class CanvasFileTests : CanvasPanelTestBase,
         });
     }
 
-    // Found by this suite: in the real browser "Save and close" in the unsaved-file dialog writes nothing and the tab
-    // stays open with its Unsaved mark (no PUT is sent). CanvasHost's saveAndClose reads closingFile after the dialog's
-    // own close has already cleared it. Reported to the orchestrator; no product change in this PR.
-    [Fact(Skip = "Bug: 'Save and close' in the unsaved-file dialog does nothing in a real browser (no save request, tab stays Unsaved)")]
+    // Found by this suite: "Save and close" used to write nothing in a real browser, because the dialog's own close cleared
+    // the file before saveAndClose read it. Fixed in #1241.
+    [Fact]
     public async Task file_unsaved_close_Save_and_close_writes_the_file_then_closes_the_tab()
     {
         await WithFailureCapture(async () =>
