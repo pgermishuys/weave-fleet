@@ -1,6 +1,6 @@
 import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, describe, expect, it } from "vitest";
-import { canvasIcon, canvasTitle, canvasType, canvasTypes, PICKABLE_CANVAS_KINDS, fileIcon } from "@/lib/canvas-registry";
+import { canvasIcon, canvasTitle, canvasType, canvasTypes, pickableCanvasTypes, fileIcon } from "@/lib/canvas-registry";
 import { getVisualRenderer } from "@/lib/visual-renderer-registry";
 import { useCanvasesStore, type CanvasInstance } from "@/stores/canvases";
 
@@ -19,7 +19,7 @@ describe("canvas kinds", () => {
   });
 
   it("offers these in the + menu, in this order", () => {
-    expect([...PICKABLE_CANVAS_KINDS]).toEqual(["context", "progress", "changes", "files", "turns", "agents"]);
+    expect(pickableCanvasTypes().map((type) => type.kind)).toEqual(["context", "progress", "changes", "files", "turns", "agents"]);
   });
 
   it("titles a canvas by its file, page, browser, payload, or kind", () => {

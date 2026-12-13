@@ -1,15 +1,8 @@
 import { defineStore } from "pinia";
 import { shallowRef } from "vue";
 import type { CanvasEvent } from "@/lib/domain-events";
-import {
-  browserPage,
-  shownPage,
-  type BrowserPage,
-  type ServerCanvasKind,
-  type ServerCanvasSnapshot,
-  type ShownPage,
-} from "@/lib/server-canvas";
-import { modPanes, modPaneOwner } from "@/lib/mods/points";
+import { canvasTypes, isCanvasClosable } from "@/lib/canvas-registry";
+import type { BrowserPage, ServerCanvasSnapshot, ShownPage } from "@/lib/server-canvas";
 import type { VisualPayload } from "@/lib/visual-payload";
 import { plainTerminalText } from "@/lib/tool-output";
 import { useFileBuffersStore } from "@/stores/file-buffers";
@@ -52,7 +45,7 @@ export interface FileTab {
 /** Identifies a canvas the server stores. */
 export interface ServerCanvasRef {
   canvasId: string;
-  kind: ServerCanvasKind;
+  kind: string;
   version: number;
 }
 
@@ -90,8 +83,6 @@ export interface SessionCanvases {
 }
 
 const WIDENED_STORAGE_KEY = "weave:canvas-widened";
-
-const FIXED_CANVAS_IDS = new Set(["changes"]);
 
 function defaultSessionCanvases(): SessionCanvases {
   return {
@@ -151,27 +142,9 @@ export function serverCanvasTabId(canvasId: string): string {
   return `canvas:${canvasId}`;
 }
 
+/** The tab for what the server stores, or null for a kind nobody here shows (a retired one from an older server or a stale cache). */
 function toServerCanvasInstance(canvas: ServerCanvasSnapshot): CanvasInstance | null {
-  if (canvas.kind === "browser") {
-    return {
-      id: serverCanvasTabId(canvas.canvasId),
-      kind: "browser",
-      browser: { ...browserPage(canvas.state), title: plainTerminalText(canvas.title) },
-      server: { canvasId: canvas.canvasId, kind: "browser", version: canvas.version },
-    };
-  }
-
-  if (canvas.kind === "page") {
-    return {
-      id: serverCanvasTabId(canvas.canvasId),
-      kind: "page",
-      page: { ...shownPage(canvas.state), title: plainTerminalText(canvas.title) },
-      server: { canvasId: canvas.canvasId, kind: "page", version: canvas.version },
-    };
-  }
-
-  // A kind this client doesn't show (a retired one from an older server or a stale cache): no tab.
-  return null;
+  return canvasTypes.get(canvas.kind)?.fromServer?.(canvas) ?? null;
 }
 
 function withoutCanvas(current: SessionCanvases, canvasId: string): SessionCanvases {
@@ -184,10 +157,6 @@ function withoutCanvas(current: SessionCanvases, canvasId: string): SessionCanva
     : current.activeId;
 
   return { ...current, canvases, activeId };
-}
-
-export function isCanvasClosable(canvas: CanvasInstance): boolean {
-  return !FIXED_CANVAS_IDS.has(canvas.id);
 }
 
 function readStoredBoolean(key: string): boolean {
@@ -330,13 +299,11 @@ export const useCanvasesStore = defineStore("canvases", () => {
   }
 
   function close(sessionId: string, canvasId: string): void {
-    if (FIXED_CANVAS_IDS.has(canvasId)) return;
-
     const closing = sessionCanvases(sessionId).canvases.find((canvas) => canvas.id === canvasId);
+    if (closing && !isCanvasClosable(closing)) return;
+
     update(sessionId, (current) => withoutCanvas(current, canvasId));
-    if (closing?.file) useFileBuffersStore().remove(sessionId, closing.file.path);
-    // A closed pane is gone for the phone's menu too, wherever the tab was closed from.
-    if (closing?.modPane) modPanes.removeByOwner(modPaneOwner(sessionId, closing.modPane.mod, closing.modPane.paneId));
+    if (closing) canvasTypes.get(closing.kind)?.onClose?.(sessionId, closing);
   }
 
   /**

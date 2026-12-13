@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { isServerCanvasKind, pageAddress, shownPage } from "@/lib/server-canvas";
+import { isServerCanvasKind } from "@/lib/canvas-registry";
+import { pageAddress, shownPage } from "@/lib/server-canvas";
 
 describe("shownPage", () => {
   it("reads a page canvas's state and fills what's missing", () => {

@@ -1,9 +1,9 @@
 import { readFileSync } from "node:fs";
+import { computed, defineComponent, h, ref, type DefineComponent } from "vue";
 import { closeModPane, openModPane, updateModPane } from "@/lib/mods/panes";
 import { modPanes, type ModPaneView } from "@/lib/mods/points";
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
-import { computed, defineComponent, h, ref, type DefineComponent } from "vue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import CanvasHostComponent from "@/components/canvas/CanvasHost.vue";
 import type { FileDiffItem } from "@/api/client";
