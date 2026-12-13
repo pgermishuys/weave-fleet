@@ -1,7 +1,7 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { computed, defineComponent, h, ref } from "vue";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { useCanvasesStore } from "@/stores/canvases";
 import { useSidebarStore } from "@/stores/sidebar";
 
@@ -104,8 +104,12 @@ function drag(wrapper: Awaited<ReturnType<typeof mountShell>>, from: number, to:
 }
 
 describe("AppShell's right panel width (characterisation)", () => {
+  // AppShell's whole module graph is imported once, here, with its own generous timeout. Importing it inside the first
+  // test's 5 s body timed out on a busy machine; resetting modules before every test re-paid that cost each time.
+  beforeAll(async () => {
+    await import("@/components/layout/AppShell.vue");
+  }, 120_000);
   beforeEach(() => {
-    vi.resetModules();
     setActivePinia(createPinia());
     localStorage.clear();
     sheetWidth.value = SHEET;
