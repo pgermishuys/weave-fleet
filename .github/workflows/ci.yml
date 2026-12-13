@@ -1107,9 +1107,11 @@ jobs:
           id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --branch main --event push --status success --limit 1 --json databaseId --jq '.[0].databaseId')
           if [ -z "$id" ]; then echo "No green run on main to compare with."; exit 0; fi
           gh run download "$id" --repo "$GITHUB_REPOSITORY" --name canvas-proof --dir main-proof || echo "Run $id has no canvas-proof artifact."
+          # Its screenshots too, to compare pixel by pixel with this run's.
+          gh run download "$id" --repo "$GITHUB_REPOSITORY" --name canvas-e2e-screens --dir main-screens || echo "Run $id has no canvas-e2e-screens artifact."
 
-      - name: Check the proof script against its cases
-        run: node --test scripts/canvas-capabilities/proof.test.mjs
+      - name: Check the proof scripts against their cases
+        run: node --test scripts/canvas-capabilities/proof.test.mjs scripts/canvas-capabilities/compare-screens.test.mjs
 
       - name: Prove the capabilities
         shell: bash
@@ -1131,6 +1133,17 @@ jobs:
           [ -f main-proof/proof.json ] && args+=(--compare main-proof/proof.json --compare-label main)
           if [ "${#skipped[@]}" -gt 0 ]; then args+=(--not-run "$(IFS=,; echo "${skipped[*]}")"); fi
           node scripts/canvas-capabilities/proof.mjs "${args[@]}"
+
+      # This run's screenshots against main's: the share of pixels that differ, per pair. A report, not a gate.
+      - name: Compare the screenshots with main's
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        run: |
+          if [ -d screens ] && [ -d main-screens ]; then
+            node scripts/canvas-capabilities/compare-screens.mjs --base main-screens --head screens --out canvas-proof/screens-compare --base-label main --head-label "this PR"
+          else
+            echo "No screenshots on both sides to compare."
+          fi
 
       - name: Upload the proof
         if: always()

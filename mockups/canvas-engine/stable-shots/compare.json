@@ -1,0 +1,1467 @@
+{
+  "baseLabel": "run 1",
+  "headLabel": "run 2",
+  "threshold": 16,
+  "onlyInBase": [],
+  "onlyInHead": [],
+  "pairs": [
+    {
+      "name": "app-keeps-strip-after-navigate-dark.png",
+      "different": 0,
+      "total": 921600,
+      "percent": 0,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "app-keeps-strip-after-navigate-light.png",
+      "different": 0,
+      "total": 921600,
+      "percent": 0,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "app-keeps-strip-after-navigate-phone.png",
+      "different": 0,
+      "total": 329160,
+      "percent": 0,
+      "sizeBase": [
+        390,
+        844
+      ],
+      "sizeHead": [
+        390,
+        844
+      ]
+    },
+    {
+      "name": "app-output-dark.png",
+      "different": 0,
+      "total": 921600,
+      "percent": 0,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "app-output-light.png",
+      "different": 0,
+      "total": 921600,
+      "percent": 0,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "app-output-phone.png",
+      "different": 0,
+      "total": 329160,
+      "percent": 0,
+      "sizeBase": [
+        390,
+        844
+      ],
+      "sizeHead": [
+        390,
+        844
+      ]
+    },
+    {
+      "name": "app-panel-dark.png",
+      "different": 0,
+      "total": 921600,
+      "percent": 0,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "app-panel-light.png",
+      "different": 0,
+      "total": 921600,
+      "percent": 0,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "app-panel-phone.png",
+      "different": 0,
+      "total": 329160,
+      "percent": 0,
+      "sizeBase": [
+        390,
+        844
+      ],
+      "sizeHead": [
+        390,
+        844
+      ]
+    },
+    {
+      "name": "app-strip-dark.png",
+      "different": 0,
+      "total": 921600,
+      "percent": 0,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "app-strip-light.png",
+      "different": 0,
+      "total": 921600,
+      "percent": 0,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "app-strip-phone.png",
+      "different": 0,
+      "total": 329160,
+      "percent": 0,
+      "sizeBase": [
+        390,
+        844
+      ],
+      "sizeHead": [
+        390,
+        844
+      ]
+    },
+    {
+      "name": "br-elsewhere-dark.png",
+      "different": 0,
+      "total": 921600,
+      "percent": 0,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "br-elsewhere-light.png",
+      "different": 0,
+      "total": 921600,
+      "percent": 0,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "br-elsewhere-phone.png",
+      "different": 0,
+      "total": 329160,
+      "percent": 0,
+      "sizeBase": [
+        390,
+        844
+      ],
+      "sizeHead": [
+        390,
+        844
+      ]
+    },
+    {
+      "name": "br-frame-dark.png",
+      "different": 0,
+      "total": 921600,
+      "percent": 0,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "br-frame-light.png",
+      "different": 0,
+      "total": 921600,
+      "percent": 0,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "br-frame-phone.png",
+      "different": 0,
+      "total": 329160,
+      "percent": 0,
+      "sizeBase": [
+        390,
+        844
+      ],
+      "sizeHead": [
+        390,
+        844
+      ]
+    },
+    {
+      "name": "changes-review-mode-dark.png",
+      "different": 0,
+      "total": 1440000,
+      "percent": 0,
+      "sizeBase": [
+        1600,
+        900
+      ],
+      "sizeHead": [
+        1600,
+        900
+      ]
+    },
+    {
+      "name": "changes-review-mode-light.png",
+      "different": 0,
+      "total": 1440000,
+      "percent": 0,
+      "sizeBase": [
+        1600,
+        900
+      ],
+      "sizeHead": [
+        1600,
+        900
+      ]
+    },
+    {
+      "name": "changes-states-dark.png",
+      "different": 0,
+      "total": 1440000,
+      "percent": 0,
+      "sizeBase": [
+        1600,
+        900
+      ],
+      "sizeHead": [
+        1600,
+        900
+      ]
+    },
+    {
+      "name": "changes-states-light.png",
+      "different": 0,
+      "total": 1440000,
+      "percent": 0,
+      "sizeBase": [
+        1600,
+        900
+      ],
+      "sizeHead": [
+        1600,
+        900
+      ]
+    },
+    {
+      "name": "changes-to-file-dark.png",
+      "different": 0,
+      "total": 1440000,
+      "percent": 0,
+      "sizeBase": [
+        1600,
+        900
+      ],
+      "sizeHead": [
+        1600,
+        900
+      ]
+    },
+    {
+      "name": "changes-to-file-light.png",
+      "different": 0,
+      "total": 1440000,
+      "percent": 0,
+      "sizeBase": [
+        1600,
+        900
+      ],
+      "sizeHead": [
+        1600,
+        900
+      ]
+    },
+    {
+      "name": "choice-bar-dark.png",
+      "different": 0,
+      "total": 921600,
+      "percent": 0,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "choice-bar-light.png",
+      "different": 0,
+      "total": 921600,
+      "percent": 0,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "choice-bar-phone.png",
+      "different": 0,
+      "total": 329160,
+      "percent": 0,
+      "sizeBase": [
+        390,
+        844
+      ],
+      "sizeHead": [
+        390,
+        844
+      ]
+    },
+    {
+      "name": "choice-bar-sent-dark.png",
+      "different": 0,
+      "total": 921600,
+      "percent": 0,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "choice-bar-sent-light.png",
+      "different": 0,
+      "total": 921600,
+      "percent": 0,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "choice-bar-sent-phone.png",
+      "different": 0,
+      "total": 329160,
+      "percent": 0,
+      "sizeBase": [
+        390,
+        844
+      ],
+      "sizeHead": [
+        390,
+        844
+      ]
+    },
+    {
+      "name": "choice-dock-dark.png",
+      "different": 0,
+      "total": 921600,
+      "percent": 0,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "choice-dock-light.png",
+      "different": 0,
+      "total": 921600,
+      "percent": 0,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "choice-dock-phone.png",
+      "different": 0,
+      "total": 329160,
+      "percent": 0,
+      "sizeBase": [
+        390,
+        844
+      ],
+      "sizeHead": [
+        390,
+        844
+      ]
+    },
+    {
+      "name": "choice-server-dark.png",
+      "different": 0,
+      "total": 921600,
+      "percent": 0,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "choice-server-light.png",
+      "different": 0,
+      "total": 921600,
+      "percent": 0,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "cli-close-srv-dark.png",
+      "different": 0,
+      "total": 921600,
+      "percent": 0,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "cli-close-srv-light.png",
+      "different": 0,
+      "total": 921600,
+      "percent": 0,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "cli-sync-dark.png",
+      "different": 0,
+      "total": 921600,
+      "percent": 0,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "cli-sync-light.png",
+      "different": 0,
+      "total": 921600,
+      "percent": 0,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "cli-sync-phone.png",
+      "different": 0,
+      "total": 329160,
+      "percent": 0,
+      "sizeBase": [
+        390,
+        844
+      ],
+      "sizeHead": [
+        390,
+        844
+      ]
+    },
+    {
+      "name": "file-pin-dark.png",
+      "different": 264,
+      "total": 921600,
+      "percent": 0.028645833333333332,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "file-pin-light.png",
+      "different": 232,
+      "total": 921600,
+      "percent": 0.025173611111111112,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "file-preview-dark.png",
+      "different": 0,
+      "total": 921600,
+      "percent": 0,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "file-preview-light.png",
+      "different": 0,
+      "total": 921600,
+      "percent": 0,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "file-save-dark.png",
+      "different": 0,
+      "total": 921600,
+      "percent": 0,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "file-save-light.png",
+      "different": 0,
+      "total": 921600,
+      "percent": 0,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "file-unsaved-close-dark.png",
+      "different": 0,
+      "total": 921600,
+      "percent": 0,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "file-unsaved-close-light.png",
+      "different": 0,
+      "total": 921600,
+      "percent": 0,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "file-views-dark.png",
+      "different": 0,
+      "total": 921600,
+      "percent": 0,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "file-views-light.png",
+      "different": 0,
+      "total": 921600,
+      "percent": 0,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "go-to-file-dark.png",
+      "different": 0,
+      "total": 921600,
+      "percent": 0,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "go-to-file-light.png",
+      "different": 0,
+      "total": 921600,
+      "percent": 0,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "host-activate-dark.png",
+      "different": 0,
+      "total": 921600,
+      "percent": 0,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "host-activate-light.png",
+      "different": 0,
+      "total": 921600,
+      "percent": 0,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "host-close-dark.png",
+      "different": 0,
+      "total": 921600,
+      "percent": 0,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "host-close-light.png",
+      "different": 0,
+      "total": 921600,
+      "percent": 0,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "host-default-dark.png",
+      "different": 0,
+      "total": 921600,
+      "percent": 0,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "host-default-light.png",
+      "different": 0,
+      "total": 921600,
+      "percent": 0,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "host-keys-dark.png",
+      "different": 0,
+      "total": 921600,
+      "percent": 0,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "host-keys-light.png",
+      "different": 0,
+      "total": 921600,
+      "percent": 0,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "host-persistence-dark.png",
+      "different": 0,
+      "total": 921600,
+      "percent": 0,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "host-persistence-light.png",
+      "different": 0,
+      "total": 921600,
+      "percent": 0,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "host-persistence-phone.png",
+      "different": 0,
+      "total": 329160,
+      "percent": 0,
+      "sizeBase": [
+        390,
+        844
+      ],
+      "sizeHead": [
+        390,
+        844
+      ]
+    },
+    {
+      "name": "host-widen-dark.png",
+      "different": 0,
+      "total": 921600,
+      "percent": 0,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "host-widen-light.png",
+      "different": 0,
+      "total": 921600,
+      "percent": 0,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "launch-empty-panel-dark.png",
+      "different": 0,
+      "total": 921600,
+      "percent": 0,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "launch-empty-panel-light.png",
+      "different": 0,
+      "total": 921600,
+      "percent": 0,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "launch-plus-dark.png",
+      "different": 0,
+      "total": 921600,
+      "percent": 0,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "launch-plus-light.png",
+      "different": 0,
+      "total": 921600,
+      "percent": 0,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "layout-gutter-dark.png",
+      "different": 0,
+      "total": 1440000,
+      "percent": 0,
+      "sizeBase": [
+        1600,
+        900
+      ],
+      "sizeHead": [
+        1600,
+        900
+      ]
+    },
+    {
+      "name": "layout-gutter-light.png",
+      "different": 0,
+      "total": 1440000,
+      "percent": 0,
+      "sizeBase": [
+        1600,
+        900
+      ],
+      "sizeHead": [
+        1600,
+        900
+      ]
+    },
+    {
+      "name": "layout-sheet-phone.png",
+      "different": 0,
+      "total": 329160,
+      "percent": 0,
+      "sizeBase": [
+        390,
+        844
+      ],
+      "sizeHead": [
+        390,
+        844
+      ]
+    },
+    {
+      "name": "mm-events-dark.png",
+      "different": 0,
+      "total": 921600,
+      "percent": 0,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "mm-events-light.png",
+      "different": 0,
+      "total": 921600,
+      "percent": 0,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "mm-events-phone.png",
+      "different": 0,
+      "total": 329160,
+      "percent": 0,
+      "sizeBase": [
+        390,
+        844
+      ],
+      "sizeHead": [
+        390,
+        844
+      ]
+    },
+    {
+      "name": "mm-page-dark.png",
+      "different": 0,
+      "total": 921600,
+      "percent": 0,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "mm-page-light.png",
+      "different": 0,
+      "total": 921600,
+      "percent": 0,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "mm-page-phone.png",
+      "different": 0,
+      "total": 329160,
+      "percent": 0,
+      "sizeBase": [
+        390,
+        844
+      ],
+      "sizeHead": [
+        390,
+        844
+      ]
+    },
+    {
+      "name": "mm-routing-dark.png",
+      "different": 0,
+      "total": 921600,
+      "percent": 0,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "mm-routing-light.png",
+      "different": 0,
+      "total": 921600,
+      "percent": 0,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "mm-routing-phone.png",
+      "different": 0,
+      "total": 329160,
+      "percent": 0,
+      "sizeBase": [
+        390,
+        844
+      ],
+      "sizeHead": [
+        390,
+        844
+      ]
+    },
+    {
+      "name": "page-bar-dark.png",
+      "different": 0,
+      "total": 921600,
+      "percent": 0,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "page-bar-light.png",
+      "different": 0,
+      "total": 921600,
+      "percent": 0,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "page-bar-phone.png",
+      "different": 0,
+      "total": 329160,
+      "percent": 0,
+      "sizeBase": [
+        390,
+        844
+      ],
+      "sizeHead": [
+        390,
+        844
+      ]
+    },
+    {
+      "name": "page-frame-dark.png",
+      "different": 0,
+      "total": 921600,
+      "percent": 0,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "page-frame-light.png",
+      "different": 0,
+      "total": 921600,
+      "percent": 0,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "page-frame-phone.png",
+      "different": 0,
+      "total": 329160,
+      "percent": 0,
+      "sizeBase": [
+        390,
+        844
+      ],
+      "sizeHead": [
+        390,
+        844
+      ]
+    },
+    {
+      "name": "page-inline-dark.png",
+      "different": 0,
+      "total": 921600,
+      "percent": 0,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "page-inline-light.png",
+      "different": 0,
+      "total": 921600,
+      "percent": 0,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "page-inline-phone.png",
+      "different": 0,
+      "total": 329160,
+      "percent": 0,
+      "sizeBase": [
+        390,
+        844
+      ],
+      "sizeHead": [
+        390,
+        844
+      ]
+    },
+    {
+      "name": "page-reload-dark.png",
+      "different": 0,
+      "total": 921600,
+      "percent": 0,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "page-reload-light.png",
+      "different": 0,
+      "total": 921600,
+      "percent": 0,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "page-reload-phone.png",
+      "different": 0,
+      "total": 329160,
+      "percent": 0,
+      "sizeBase": [
+        390,
+        844
+      ],
+      "sizeHead": [
+        390,
+        844
+      ]
+    },
+    {
+      "name": "panel-auto-open-dark.png",
+      "different": 0,
+      "total": 921600,
+      "percent": 0,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "panel-auto-open-light.png",
+      "different": 0,
+      "total": 921600,
+      "percent": 0,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "panel-auto-open-phone.png",
+      "different": 0,
+      "total": 329160,
+      "percent": 0,
+      "sizeBase": [
+        390,
+        844
+      ],
+      "sizeHead": [
+        390,
+        844
+      ]
+    },
+    {
+      "name": "panel-dot-dark.png",
+      "different": 0,
+      "total": 921600,
+      "percent": 0,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "panel-dot-light.png",
+      "different": 0,
+      "total": 921600,
+      "percent": 0,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "tool-canvas-dark.png",
+      "different": 0,
+      "total": 921600,
+      "percent": 0,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "tool-canvas-light.png",
+      "different": 0,
+      "total": 921600,
+      "percent": 0,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "tool-canvas-phone.png",
+      "different": 0,
+      "total": 329160,
+      "percent": 0,
+      "sizeBase": [
+        390,
+        844
+      ],
+      "sizeHead": [
+        390,
+        844
+      ]
+    },
+    {
+      "name": "tool-page-show-dark.png",
+      "different": 0,
+      "total": 921600,
+      "percent": 0,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "tool-page-show-light.png",
+      "different": 0,
+      "total": 921600,
+      "percent": 0,
+      "sizeBase": [
+        1280,
+        720
+      ],
+      "sizeHead": [
+        1280,
+        720
+      ]
+    },
+    {
+      "name": "tool-page-show-phone.png",
+      "different": 0,
+      "total": 329160,
+      "percent": 0,
+      "sizeBase": [
+        390,
+        844
+      ],
+      "sizeHead": [
+        390,
+        844
+      ]
+    }
+  ],
+  "worstPercent": 0.028645833333333332,
+  "changed": 2
+}
