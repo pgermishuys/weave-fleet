@@ -35,7 +35,11 @@
    "what": "←/→, Home, End, Delete on tabs",
    "setups": ["D"],
    "checks": [
-    {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.test.ts","name":"CanvasHost > moves between tabs with the arrow keys"}
+    {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.test.ts","name":"CanvasHost > moves between tabs with the arrow keys"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.strip.test.ts","name":"CanvasHost tab strip (characterisation) > host-keys: Home, End, Delete > host-keys: Home activates the first tab and moves focus to it"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.strip.test.ts","name":"CanvasHost tab strip (characterisation) > host-keys: Home, End, Delete > host-keys: End activates the last tab and moves focus to it"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.strip.test.ts","name":"CanvasHost tab strip (characterisation) > host-keys: Home, End, Delete > host-keys: Delete closes the active tab, the left neighbour takes over and keeps focus"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.strip.test.ts","name":"CanvasHost tab strip (characterisation) > host-keys: Home, End, Delete > host-keys: Delete does nothing on Changes, which can't be closed"}
    ]
   },
   {
@@ -65,7 +69,13 @@
    "what": "Context/Progress/Agents introduced once as first tab, no focus; closed stays closed",
    "setups": ["D"],
    "checks": [
-    {"suite":"client","file":"client/src/stores/__tests__/canvases.test.ts","name":"useCanvasesStore > introduces Context as the first tab once, without taking focus"}
+    {"suite":"client","file":"client/src/stores/__tests__/canvases.test.ts","name":"useCanvasesStore > introduces Context as the first tab once, without taking focus"},
+    {"suite":"client","file":"client/src/components/sessions/__tests__/SessionsV2RightPanel.introduce.test.ts","name":"SessionsV2RightPanel introduces Progress and Agents (characterisation) > host-introduce: a session with no todos and no running agents has just Changes and Files"},
+    {"suite":"client","file":"client/src/components/sessions/__tests__/SessionsV2RightPanel.introduce.test.ts","name":"SessionsV2RightPanel introduces Progress and Agents (characterisation) > host-introduce: Progress is added as the first tab, without focus, when the session gets a todo list"},
+    {"suite":"client","file":"client/src/components/sessions/__tests__/SessionsV2RightPanel.introduce.test.ts","name":"SessionsV2RightPanel introduces Progress and Agents (characterisation) > host-introduce: Agents is added as the first tab, without focus, when an agent is running or waiting"},
+    {"suite":"client","file":"client/src/components/sessions/__tests__/SessionsV2RightPanel.introduce.test.ts","name":"SessionsV2RightPanel introduces Progress and Agents (characterisation) > host-introduce: a session that already has todos when the panel opens gets Progress at once"},
+    {"suite":"client","file":"client/src/components/sessions/__tests__/SessionsV2RightPanel.introduce.test.ts","name":"SessionsV2RightPanel introduces Progress and Agents (characterisation) > host-introduce: a Progress tab the user closed stays closed when the todo list changes"},
+    {"suite":"client","file":"client/src/components/sessions/__tests__/SessionsV2RightPanel.introduce.test.ts","name":"SessionsV2RightPanel introduces Progress and Agents (characterisation) > host-introduce: an Agents tab the user closed stays closed when agents run again"}
    ]
   },
   {
@@ -93,7 +103,10 @@
    "what": "enter anim, scroll into view, edge fades, drag-scroll",
    "setups": ["D"],
    "checks": [
-    {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.mods.test.ts","name":"CanvasHost tab strip scroll padding > has no scroll padding without a draft pane (main's strip), and gains it with one"}
+    {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.mods.test.ts","name":"CanvasHost tab strip scroll padding > has no scroll padding without a draft pane (main's strip), and gains it with one"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.strip.test.ts","name":"CanvasHost tab strip (characterisation) > host-strip-ux > host-strip-ux: the active tab is scrolled into view, also when the agent opens a new one"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.strip.test.ts","name":"CanvasHost tab strip (characterisation) > host-strip-ux > host-strip-ux: the fade classes follow the strip's scroll position"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.strip.test.ts","name":"CanvasHost tab strip (characterisation) > host-strip-ux > host-strip-ux: a new tab enters with a class that comes off again"}
    ]
   },
   {
@@ -112,7 +125,10 @@
    "group": "Panel host and tabs",
    "what": "KeepAlive max 8; Browser reloads app when shown again",
    "setups": ["D"],
-   "checks": []
+   "checks": [
+    {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.strip.test.ts","name":"CanvasHost tab strip (characterisation) > host-keepalive: bodies stay alive up to 8 > host-keepalive: going back to a tab among the last eight keeps its body, an older one is built again"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.characterise.test.ts","name":"Browser canvas (characterisation) > host-keepalive: a Browser tab reloads its app when shown again > host-keepalive: coming back from another tab loads the app's status again and frames the page again"}
+   ]
   },
   {
    "id": "host-registry",
@@ -199,7 +215,12 @@
     {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Browser/BrowserPreviewsTests.cs","name":"WeaveFleet.Application.Tests.Browser.BrowserPreviewsTests.A_running_app_without_a_tab_gets_one_that_shows_its_page"},
     {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Browser/BrowserPreviewsTests.cs","name":"WeaveFleet.Application.Tests.Browser.BrowserPreviewsTests.A_refused_start_opens_no_tab"},
     {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Browser/BrowserPreviewsTests.cs","name":"WeaveFleet.Application.Tests.Browser.BrowserPreviewsTests.A_title_falls_back_and_is_trimmed"},
-    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Browser/BrowserPreviewsTests.cs","name":"WeaveFleet.Application.Tests.Browser.BrowserPreviewsTests.A_long_title_is_cut_to_fit_a_tab"}
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Browser/BrowserPreviewsTests.cs","name":"WeaveFleet.Application.Tests.Browser.BrowserPreviewsTests.A_long_title_is_cut_to_fit_a_tab"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserOpenDialog.test.ts","name":"BrowserOpenDialog (characterisation) > launch-browser-dialog: an address is shown through POST /browser, then the tab is loaded, activated and the dialog closes"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserOpenDialog.test.ts","name":"BrowserOpenDialog (characterisation) > launch-browser-dialog: a command is run through POST /apps in the session's folder, then its tab is activated"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserOpenDialog.test.ts","name":"BrowserOpenDialog (characterisation) > launch-browser-dialog: nothing typed can't be submitted"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserOpenDialog.test.ts","name":"BrowserOpenDialog (characterisation) > launch-browser-dialog: starts with the command that last served a page here, and offers earlier ones to pick"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserOpenDialog.test.ts","name":"BrowserOpenDialog (characterisation) > launch-browser-dialog: a refusal shows in the dialog, which stays open"}
    ]
   },
   {
@@ -235,7 +256,11 @@
    "setups": ["D"],
    "checks": [
     {"suite":"client","file":"client/src/components/layout/__tests__/RightPanelButton.test.ts","name":"RightPanelButton > wears a dot when the agent opens a tab while the panel is closed, and drops it when the panel opens"},
-    {"suite":"client","file":"client/src/components/layout/__tests__/RightPanelButton.test.ts","name":"RightPanelButton > wears no dot for a tab opened while the panel is open"}
+    {"suite":"client","file":"client/src/components/layout/__tests__/RightPanelButton.test.ts","name":"RightPanelButton > wears no dot for a tab opened while the panel is open"},
+    {"suite":"client","file":"client/src/components/layout/__tests__/RightPanelButton.updated.test.ts","name":"RightPanelButton dot for an updated tab (characterisation) > panel-dot: a tab of this session that updates itself while the panel is closed puts the dot on"},
+    {"suite":"client","file":"client/src/components/layout/__tests__/RightPanelButton.updated.test.ts","name":"RightPanelButton dot for an updated tab (characterisation) > panel-dot: an update of a tab this session doesn't have doesn't"},
+    {"suite":"client","file":"client/src/components/layout/__tests__/RightPanelButton.updated.test.ts","name":"RightPanelButton dot for an updated tab (characterisation) > panel-dot: no dot for an update while the panel is open"},
+    {"suite":"client","file":"client/src/components/layout/__tests__/RightPanelButton.updated.test.ts","name":"RightPanelButton dot for an updated tab (characterisation) > panel-dot: opening the panel clears it, and so does another session"}
    ]
   },
   {
@@ -256,7 +281,12 @@
    "group": "Opening by itself, focus",
    "what": "live visual opens itself; older only listed",
    "setups": ["D"],
-   "checks": []
+   "checks": [
+    {"suite":"client","file":"client/src/components/session/__tests__/ActivityStream.visuals.test.ts","name":"ActivityStream opens live visuals (characterisation) > visual-auto-open: a visual that arrives while the conversation is open opens as a tab and takes focus"},
+    {"suite":"client","file":"client/src/components/session/__tests__/ActivityStream.visuals.test.ts","name":"ActivityStream opens live visuals (characterisation) > visual-auto-open: a visual from long before the conversation opened is only listed, not opened"},
+    {"suite":"client","file":"client/src/components/session/__tests__/ActivityStream.visuals.test.ts","name":"ActivityStream opens live visuals (characterisation) > visual-auto-open: with an old and a live visual, only the live one opens, and both are listed"},
+    {"suite":"client","file":"client/src/components/session/__tests__/ActivityStream.visuals.test.ts","name":"ActivityStream opens live visuals (characterisation) > visual-auto-open: a visual the user closed doesn't open again when the conversation re-renders"}
+   ]
   },
   {
    "id": "changes-states",
@@ -280,7 +310,10 @@
    "setups": ["D"],
    "checks": [
     {"suite":"client","file":"client/src/stores/__tests__/canvases.test.ts","name":"useCanvasesStore file tabs > openChanges makes Changes active for review and can ask for a file"},
-    {"suite":"client","file":"client/src/stores/__tests__/canvases.test.ts","name":"useCanvasesStore file tabs > leaving Changes ends the review; clicking its tab again starts it"}
+    {"suite":"client","file":"client/src/stores/__tests__/canvases.test.ts","name":"useCanvasesStore file tabs > leaving Changes ends the review; clicking its tab again starts it"},
+    {"suite":"client","file":"client/src/components/layout/__tests__/AppShell.rightPanelWidth.test.ts","name":"AppShell's right panel width (characterisation) > changes-review-mode: opening Changes for review gives the panel about 60% of the room beside the conversation"},
+    {"suite":"client","file":"client/src/components/layout/__tests__/AppShell.rightPanelWidth.test.ts","name":"AppShell's right panel width (characterisation) > changes-review-mode: the review width never leaves the conversation less than 480"},
+    {"suite":"client","file":"client/src/components/layout/__tests__/AppShell.rightPanelWidth.test.ts","name":"AppShell's right panel width (characterisation) > changes-review-mode: dragging the gutter once wins over the review width, starting from the width on screen"}
    ]
   },
   {
@@ -660,7 +693,11 @@
    "setups": ["D"],
    "checks": [
     {"suite":"client","file":"client/src/lib/__tests__/canvas-registry.test.ts","name":"visual renderers > has a different renderer for each payload type"},
-    {"suite":"client","file":"client/src/lib/__tests__/canvas-registry.test.ts","name":"visual renderers > has none for a type nobody handles"}
+    {"suite":"client","file":"client/src/lib/__tests__/canvas-registry.test.ts","name":"visual renderers > has none for a type nobody handles"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/VisualCanvas.test.ts","name":"VisualCanvas (characterisation) > visual-render: a markdown document is labelled Document, drawn by the markdown renderer, and can be annotated"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/VisualCanvas.test.ts","name":"VisualCanvas (characterisation) > visual-render: an HTML page is labelled HTML, drawn by the HTML renderer, and can't be annotated"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/VisualCanvas.test.ts","name":"VisualCanvas (characterisation) > visual-render: without a title the file name is the title, and without either it's Document"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/VisualCanvas.test.ts","name":"VisualCanvas (characterisation) > visual-render: annotating hands the selection to the panel with the source file, or the title when there's none"}
    ]
   },
   {
@@ -711,28 +748,46 @@
    "group": "Browser canvas",
    "what": "Back/Forward/Reload",
    "setups": ["D"],
-   "checks": []
+   "checks": [
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.characterise.test.ts","name":"Browser canvas (characterisation) > br-nav: Back, Forward, Reload > br-nav: Back, Forward and Reload ask a page with the bridge to navigate itself"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.characterise.test.ts","name":"Browser canvas (characterisation) > br-nav: Back, Forward, Reload > br-nav: Reload on a page without the bridge sets the frame's address again, Back and Forward do nothing"}
+   ]
   },
   {
    "id": "br-address",
    "group": "Browser canvas",
    "what": "address bar port/host shorthand, local only",
    "setups": ["D"],
-   "checks": []
+   "checks": [
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.characterise.test.ts","name":"Browser canvas (characterisation) > br-nav: Back, Forward, Reload > br-nav: Back, Forward and Reload ask a page with the bridge to navigate itself"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.characterise.test.ts","name":"Browser canvas (characterisation) > br-nav: Back, Forward, Reload > br-nav: Reload on a page without the bridge sets the frame's address again, Back and Forward do nothing"}
+   ]
   },
   {
    "id": "br-port",
    "group": "Browser canvas",
    "what": "port picker when >1 port",
    "setups": ["D"],
-   "checks": []
+   "checks": [
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.characterise.test.ts","name":"Browser canvas (characterisation) > br-nav: Back, Forward, Reload > br-nav: Back, Forward and Reload ask a page with the bridge to navigate itself"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.characterise.test.ts","name":"Browser canvas (characterisation) > br-nav: Back, Forward, Reload > br-nav: Reload on a page without the bridge sets the frame's address again, Back and Forward do nothing"}
+   ]
   },
   {
    "id": "br-outside",
    "group": "Browser canvas",
    "what": "open in new tab",
    "setups": ["D","Br"],
-   "checks": []
+   "checks": [
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.characterise.test.ts","name":"Browser canvas (characterisation) > br-nav: Back, Forward, Reload > br-nav: Back, Forward and Reload ask a page with the bridge to navigate itself"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.characterise.test.ts","name":"Browser canvas (characterisation) > br-nav: Back, Forward, Reload > br-nav: Reload on a page without the bridge sets the frame's address again, Back and Forward do nothing"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.characterise.test.ts","name":"Browser canvas (characterisation) > br-address: shorthand stays local > br-address: a bare port becomes http://localhost:<port>/ and is shown through the proxy, not sent as typed"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.characterise.test.ts","name":"Browser canvas (characterisation) > br-address: shorthand stays local > br-address: a host without a scheme gets http://"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.characterise.test.ts","name":"Browser canvas (characterisation) > br-address: shorthand stays local > br-address: an address with a scheme is used as typed, and one the proxy refuses shows an error"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.characterise.test.ts","name":"Browser canvas (characterisation) > br-port: the picker > br-port: no picker with one port"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.characterise.test.ts","name":"Browser canvas (characterisation) > br-port: the picker > br-port: with more than one port the picker lists them, and picking one shows that port's printed address"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.characterise.test.ts","name":"Browser canvas (characterisation) > br-outside: open in a new tab > br-outside: opens the page through the preview's origin, not the app's own localhost address"}
+   ]
   },
   {
    "id": "br-agent-view",
@@ -745,7 +800,11 @@
     {"suite":"client","file":"client/src/stores/__tests__/agent-browser.test.ts","name":"agent browser store > a failed step doesn't move the tab"},
     {"suite":"client","file":"client/src/stores/__tests__/agent-browser.test.ts","name":"agent browser store > finds the agent's tab for the page a canvas shows, whatever loopback name either uses"},
     {"suite":"client","file":"client/src/stores/__tests__/agent-browser.test.ts","name":"agent browser store > keeps steps that arrived while the session was loading"},
-    {"suite":"client","file":"client/src/stores/__tests__/agent-browser.test.ts","name":"agent browser store > same app means same scheme, port and machine"}
+    {"suite":"client","file":"client/src/stores/__tests__/agent-browser.test.ts","name":"agent browser store > same app means same scheme, port and machine"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.characterise.test.ts","name":"Browser canvas (characterisation) > br-agent-view: You / Agent > br-agent-view: no toggle or banner while the agent has no tab on this app"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.characterise.test.ts","name":"Browser canvas (characterisation) > br-agent-view: You / Agent > br-agent-view: with an agent tab on the same app the toggle and the You banner appear, You pressed"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.characterise.test.ts","name":"Browser canvas (characterisation) > br-agent-view: You / Agent > br-agent-view: Agent's view swaps the banner for the watch banner and shows AgentTabView on the agent's tab"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.characterise.test.ts","name":"Browser canvas (characterisation) > br-agent-view: You / Agent > br-agent-view: the banner's button switches to Agent's view, and the view falls back to You when the agent's tab goes"}
    ]
   },
   {
@@ -763,7 +822,9 @@
    "group": "Browser canvas",
    "what": "reload app on reconnect",
    "setups": ["D"],
-   "checks": []
+   "checks": [
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.characterise.test.ts","name":"Browser canvas (characterisation) > br-reconnect > br-reconnect: reloads the app's status when the machine's socket reconnects, and stops listening on unmount"}
+   ]
   },
   {
    "id": "app-strip",
@@ -771,7 +832,12 @@
    "what": "Start/Restart, Stop, Output; only with appId",
    "setups": ["D","N"],
    "checks": [
-    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.test.ts","name":"BrowserCanvas > offers Start for a stopped app, and shows the current run's output while it starts"}
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.test.ts","name":"BrowserCanvas > offers Start for a stopped app, and shows the current run's output while it starts"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.characterise.test.ts","name":"Browser canvas (characterisation) > app-strip: Stop and Restart > app-strip: Restart on a running app posts to the restart endpoint"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.characterise.test.ts","name":"Browser canvas (characterisation) > app-strip: Stop and Restart > app-strip: Stop on a running app posts to the stop endpoint"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.characterise.test.ts","name":"Browser canvas (characterisation) > app-strip: Stop and Restart > app-strip: a stopped app's strip says Start and has no Stop"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.characterise.test.ts","name":"Browser canvas (characterisation) > app-strip: Stop and Restart > app-strip: no strip without an appId"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.characterise.test.ts","name":"Browser canvas (characterisation) > app-strip: Stop and Restart > app-strip: a refusal shows under the strip"}
    ]
   },
   {
@@ -833,7 +899,9 @@
    "what": "sandboxed /pages/{id}/ with theme, on session's machine",
    "setups": ["D","N","MM"],
    "checks": [
-    {"suite":"client","file":"client/src/components/canvas/__tests__/PageCanvas.test.ts","name":"PageCanvas > frames Fleet's copy of the page in a sandbox without Fleet's origin"}
+    {"suite":"client","file":"client/src/components/canvas/__tests__/PageCanvas.test.ts","name":"PageCanvas > frames Fleet's copy of the page in a sandbox without Fleet's origin"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/PageCanvas.machine.test.ts","name":"PageCanvas on another machine (characterisation) > page-frame: a session on another machine frames that machine's copy of the page, not this one's"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/PageCanvas.machine.test.ts","name":"PageCanvas on another machine (characterisation) > page-frame: Open in a new tab opens that same address"}
    ]
   },
   {
@@ -946,7 +1014,9 @@
    "checks": [
     {"suite":"client","file":"client/src/components/phone/session/__tests__/page-pick.test.ts","name":"useWaitingPage > finds the page only while the session waits on you and the page waits for a pick"},
     {"suite":"client","file":"client/src/components/phone/session/__tests__/page-pick.test.ts","name":"Pick on the page (phone) > docks the page's title and opens the page"},
-    {"suite":"client","file":"client/src/components/phone/session/__tests__/page-pick.test.ts","name":"Pick on the page (phone) > shows the page with the same canvas, compact, and goes back from the header"}
+    {"suite":"client","file":"client/src/components/phone/session/__tests__/page-pick.test.ts","name":"Pick on the page (phone) > shows the page with the same canvas, compact, and goes back from the header"},
+    {"suite":"client","file":"client/src/components/session/__tests__/PagePickCard.test.ts","name":"PagePickCard (characterisation) > choice-dock: while the session waits on a page's pick the card names the page and offers Open page"},
+    {"suite":"client","file":"client/src/components/session/__tests__/PagePickCard.test.ts","name":"PagePickCard (characterisation) > choice-dock: no card when the session is busy, the pick was answered, or the page asks nothing"}
    ]
   },
   {
@@ -1268,7 +1338,15 @@
     {"suite":"dotnet","file":"tests/WeaveFleet.Infrastructure.Tests/Browser/CdpAgentBrowserTests.cs","name":"WeaveFleet.Infrastructure.Tests.Browser.CdpAgentBrowserTests.A_tab_that_isnt_the_sessions_is_unavailable"},
     {"suite":"dotnet","file":"tests/WeaveFleet.Infrastructure.Tests/Browser/CdpAgentBrowserTests.cs","name":"WeaveFleet.Infrastructure.Tests.Browser.CdpAgentBrowserTests.The_sessions_own_pages_are_its_apps_ports_and_its_page_canvases_on_Fleet"},
     {"suite":"dotnet","file":"tests/WeaveFleet.Infrastructure.Tests/Browser/CdpAgentBrowserTests.cs","name":"WeaveFleet.Infrastructure.Tests.Browser.CdpAgentBrowserTests.Settings_default_to_on_own_pages_and_no_scripts"},
-    {"suite":"dotnet","file":"tests/WeaveFleet.IntegrationTests/Harnesses/OpenCode2/OpenCode2LiveTests.cs","name":"WeaveFleet.IntegrationTests.Harnesses.OpenCode2.OpenCode2LiveTests.The_agent_calls_a_browser_tool_while_Fleet_is_its_browser_and_V2_does_not_refuse_it"}
+    {"suite":"dotnet","file":"tests/WeaveFleet.IntegrationTests/Harnesses/OpenCode2/OpenCode2LiveTests.cs","name":"WeaveFleet.IntegrationTests.Harnesses.OpenCode2.OpenCode2LiveTests.The_agent_calls_a_browser_tool_while_Fleet_is_its_browser_and_V2_does_not_refuse_it"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Browser/AgentBrowserCanvasTests.cs","name":"WeaveFleet.Application.Tests.Browser.AgentBrowserCanvasTests.A_page_on_this_machine_with_no_canvas_gets_a_new_browser_canvas_titled_Browser"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Browser/AgentBrowserCanvasTests.cs","name":"WeaveFleet.Application.Tests.Browser.AgentBrowserCanvasTests.The_title_the_agent_gave_names_the_new_canvas"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Browser/AgentBrowserCanvasTests.cs","name":"WeaveFleet.Application.Tests.Browser.AgentBrowserCanvasTests.A_canvas_already_showing_that_app_is_brought_forward_instead_of_opening_another"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Browser/AgentBrowserCanvasTests.cs","name":"WeaveFleet.Application.Tests.Browser.AgentBrowserCanvasTests.The_app_is_the_same_by_address_and_port_so_another_port_gets_its_own_canvas"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Browser/AgentBrowserCanvasTests.cs","name":"WeaveFleet.Application.Tests.Browser.AgentBrowserCanvasTests.A_canvas_the_user_closed_isnt_matched_so_the_page_gets_a_new_one"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Browser/AgentBrowserCanvasTests.cs","name":"WeaveFleet.Application.Tests.Browser.AgentBrowserCanvasTests.A_page_that_isnt_on_this_machine_gets_no_canvas"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Browser/AgentBrowserCanvasTests.cs","name":"WeaveFleet.Application.Tests.Browser.AgentBrowserCanvasTests.An_address_that_isnt_one_gets_no_canvas"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Browser/AgentBrowserCanvasTests.cs","name":"WeaveFleet.Application.Tests.Browser.AgentBrowserCanvasTests.A_page_canvas_isnt_taken_for_a_browser_canvas_on_the_same_address"}
    ]
   },
   {
@@ -1359,7 +1437,13 @@
    "group": "Layout and machines",
    "what": "drag resize min 280; beats review width",
    "setups": ["D"],
-   "checks": []
+   "checks": [
+    {"suite":"client","file":"client/src/components/layout/__tests__/AppShell.rightPanelWidth.test.ts","name":"AppShell's right panel width (characterisation) > layout-gutter: the panel starts 360 wide, beside a gutter between it and the conversation"},
+    {"suite":"client","file":"client/src/components/layout/__tests__/AppShell.rightPanelWidth.test.ts","name":"AppShell's right panel width (characterisation) > layout-gutter: dragging the gutter left widens the panel by the distance dragged"},
+    {"suite":"client","file":"client/src/components/layout/__tests__/AppShell.rightPanelWidth.test.ts","name":"AppShell's right panel width (characterisation) > layout-gutter: the panel can't be dragged narrower than 280"},
+    {"suite":"client","file":"client/src/components/layout/__tests__/AppShell.rightPanelWidth.test.ts","name":"AppShell's right panel width (characterisation) > layout-gutter: the panel can't be dragged wider than half the window"},
+    {"suite":"client","file":"client/src/components/layout/__tests__/AppShell.rightPanelWidth.test.ts","name":"AppShell's right panel width (characterisation) > layout-gutter: no gutter while the panel is collapsed"}
+   ]
   },
   {
    "id": "mm-routing",
