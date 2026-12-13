@@ -161,6 +161,28 @@ export const useAppRunsStore = defineStore("app-runs", () => {
     }
   }
 
+  /**
+   * The user's click on one of a canvas's declared actions (the app strip's buttons): the same route and code the agent's
+   * `fleet_canvas_act` takes, as the user, so it never asks. Returns why Fleet refused, or null.
+   */
+  async function actOnCanvas(machine: MachineTarget, sessionId: string, canvasId: string, appId: string, action: string): Promise<string | null> {
+    const askedAt = clock;
+    try {
+      const response = await apiFetchOn(
+        machine.connection,
+        `/api/sessions/${encodeURIComponent(sessionId)}/canvases/${encodeURIComponent(canvasId)}/actions/${encodeURIComponent(action)}`,
+        { method: "POST" },
+      );
+      if (!response.ok) return await errorText(response);
+      const body = (await response.json()) as { app?: AppRunResponse | null };
+      if (body.app) setIfCurrent(fromResponse(sessionId, body.app), askedAt);
+      else await load(machine, sessionId, appId);
+      return null;
+    } catch (error) {
+      return error instanceof Error ? error.message : String(error);
+    }
+  }
+
   /** Fetches the output after the lines the store has. */
   async function fetchOutput(machine: MachineTarget, sessionId: string, appId: string): Promise<void> {
     const current = outputById.value[appId] ?? { lines: [], next: 0 };
@@ -221,6 +243,7 @@ export const useAppRunsStore = defineStore("app-runs", () => {
     applyEvent,
     load,
     act,
+    actOnCanvas,
     fetchOutput,
     listSessionApps,
     startCommand,

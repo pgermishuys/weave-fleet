@@ -41,6 +41,17 @@ public interface ICanvasKind
 
     /// <summary>Whether showing, reopening or closing a canvas of this kind changes the session's <c>session.pages</c>.</summary>
     bool AnnouncesSessionPages { get; }
+
+    /// <summary>What a person or an agent can do to a canvas of this kind besides change its state, in the order the app strip draws them.</summary>
+    IReadOnlyList<CanvasAction> Actions => [];
+
+    /// <summary>The <see cref="Actions"/> that apply to <paramref name="canvas"/> right now (no app, no app actions).</summary>
+    Task<IReadOnlyList<CanvasAction>> AvailableAsync(Canvas canvas, string sessionId, CanvasActionContext context) => Task.FromResult<IReadOnlyList<CanvasAction>>([]);
+
+    /// <summary>Does <paramref name="action"/>, which <see cref="AvailableAsync"/> listed, for <paramref name="actor"/>.</summary>
+    Task<CanvasResult<CanvasActionOutcome>> ActAsync(
+        Canvas canvas, string sessionId, CanvasAction action, JsonNode? input, CanvasActor actor, CanvasActionContext context)
+        => Task.FromResult(CanvasResult.Fail<CanvasActionOutcome>(CanvasErrorKind.Invalid, $"A {Kind} canvas has no actions."));
 }
 
 /// <summary>A state Fleet was given couldn't be read; the message says where.</summary>
@@ -60,6 +71,9 @@ public sealed class CanvasKindRegistry
         // The message names the kinds fleet_browser_open and fleet_page_show make; declared kinds open with fleet_canvas_open.
         _ids = [.. _kinds.Where(pair => pair.Value is not DeclaredCanvasKind).Select(pair => pair.Key)];
     }
+
+    /// <summary>Every kind, in the order Fleet registered them.</summary>
+    public IEnumerable<ICanvasKind> All => _kinds.Values;
 
     public bool IsKnown(string kind) => _kinds.ContainsKey(kind);
 

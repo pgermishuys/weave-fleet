@@ -44,7 +44,9 @@ public sealed class CanvasBridge(
     IBackgroundUserScope userScope,
     ICanvasService canvases,
     AppRunService apps,
-    CanvasKindsFeature kinds)
+    CanvasKindsFeature kinds,
+    CanvasActionService? actions = null,
+    CanvasActionGate? gate = null)
 {
     /// <summary>The one answer for every call Fleet can't place: unknown token, unknown session, or another process's session.</summary>
     public const string UnknownCallerMessage = "Fleet couldn't match this call to one of its sessions.";
@@ -77,6 +79,9 @@ public sealed class CanvasBridge(
 
             var canvas = await canvases.GetAsync(sessionId, canvasId, ct);
             var text = read.Value;
+            // What the agent can do to it, when it has fleet_canvas_act.
+            if (canvas is not null && actions is not null && await kinds.IsEnabledAsync())
+                text += CanvasText.RenderActions(await actions.AvailableAsync(sessionId, canvas));
             if (canvas is not null
                 && CanvasKindRegistry.Default.Find(canvas.Kind)?.AppId(canvas) is { } appId
                 && await apps.GetAsync(sessionId, appId) is { } app)
@@ -160,6 +165,34 @@ public sealed class CanvasBridge(
                 $"Wrote version {canvas.Version} of {CanvasText.CanvasName(canvas)} ({written.Value.Summary}).",
                 canvas.Id,
                 canvas.Version));
+        }, ct);
+
+    /// <summary>
+    /// <c>fleet_canvas_act</c>: does one of the canvas's declared actions (the app's Restart, Stop, Output), as the agent. An action
+    /// that declares <c>asks</c> first waits for the user's answer (<see cref="CanvasActionGate"/>).
+    /// </summary>
+    public Task<CanvasResult<CanvasToolOutput>> ActAsync(
+        string? bridgeToken, string? harnessSessionId, string? canvasId, string? action, JsonNode? input, CancellationToken ct = default)
+        => RunKindsAsync(bridgeToken, harnessSessionId, async sessionId =>
+        {
+            if (string.IsNullOrWhiteSpace(canvasId))
+                return MissingCanvasId();
+            if (actions is null)
+                return CanvasResult.Fail<CanvasToolOutput>(CanvasErrorKind.NotFound, CanvasKindsFeature.TurnedOffMessage);
+
+            var found = await actions.FindAsync(sessionId, canvasId, action);
+            if (!found.IsSuccess)
+                return CanvasResult.Fail<CanvasToolOutput>(found.Error);
+
+            var (canvas, declared) = (found.Value.Canvas, found.Value.Action);
+            if (gate is not null && await gate.AskFirstAsync(sessionId, canvas, declared, input, ct) is { } answer)
+                return answer;
+
+            var done = await actions.RunAsync(sessionId, canvas, declared, input, CanvasActor.Agent);
+            if (!done.IsSuccess)
+                return CanvasResult.Fail<CanvasToolOutput>(done.Error);
+
+            return CanvasResult.Ok(new CanvasToolOutput($"{declared.Title} · {canvas.Title}", done.Value.Summary, canvas.Id, canvas.Version));
         }, ct);
 
     /// <summary>A canvas-kinds call: it runs only while Labs → Canvas kinds is on, as if the tools didn't exist.</summary>

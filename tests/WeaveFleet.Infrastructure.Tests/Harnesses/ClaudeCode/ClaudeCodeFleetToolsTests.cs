@@ -98,7 +98,7 @@ public sealed class ClaudeCodeFleetToolsTests
     [Fact]
     public void The_canvas_kind_tools_are_listed_only_with_Canvas_kinds_on()
     {
-        string[] kindTools = ["fleet_canvas_kinds", "fleet_canvas_open", "fleet_canvas_write"];
+        string[] kindTools = ["fleet_canvas_kinds", "fleet_canvas_open", "fleet_canvas_write", "fleet_canvas_act"];
         var off = new FleetToolSwitches(SessionMessages: true, Memory: true, WorkflowStep: true, Browser: true, Walkthrough: true, AgentHandoff: true, Mods: true, MemorySearch: true);
 
         FleetToolCatalog.For(off).Select(tool => tool.Name).ShouldNotContain(name => kindTools.Contains(name));

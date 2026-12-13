@@ -20,8 +20,11 @@ public sealed record SessionPagesChanged(
 public sealed class CanvasService(
     ICanvasRepository canvasRepository,
     IEventBroadcaster eventBroadcaster,
-    IUserContext userContext) : ICanvasService
+    IUserContext userContext,
+    CanvasKindRegistry? kindRegistry = null) : ICanvasService
 {
+    private readonly CanvasKindRegistry _kinds = kindRegistry ?? CanvasKindRegistry.Default;
+
     // Writers only collide when the user and the agent change the same canvas at the same moment.
     private const int MaxWriteAttempts = 5;
     private const string ReopenedSummary = "reopened";
@@ -37,7 +40,7 @@ public sealed class CanvasService(
     }
 
     public async Task<Canvas?> GetAsync(string sessionId, string canvasId, CancellationToken ct = default)
-        => await canvasRepository.GetByIdAsync(sessionId, canvasId) is { } canvas && CanvasKinds.IsKnown(canvas.Kind) ? canvas : null;
+        => await canvasRepository.GetByIdAsync(sessionId, canvasId) is { } canvas && _kinds.IsKnown(canvas.Kind) ? canvas : null;
 
     public async Task<CanvasResult<CanvasOutcome>> OpenAsync(
         string sessionId,

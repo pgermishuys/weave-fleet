@@ -117,6 +117,7 @@ public sealed class FleetToolCalls(
             "fleet_canvas_kinds" => canvases.KindsAsync(token, session, ct),
             "fleet_canvas_open" => canvases.OpenAsync(token, session, String(args, "kind"), Node(args, "input"), NonEmpty(args, "title"), ct),
             "fleet_canvas_write" => canvases.WriteAsync(token, session, String(args, "canvasId"), Node(args, "patch"), Whole(args, "ifVersion"), ct),
+            "fleet_canvas_act" => UntilAnsweredAsync(call, () => canvases.ActAsync(token, session, String(args, "canvasId"), NonEmpty(args, "action"), Node(args, "input"), ct)),
             "fleet_page_show" => ShowPageAsync(token, call, args, ct),
             "fleet_walkthrough_show" => walkthroughs.ShowAsync(token, session, String(args, "title"), Element(args, "guide"), ct),
             "fleet_app_start" => browser.AppStartAsync(token, session, String(args, "command"), String(args, "title"), ct),

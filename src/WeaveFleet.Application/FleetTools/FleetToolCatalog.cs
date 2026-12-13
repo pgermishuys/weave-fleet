@@ -95,7 +95,7 @@ public static class FleetToolCatalog
 /// <param name="AgentHandoff">A machine takes work from agents here (<c>AgentHandoffFeature</c>): its tools, and a machine on the message tools.</param>
 /// <param name="Mods">Mods are switched on (<c>ModsFeature</c>): the agent's <c>fleet_mod_*</c> tools. Safe mode doesn't hide them.</param>
 /// <param name="MemorySearch">Memory and "Search older notes" are on (<c>AgentMemorySearchFeature</c>): <c>fleet_memory_search</c>.</param>
-/// <param name="CanvasKinds">Canvas kinds are switched on (<c>CanvasKindsFeature</c>, Labs): <c>fleet_canvas_kinds</c>, <c>fleet_canvas_open</c> and <c>fleet_canvas_write</c>.</param>
+/// <param name="CanvasKinds">Canvas kinds are switched on (<c>CanvasKindsFeature</c>, Labs): <c>fleet_canvas_kinds</c>, <c>fleet_canvas_open</c>, <c>fleet_canvas_write</c> and <c>fleet_canvas_act</c>.</param>
 /// <param name="PageChoice">
 /// Pages that wait for the user's pick: <c>waitForChoice</c> on <c>fleet_page_show</c>, always offered. Fleet's
 /// MCP server leaves it off for a harness that cuts a held call (<c>HarnessMcpCall.CantWait</c>).

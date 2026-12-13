@@ -577,6 +577,21 @@ if (process.env.FLEET_CANVAS_KINDS === "1") {
       (input, tool) => callFleet("open", tool, { kind: input.kind, input: input.input, title: input.title }),
     ),
     fleetTool(
+      "fleet_canvas_act",
+      [
+        "Do one of a canvas's actions, e.g. restart, stop or output on an app's canvas.",
+        "fleet_canvas_read lists the actions a canvas has right now.",
+        "An action marked \"asks the user first\" waits for their answer; if they say no, don't do it.",
+      ].join(" "),
+      {
+        canvasId,
+        action: { type: "string", description: "The action's name, from fleet_canvas_read." },
+        input: { type: "object", description: "What the action takes, when it takes anything. Leave it out otherwise." },
+      },
+      (input, tool) => untilAnswered(() => callFleet("act", tool, { canvasId: input.canvasId, action: input.action, input: input.input })),
+      { optional: ["input"] },
+    ),
+    fleetTool(
       "fleet_canvas_write",
       [
         "Change a canvas with a JSON Patch (RFC 6902), e.g. [{\"op\":\"replace\",\"path\":\"/steps/1/done\",\"value\":true}].",

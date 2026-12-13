@@ -18,6 +18,9 @@ public sealed class MachineHandoffAsks
     /// <summary>What every ask Fleet raises for a hand-off starts with, so its answer comes here and not to a harness.</summary>
     public const string IdPrefix = "fleet-handoff-";
 
+    /// <summary>What every ask Fleet raises for a canvas action starts with (<c>fleet_canvas_act</c> on an action that asks).</summary>
+    public const string CanvasActionIdPrefix = "fleet-canvas-act-";
+
     public static readonly TimeSpan Round = TimeSpan.FromSeconds(50);
 
     public static readonly TimeSpan Cap = TimeSpan.FromHours(24);
@@ -56,8 +59,11 @@ public sealed class MachineHandoffAsks
         _ => null,
     };
 
-    /// <summary>Whether <paramref name="askId"/> is an ask Fleet raised for a hand-off.</summary>
-    public static bool Owns(string? askId) => askId?.StartsWith(IdPrefix, StringComparison.Ordinal) == true;
+    /// <summary>Whether <paramref name="askId"/> is an ask Fleet raised itself (for a hand-off or a canvas action), not a harness.</summary>
+    public static bool Owns(string? askId) => askId?.StartsWith(IdPrefix, StringComparison.Ordinal) == true || IsCanvasAction(askId);
+
+    /// <summary>Whether <paramref name="askId"/> is an ask for a canvas action: Always means "for this session", and saves no machine setting.</summary>
+    public static bool IsCanvasAction(string? askId) => askId?.StartsWith(CanvasActionIdPrefix, StringComparison.Ordinal) == true;
 
     /// <summary>Remembers that session <paramref name="caller"/> started or messaged <paramref name="sessionId"/> on the machine.</summary>
     public void Grant(string caller, string machineId, string sessionId) => _granted.TryAdd((caller, machineId, sessionId), 0);

@@ -60,6 +60,11 @@ public static class CanvasBridgeEndpoints
             => ToResult(await bridge.WriteAsync(BridgeToken(http), request.HarnessSessionId, request.CanvasId, ToNode(request.Patch), request.IfVersion, ct)))
             .WithName("CanvasBridgeWrite");
 
+        // fleet_canvas_act: one round, held up to MachineHandoffAsks.Round while the user is asked; the plugin asks again.
+        group.MapPost("/act", async (CanvasBridgeRequest request, HttpContext http, CanvasBridge bridge, CancellationToken ct)
+            => ToResult(await bridge.ActAsync(BridgeToken(http), request.HarnessSessionId, request.CanvasId, request.Action, ToNode(request.Input), ct)))
+            .WithName("CanvasBridgeAct");
+
         group.MapPost("/app-start", async (CanvasBridgeRequest request, HttpContext http, BrowserBridge bridge, CancellationToken ct)
             => ToResult(await bridge.AppStartAsync(BridgeToken(http), request.HarnessSessionId, request.Command, request.Title, ct)))
             .WithName("CanvasBridgeAppStart");

@@ -125,6 +125,55 @@ public static class CanvasEndpoints
         .Produces(404)
         .WithName("PatchSessionCanvasState");
 
+        // GET /api/canvas-actions — what each kind lets a person or an agent do to a canvas: the app strip's buttons. Always
+        // answers, with Labs → Canvas kinds off too (only fleet_canvas_act, the agent's way in, is Labs).
+        app.MapGet("/api/canvas-actions", (CanvasActionService actions) =>
+            Results.Ok(actions.Declared().Select(pair => new CanvasKindActionsResponse(
+                pair.Key,
+                [.. pair.Value.Select(action => new CanvasActionResponse(action.Name, action.Title, action.Description, action.Icon, action.When, action.Toggle, action.Asks))])).ToList()))
+        .Produces<List<CanvasKindActionsResponse>>(200)
+        .WithName("GetCanvasActions");
+
+        // POST /api/sessions/{id}/canvases/{canvasId}/actions/{action} — the user's click on one of a canvas's actions. The agent
+        // comes through fleet_canvas_act, which can ask first; this never asks.
+        group.MapPost("/{id}/canvases/{canvasId}/actions/{action}", async (
+            string id,
+            string canvasId,
+            string action,
+            CanvasActRequest? request,
+            HttpContext http,
+            SessionService sessionService,
+            CanvasActionService actions,
+            WeaveFleet.Application.Browser.AppRunService apps) =>
+        {
+            if (http.IsAgentRequest())
+                return Results.Json(new ErrorResponse("Only the user clicks a canvas action. Call fleet_canvas_act."), ApiJsonContext.Default.ErrorResponse, statusCode: StatusCodes.Status403Forbidden);
+
+            var session = await sessionService.GetSessionAsync(id);
+            if (session.IsFailure)
+                return session.Error.ToSessionApiResult();
+
+            var done = await actions.ActAsUserAsync(id, canvasId, action, request?.Input is { } input ? System.Text.Json.Nodes.JsonNode.Parse(input.GetRawText()) : null);
+            if (!done.IsSuccess)
+            {
+                return done.Error.Kind switch
+                {
+                    CanvasErrorKind.NotFound => Results.NotFound(new ErrorResponse(done.Error.Message)),
+                    CanvasErrorKind.Refused => Results.Conflict(new ErrorResponse(done.Error.Message)),
+                    _ => Results.UnprocessableEntity(new ErrorResponse(done.Error.Message)),
+                };
+            }
+
+            return Results.Ok(new CanvasActResponse(
+                done.Value.Summary,
+                done.Value.App is { } run ? BrowserEndpoints.ToResponse(run, apps.Logs(run.Id, BrowserEndpoints.LogLines)) : null));
+        })
+        .Produces<CanvasActResponse>(200)
+        .Produces(404)
+        .Produces(409)
+        .Produces(422)
+        .WithName("ActOnSessionCanvas");
+
         // GET /api/canvas-kinds — the kinds packages declare. Empty while Labs → Canvas kinds is off.
         app.MapGet("/api/canvas-kinds", async (CanvasKindsFeature kinds, CanvasKindRegistry registry) =>
             Results.Ok(!await kinds.IsEnabledAsync()

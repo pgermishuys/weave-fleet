@@ -202,6 +202,36 @@ public sealed class CanvasEndpointTests : IClassFixture<CanvasEndpointTests.Serv
         (await PatchStateAsync("cv_plan", TickFirst, 3)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
 
+    private async Task<HttpResponseMessage> ActAsync(string canvasId, string action)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/sessions/sess-mine/canvases/{canvasId}/actions/{action}");
+        request.Headers.Add("X-CSRF-Token", _csrfToken);
+        return await _client!.SendAsync(request);
+    }
+
+    [Fact]
+    public async Task The_declared_actions_are_served_with_Canvas_kinds_off_because_the_app_strip_draws_them()
+    {
+        var kinds = await _client!.GetFromJsonAsync<JsonElement>("/api/canvas-actions", JsonSerializerOptions.Web);
+
+        var browser = kinds.EnumerateArray().Single(kind => kind.GetProperty("kind").GetString() == "browser");
+        browser.GetProperty("actions").EnumerateArray()
+            .Select(action => $"{action.GetProperty("name").GetString()}:{action.GetProperty("title").GetString()}:{action.GetProperty("when").GetString()}:{action.GetProperty("toggle").GetBoolean()}")
+            .ShouldBe(["start:Start:notLive:False", "restart:Restart:live:False", "stop:Stop:live:False", "output:Output:always:True"]);
+        kinds.EnumerateArray().Select(kind => kind.GetProperty("kind").GetString()).ShouldNotContain("page");
+    }
+
+    [Fact]
+    public async Task A_click_on_an_action_the_canvas_does_not_have_now_is_refused_with_words()
+    {
+        // The Admin tab shows no app Fleet runs, so it has no actions.
+        var response = await ActAsync("cv_admin", "restart");
+
+        response.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        (await response.Content.ReadAsStringAsync()).ShouldContain("can't restart now");
+        (await ActAsync("cv_nope", "restart")).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
+
     [Fact]
     public async Task The_kind_list_has_each_declared_kind_with_Canvas_kinds_on()
     {
