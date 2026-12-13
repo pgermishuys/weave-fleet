@@ -43,7 +43,8 @@ public sealed class CanvasBridge(
     IEnumerable<IHarnessCanvasCallerResolver> callers,
     IBackgroundUserScope userScope,
     ICanvasService canvases,
-    AppRunService apps)
+    AppRunService apps,
+    CanvasKindsFeature kinds)
 {
     /// <summary>The one answer for every call Fleet can't place: unknown token, unknown session, or another process's session.</summary>
     public const string UnknownCallerMessage = "Fleet couldn't match this call to one of its sessions.";
@@ -109,6 +110,64 @@ public sealed class CanvasBridge(
                 canvas.Id,
                 canvas.Version));
         }, ct);
+
+    /// <summary><c>fleet_canvas_kinds</c>: each declared kind's description, input, key and state schema.</summary>
+    public Task<CanvasResult<CanvasToolOutput>> KindsAsync(string? bridgeToken, string? harnessSessionId, CancellationToken ct = default)
+        => RunKindsAsync(bridgeToken, harnessSessionId, _ =>
+        {
+            var declared = CanvasKindRegistry.Default.Declared;
+            var text = string.Join("\n\n", declared.Select(kind => CanvasText.RenderKind(kind.Package)));
+            return Task.FromResult(CanvasResult.Ok(new CanvasToolOutput(declared.Count == 1 ? "1 kind" : $"{declared.Count} kinds", text)));
+        }, ct);
+
+    /// <summary><c>fleet_canvas_open</c>: opens a canvas of a declared kind, or finds the open one with the same key.</summary>
+    public Task<CanvasResult<CanvasToolOutput>> OpenAsync(
+        string? bridgeToken, string? harnessSessionId, string? kind, JsonNode? input, string? title, CancellationToken ct = default)
+        => RunKindsAsync(bridgeToken, harnessSessionId, async sessionId =>
+        {
+            if (string.IsNullOrWhiteSpace(kind))
+                return CanvasResult.Fail<CanvasToolOutput>(CanvasErrorKind.Invalid, "\"kind\" is required. Call fleet_canvas_kinds to see the kinds you can open.");
+
+            var opened = await canvases.OpenDeclaredAsync(sessionId, kind, input, title, ct);
+            if (!opened.IsSuccess)
+                return CanvasResult.Fail<CanvasToolOutput>(opened.Error);
+
+            var canvas = opened.Value.Canvas;
+            var lead = opened.Value.Created ? "Opened" : "Already open:";
+            // The read an agent would make next: what's on the canvas, and what changed since it last looked.
+            var read = await canvases.ReadAsync(sessionId, canvas.Id, ct);
+            return CanvasResult.Ok(new CanvasToolOutput(
+                $"{canvas.Title} · v{canvas.Version}", $"{lead} {(read.IsSuccess ? read.Value : CanvasText.RenderFull(canvas))}", canvas.Id, canvas.Version));
+        }, ct);
+
+    /// <summary><c>fleet_canvas_write</c>: changes a declared canvas with a JSON Patch, if it's still at <paramref name="ifVersion"/>.</summary>
+    public Task<CanvasResult<CanvasToolOutput>> WriteAsync(
+        string? bridgeToken, string? harnessSessionId, string? canvasId, JsonNode? patch, int? ifVersion, CancellationToken ct = default)
+        => RunKindsAsync(bridgeToken, harnessSessionId, async sessionId =>
+        {
+            if (string.IsNullOrWhiteSpace(canvasId))
+                return MissingCanvasId();
+            if (ifVersion is not { } version)
+                return CanvasResult.Fail<CanvasToolOutput>(CanvasErrorKind.Invalid, "\"ifVersion\" is required: the canvas's version when you last read it. Call fleet_canvas_read.");
+
+            var written = await canvases.WriteAsync(sessionId, canvasId, patch, version, CanvasActor.Agent, ct);
+            if (!written.IsSuccess)
+                return CanvasResult.Fail<CanvasToolOutput>(written.Error);
+
+            var canvas = written.Value.Canvas;
+            return CanvasResult.Ok(new CanvasToolOutput(
+                $"{canvas.Title} · v{canvas.Version}",
+                $"Wrote version {canvas.Version} of {CanvasText.CanvasName(canvas)} ({written.Value.Summary}).",
+                canvas.Id,
+                canvas.Version));
+        }, ct);
+
+    /// <summary>A canvas-kinds call: it runs only while Labs → Canvas kinds is on, as if the tools didn't exist.</summary>
+    private Task<CanvasResult<CanvasToolOutput>> RunKindsAsync(
+        string? bridgeToken, string? harnessSessionId, Func<string, Task<CanvasResult<CanvasToolOutput>>> call, CancellationToken ct)
+        => RunAsync(bridgeToken, harnessSessionId, async sessionId => await kinds.IsEnabledAsync()
+            ? await call(sessionId)
+            : CanvasResult.Fail<CanvasToolOutput>(CanvasErrorKind.NotFound, CanvasKindsFeature.TurnedOffMessage), ct);
 
     private async Task<CanvasResult<CanvasToolOutput>> RunAsync(
         string? bridgeToken,

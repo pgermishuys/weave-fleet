@@ -351,6 +351,15 @@ public sealed record CanvasResponse(
     int Version,
     JsonElement State);
 
+/// <summary>A kind of canvas a package declares (<c>GET /api/canvas-kinds</c>), for the client's registry.</summary>
+public sealed record CanvasKindResponse(string Id, int Version, string Title, string Icon, string Description);
+
+/// <summary>A change the user sends to a declared canvas: a JSON Patch, and the version it was made against.</summary>
+public sealed record CanvasPatchRequest(JsonElement Patch, int IfVersion);
+
+/// <summary>What a refused write answers (409): why, and the canvas as it is now, so the caller can carry on from it.</summary>
+public sealed record CanvasConflictResponse(string Error, string CanvasId, int Version, JsonElement State);
+
 /// <summary>
 /// Body of a canvas tool call from a harness process. <c>harnessSessionId</c>, the harness's own id for the session,
 /// is always needed; the rest depends on the tool. <c>state</c> and <c>ops</c> stay raw JSON because models
@@ -369,7 +378,11 @@ public sealed record CanvasBridgeRequest(
     string? Viewport = null,
     string? Placement = null,
     bool? WaitForChoice = null,
-    string? CallId = null);
+    string? CallId = null,
+    string? Kind = null,
+    JsonElement? Input = null,
+    JsonElement? Patch = null,
+    int? IfVersion = null);
 
 /// <summary>
 /// Body of a <c>fleet_message</c> call from a harness process: the harness's own id for the calling session, and the

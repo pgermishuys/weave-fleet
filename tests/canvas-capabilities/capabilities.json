@@ -1647,6 +1647,66 @@
    "checks": [
     {"suite":"e2e","file":"tests/WeaveFleet.E2E/Tests/CanvasMultiMachineTests.cs","name":"WeaveFleet.E2E.Tests.CanvasMultiMachineTests.mm_events_a_canvas_updated_on_the_other_machine_reaches_the_tab_live"}
    ]
+  },
+  {
+   "id": "canvas-kinds-off",
+   "group": "Declared kinds (Plan)",
+   "what": "Labs → Canvas kinds off (the default): no fleet_canvas_kinds/open/write tools, none answers, the kind list is empty, a user write is not found",
+   "setups": ["D","N","Br"],
+   "checks": [
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/DeclaredCanvasTests.cs","name":"WeaveFleet.Application.Tests.Canvases.DeclaredCanvasTests.With_the_switch_off_none_of_the_three_tools_answers"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Endpoints/McpEndpointTests.cs","name":"WeaveFleet.Api.Tests.Endpoints.McpEndpointTests.Canvas_kinds_adds_its_three_tools_when_it_is_on_and_takes_them_away_when_it_is_off"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Endpoints/CanvasEndpointTests.cs","name":"WeaveFleet.Api.Tests.Endpoints.CanvasEndpointTests.With_Canvas_kinds_off_the_kind_list_is_empty_and_a_user_write_is_not_found"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/DeclaredCanvasTests.cs","name":"WeaveFleet.Application.Tests.Canvases.DeclaredCanvasTests.The_existing_kinds_error_text_does_not_mention_the_declared_ones"}
+   ]
+  },
+  {
+   "id": "plan-open",
+   "group": "Declared kinds (Plan)",
+   "what": "the agent opens a Plan by kind and input; the same key again returns the open one and keeps the user's edits",
+   "setups": ["D","N","Br"],
+   "checks": [
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/DeclaredCanvasTests.cs","name":"WeaveFleet.Application.Tests.Canvases.DeclaredCanvasTests.Open_creates_the_plan_with_every_step_not_done_and_the_title_as_its_tab"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/DeclaredCanvasTests.cs","name":"WeaveFleet.Application.Tests.Canvases.DeclaredCanvasTests.Opening_the_same_key_again_returns_the_open_plan_and_keeps_the_users_edits"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/DeclaredCanvasTests.cs","name":"WeaveFleet.Application.Tests.Canvases.DeclaredCanvasTests.Opening_a_closed_plan_again_reopens_it"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/DeclaredCanvasTests.cs","name":"WeaveFleet.Application.Tests.Canvases.DeclaredCanvasTests.Kinds_describes_each_declared_kind_for_the_agent"}
+   ]
+  },
+  {
+   "id": "plan-user-edit",
+   "group": "Declared kinds (Plan)",
+   "what": "the user's patch is saved at version+1 and sent as canvas.updated",
+   "setups": ["D","N","Br"],
+   "checks": [
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Endpoints/CanvasEndpointTests.cs","name":"WeaveFleet.Api.Tests.Endpoints.CanvasEndpointTests.A_user_write_at_the_current_version_saves_the_next_version_and_sends_canvas_updated"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/DeclaredCanvasTests.cs","name":"WeaveFleet.Application.Tests.Canvases.DeclaredCanvasTests.A_user_write_broadcasts_canvas_updated_as_the_user"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Endpoints/CanvasEndpointTests.cs","name":"WeaveFleet.Api.Tests.Endpoints.CanvasEndpointTests.A_user_patch_that_breaks_the_state_is_unprocessable_and_changes_nothing"}
+   ]
+  },
+  {
+   "id": "plan-agent-sees-edit",
+   "group": "Declared kinds (Plan)",
+   "what": "fleet_canvas_read lists what changed since the agent last read, newest 20, once",
+   "setups": ["D","N","Br"],
+   "checks": [
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/DeclaredCanvasTests.cs","name":"WeaveFleet.Application.Tests.Canvases.DeclaredCanvasTests.Read_lists_what_changed_since_the_agent_last_read_and_only_once"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/DeclaredCanvasTests.cs","name":"WeaveFleet.Application.Tests.Canvases.DeclaredCanvasTests.The_agents_own_write_is_not_listed_as_news"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/DeclaredCanvasTests.cs","name":"WeaveFleet.Application.Tests.Canvases.DeclaredCanvasTests.Since_you_last_read_keeps_the_newest_twenty"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/DeclaredCanvasTests.cs","name":"WeaveFleet.Application.Tests.Canvases.DeclaredCanvasTests.Read_fences_the_state_as_data_and_cannot_be_closed_early_by_it"}
+   ]
+  },
+  {
+   "id": "plan-stale-write",
+   "group": "Declared kinds (Plan)",
+   "what": "a write against an old version is refused with the current version and changes nothing",
+   "setups": ["D","N","Br"],
+   "checks": [
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/DeclaredCanvasTests.cs","name":"WeaveFleet.Application.Tests.Canvases.DeclaredCanvasTests.A_stale_write_is_refused_changes_nothing_and_says_to_read_and_retry"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/DeclaredCanvasTests.cs","name":"WeaveFleet.Application.Tests.Canvases.DeclaredCanvasTests.A_stale_user_write_carries_the_current_canvas"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Endpoints/CanvasEndpointTests.cs","name":"WeaveFleet.Api.Tests.Endpoints.CanvasEndpointTests.A_stale_user_write_is_a_409_with_the_current_state_and_changes_nothing"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/DeclaredCanvasTests.cs","name":"WeaveFleet.Application.Tests.Canvases.DeclaredCanvasTests.A_write_at_the_current_version_lands_as_the_next_version"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/DeclaredCanvasTests.cs","name":"WeaveFleet.Application.Tests.Canvases.DeclaredCanvasTests.Write_to_a_page_or_browser_canvas_is_refused"}
+   ]
   }
  ]
 }

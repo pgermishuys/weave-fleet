@@ -1,4 +1,5 @@
 using WeaveFleet.Application.Browser;
+using WeaveFleet.Application.Canvases;
 using WeaveFleet.Application.Machines;
 using WeaveFleet.Application.Memory;
 using WeaveFleet.Application.Mods;
@@ -25,7 +26,8 @@ public sealed class FleetToolSettings(
     AgentMemoryFeature memory,
     AgentMemorySearchFeature memorySearch,
     WorkflowsFeature workflows,
-    ModsFeature mods)
+    ModsFeature mods,
+    CanvasKindsFeature canvasKinds)
 {
     public async Task<FleetToolSwitches> ForSessionAsync(string userId, string fleetSessionId)
     {
@@ -44,7 +46,8 @@ public sealed class FleetToolSettings(
                 AgentHandoff: await agentHandoff.IsEnabledAsync().ConfigureAwait(false),
                 // Switched on is enough: safe mode only stops drafts from loading, and the tools say so when called.
                 Mods: await mods.IsSwitchedOnAsync().ConfigureAwait(false),
-                MemorySearch: await memorySearch.IsEnabledAsync().ConfigureAwait(false));
+                MemorySearch: await memorySearch.IsEnabledAsync().ConfigureAwait(false),
+                CanvasKinds: await canvasKinds.IsEnabledAsync().ConfigureAwait(false));
         }
     }
 }

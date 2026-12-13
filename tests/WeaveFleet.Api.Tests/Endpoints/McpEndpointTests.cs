@@ -222,6 +222,28 @@ public sealed class McpEndpointTests : IClassFixture<McpEndpointTests.Server>, I
     }
 
     [Fact]
+    public async Task Canvas_kinds_adds_its_three_tools_when_it_is_on_and_takes_them_away_when_it_is_off()
+    {
+        string[] kindTools = ["fleet_canvas_kinds", "fleet_canvas_open", "fleet_canvas_write"];
+        try
+        {
+            await SetPreferencesAsync((CanvasKindsFeature.PreferenceKey, "true"));
+            var on = await ToolsAsync();
+            on.Select(tool => tool.GetProperty("name").GetString()).Where(kindTools.Contains).ShouldBe(kindTools);
+            var write = on.Single(tool => tool.GetProperty("name").GetString() == "fleet_canvas_write");
+            write.GetProperty("inputSchema").GetProperty("required").EnumerateArray().Select(n => n.GetString()).ShouldBe(["canvasId", "patch", "ifVersion"]);
+        }
+        finally
+        {
+            await SetPreferencesAsync((CanvasKindsFeature.PreferenceKey, "false"));
+        }
+
+        (await ToolsAsync()).Select(tool => tool.GetProperty("name").GetString()).ShouldNotContain(name => kindTools.Contains(name));
+        // Off, a call to one is a tool Fleet doesn't have.
+        (await ErrorAsync(5, "tools/call", new { name = "fleet_canvas_kinds", arguments = new { } })).GetProperty("code").GetInt32().ShouldBe(-32602);
+    }
+
+    [Fact]
     public async Task With_a_machine_to_hand_work_to_a_call_may_leave_machine_out_for_this_machine()
     {
         var machines = _factory.Services.GetRequiredService<IRemoteMachineRepository>();

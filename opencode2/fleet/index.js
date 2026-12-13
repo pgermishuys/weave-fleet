@@ -552,6 +552,51 @@ if (process.env.FLEET_MEMORY_DIR) {
   }
 }
 
+// Only in servers started with Labs → Canvas kinds on: canvases a package declares (Plan), opened by kind and changed with
+// a JSON Patch. Fleet answers these three calls only while the switch is on.
+if (process.env.FLEET_CANVAS_KINDS === "1") {
+  tools.push(
+    fleetTool(
+      "fleet_canvas_kinds",
+      "List the kinds of canvas you can open with fleet_canvas_open: for each, what it's for, the input it takes, the key that names a canvas of that kind and the shape of its state.",
+      {},
+      (_input, tool) => callFleet("kinds", tool, {}),
+    ),
+    fleetTool(
+      "fleet_canvas_open",
+      [
+        "Open a canvas of a kind from fleet_canvas_kinds in the side panel, or find the one that's already open with the same key.",
+        "Returns its id, version and state.",
+        "The user can edit it from then on: read it with fleet_canvas_read to see their changes, and change it with fleet_canvas_write.",
+      ].join(" "),
+      {
+        kind: { type: "string", description: "The kind's id, from fleet_canvas_kinds." },
+        input: { type: "object", description: "What the kind takes to open, as fleet_canvas_kinds describes it." },
+        title: { type: "string", description: "The tab's title, or an empty string for the kind's own." },
+      },
+      (input, tool) => callFleet("open", tool, { kind: input.kind, input: input.input, title: input.title }),
+    ),
+    fleetTool(
+      "fleet_canvas_write",
+      [
+        "Change a canvas with a JSON Patch (RFC 6902), e.g. [{\"op\":\"replace\",\"path\":\"/steps/1/done\",\"value\":true}].",
+        "Name the version you last read in ifVersion: a write against an older version is refused and changes nothing, so read the canvas again and write again.",
+        "Returns the new version.",
+      ].join(" "),
+      {
+        canvasId,
+        patch: {
+          type: "array",
+          items: { type: "object" },
+          description: "The JSON Patch operations, each {op, path, value}. Paths are JSON Pointers into the canvas's state.",
+        },
+        ifVersion: { type: "integer", description: "The canvas's version when you last read it or wrote to it." },
+      },
+      (input, tool) => callFleet("write", tool, { canvasId: input.canvasId, patch: input.patch, ifVersion: input.ifVersion }),
+    ),
+  )
+}
+
 // Only in servers started with Mods on. A draft is the agent's own mod for this session; Fleet runs the checks.
 if (process.env.FLEET_MODS === "1") {
   tools.push(

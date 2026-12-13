@@ -95,11 +95,12 @@ public static class FleetToolCatalog
 /// <param name="AgentHandoff">A machine takes work from agents here (<c>AgentHandoffFeature</c>): its tools, and a machine on the message tools.</param>
 /// <param name="Mods">Mods are switched on (<c>ModsFeature</c>): the agent's <c>fleet_mod_*</c> tools. Safe mode doesn't hide them.</param>
 /// <param name="MemorySearch">Memory and "Search older notes" are on (<c>AgentMemorySearchFeature</c>): <c>fleet_memory_search</c>.</param>
+/// <param name="CanvasKinds">Canvas kinds are switched on (<c>CanvasKindsFeature</c>, Labs): <c>fleet_canvas_kinds</c>, <c>fleet_canvas_open</c> and <c>fleet_canvas_write</c>.</param>
 /// <param name="PageChoice">
 /// Pages that wait for the user's pick: <c>waitForChoice</c> on <c>fleet_page_show</c>, always offered. Fleet's
 /// MCP server leaves it off for a harness that cuts a held call (<c>HarnessMcpCall.CantWait</c>).
 /// </param>
-public sealed record FleetToolSwitches(bool SessionMessages, bool Memory, bool WorkflowStep, bool Browser, bool Walkthrough = false, bool AgentHandoff = false, bool Mods = false, bool PageChoice = true, bool MemorySearch = false)
+public sealed record FleetToolSwitches(bool SessionMessages, bool Memory, bool WorkflowStep, bool Browser, bool Walkthrough = false, bool AgentHandoff = false, bool Mods = false, bool PageChoice = true, bool MemorySearch = false, bool CanvasKinds = false)
 {
     public const string SessionMessagesSwitch = "sessionMessages";
     public const string AgentHandoffSwitch = "agentHandoff";
@@ -110,6 +111,7 @@ public sealed record FleetToolSwitches(bool SessionMessages, bool Memory, bool W
     public const string BrowserSwitch = "browser";
     public const string WalkthroughSwitch = "walkthrough";
     public const string PageChoiceSwitch = "pageChoice";
+    public const string CanvasKindsSwitch = "canvasKinds";
 
     /// <summary>The built-in skill whose page tool is behind <see cref="WalkthroughSwitch"/>.</summary>
     public const string WalkthroughSkill = "fleet-walkthrough";
@@ -135,6 +137,7 @@ public sealed record FleetToolSwitches(bool SessionMessages, bool Memory, bool W
         AgentHandoffSwitch => AgentHandoff,
         ModsSwitch => Mods,
         PageChoiceSwitch => PageChoice,
+        CanvasKindsSwitch => CanvasKinds,
         _ => false,
     };
 }

@@ -114,6 +114,9 @@ public sealed class FleetToolCalls(
             "fleet_canvas_list" => canvases.ListAsync(token, session, ct),
             "fleet_canvas_read" => canvases.ReadAsync(token, session, String(args, "canvasId"), ct),
             "fleet_canvas_focus" => canvases.FocusAsync(token, session, String(args, "canvasId"), ct),
+            "fleet_canvas_kinds" => canvases.KindsAsync(token, session, ct),
+            "fleet_canvas_open" => canvases.OpenAsync(token, session, String(args, "kind"), Node(args, "input"), NonEmpty(args, "title"), ct),
+            "fleet_canvas_write" => canvases.WriteAsync(token, session, String(args, "canvasId"), Node(args, "patch"), Whole(args, "ifVersion"), ct),
             "fleet_page_show" => ShowPageAsync(token, call, args, ct),
             "fleet_walkthrough_show" => walkthroughs.ShowAsync(token, session, String(args, "title"), Element(args, "guide"), ct),
             "fleet_app_start" => browser.AppStartAsync(token, session, String(args, "command"), String(args, "title"), ct),
@@ -219,6 +222,16 @@ public sealed class FleetToolCalls(
     /// <summary>An object or list argument as the bridge takes it; a model that sent it as JSON text gets it read.</summary>
     private static JsonElement Element(JsonElement args, string name)
         => args.ValueKind == JsonValueKind.Object && args.TryGetProperty(name, out var value) ? value : default;
+
+    /// <summary>An object or list argument as a node, or null when the call left it out.</summary>
+    private static JsonNode? Node(JsonElement args, string name)
+        => Element(args, name) is { ValueKind: not (JsonValueKind.Undefined or JsonValueKind.Null) } value ? JsonNode.Parse(value.GetRawText()) : null;
+
+    /// <summary>A whole number argument, sent as a number or as a string; null when it's missing or not one.</summary>
+    private static int? Whole(JsonElement args, string name)
+        => double.TryParse(String(args, name), NumberStyles.Float, CultureInfo.InvariantCulture, out var number) && number is >= 0 and <= int.MaxValue && number == Math.Floor(number)
+            ? (int)number
+            : null;
 
     /// <summary>The metadata the OpenCode plugins keep with the call: <c>{canvasId, version, screenshot?, page?, choice?}</c>.</summary>
     private static JsonElement Metadata(CanvasToolOutput output)

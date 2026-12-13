@@ -5,6 +5,7 @@ using System.Text;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using WeaveFleet.Application.Analytics;
+using WeaveFleet.Application.Canvases;
 using WeaveFleet.Application.Configuration;
 using WeaveFleet.Application.FleetTools;
 using WeaveFleet.Application.Harnesses;
@@ -617,7 +618,7 @@ public sealed partial class OpenCode2HarnessRuntime : IHarnessRuntime, IAsyncDis
     private async Task<OpenCode2ServerSetup> GetSetupAsync(string ownerUserId, OpenCode2Profile? profile)
     {
         var fleetUrl = ResolveLocalFleetUrl();
-        var (builtInSkills, sessionMessages, workflows, memoryFolder, agentHandoff, mods, memorySearch) = await ReadOwnerSettingsAsync(ownerUserId).ConfigureAwait(false);
+        var (builtInSkills, sessionMessages, workflows, memoryFolder, agentHandoff, mods, memorySearch, canvasKinds) = await ReadOwnerSettingsAsync(ownerUserId).ConfigureAwait(false);
 
         string? plugin = null;
         List<string> skills = [];
@@ -648,7 +649,8 @@ public sealed partial class OpenCode2HarnessRuntime : IHarnessRuntime, IAsyncDis
             Walkthrough: plugin is not null && builtInSkills.Names.Contains(FleetToolSwitches.WalkthroughSkill),
             AgentHandoff: agentHandoff && plugin is not null,
             Mods: mods && plugin is not null,
-            MemorySearch: memorySearch && plugin is not null);
+            MemorySearch: memorySearch && plugin is not null,
+            CanvasKinds: canvasKinds && plugin is not null);
     }
 
     /// <inheritdoc />
@@ -659,7 +661,7 @@ public sealed partial class OpenCode2HarnessRuntime : IHarnessRuntime, IAsyncDis
     /// </remarks>
     public async Task BuiltInSkillsChangedAsync(string ownerUserId, CancellationToken ct)
     {
-        var (builtInSkills, _, _, _, _, _, _) = await ReadOwnerSettingsAsync(ownerUserId).ConfigureAwait(false);
+        var (builtInSkills, _, _, _, _, _, _, _) = await ReadOwnerSettingsAsync(ownerUserId).ConfigureAwait(false);
         SyncBuiltInSkills(ownerUserId, builtInSkills);
     }
 
@@ -685,7 +687,7 @@ public sealed partial class OpenCode2HarnessRuntime : IHarnessRuntime, IAsyncDis
     /// The built-in skills the owner turned on that this Fleet ships, in name order, whether messages between sessions
     /// and workflows are on, and the folder with the owner's memory notes when memory is on.
     /// </summary>
-    private async Task<(OwnerSkills BuiltInSkills, bool SessionMessages, bool Workflows, string? MemoryFolder, bool AgentHandoff, bool Mods, bool MemorySearch)> ReadOwnerSettingsAsync(string ownerUserId)
+    private async Task<(OwnerSkills BuiltInSkills, bool SessionMessages, bool Workflows, string? MemoryFolder, bool AgentHandoff, bool Mods, bool MemorySearch, bool CanvasKinds)> ReadOwnerSettingsAsync(string ownerUserId)
     {
         using var userScope = BackgroundUserContext.BeginScope(ownerUserId);
         using var scope = _scopeFactory.CreateScope();
@@ -709,7 +711,9 @@ public sealed partial class OpenCode2HarnessRuntime : IHarnessRuntime, IAsyncDis
         var memorySearch = memoryFolder is not null
             && scope.ServiceProvider.GetService<AgentMemorySearchFeature>() is { } searchFeature
             && await searchFeature.IsEnabledAsync().ConfigureAwait(false);
-        return (builtInSkills, sessionMessages, workflows, memoryFolder, agentHandoff, mods, memorySearch);
+        var canvasKinds = scope.ServiceProvider.GetService<CanvasKindsFeature>() is { } canvasKindsFeature
+            && await canvasKindsFeature.IsEnabledAsync().ConfigureAwait(false);
+        return (builtInSkills, sessionMessages, workflows, memoryFolder, agentHandoff, mods, memorySearch, canvasKinds);
     }
 
     /// <summary>
@@ -784,6 +788,8 @@ public sealed partial class OpenCode2HarnessRuntime : IHarnessRuntime, IAsyncDis
             environment[AgentHandoff.EnvironmentVariable] = "1";
         if (setup.Mods)
             environment[ModsFeature.EnvironmentVariable] = "1";
+        if (setup.CanvasKinds)
+            environment[CanvasKindsFeature.EnvironmentVariable] = "1";
 
         // Lets the plugin tell whether the process that started it is Fleet or a launcher (Windows' bun shim) between
         // Fleet and the server. Fleet-owned, so the agent's shells don't keep it.

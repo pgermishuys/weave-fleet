@@ -46,6 +46,16 @@ public sealed class CanvasService(
         JsonNode? state,
         CancellationToken ct = default)
     {
+        return await OpenWithTitleAsync(sessionId, kind, title, state, ct);
+    }
+
+    private async Task<CanvasResult<CanvasOutcome>> OpenWithTitleAsync(
+        string sessionId,
+        string kind,
+        string title,
+        JsonNode? state,
+        CancellationToken ct)
+    {
         title = title.Trim();
         if (title.Length == 0 || title.Length > CanvasLimits.MaxTitleLength)
             return CanvasResult.Fail<CanvasOutcome>(CanvasErrorKind.Invalid, $"\"title\" must be 1-{CanvasLimits.MaxTitleLength} characters.");
@@ -106,6 +116,96 @@ public sealed class CanvasService(
         throw new InvalidOperationException($"Canvas \"{title}\" kept changing while it was being opened.");
     }
 
+    public async Task<CanvasResult<CanvasOutcome>> OpenDeclaredAsync(
+        string sessionId,
+        string kind,
+        JsonNode? input,
+        string? title,
+        CancellationToken ct = default)
+    {
+        if (CanvasKindRegistry.Default.Find(kind) is not DeclaredCanvasKind declared)
+            return CanvasResult.Fail<CanvasOutcome>(CanvasErrorKind.Invalid, UnknownDeclaredKind(kind));
+
+        input = CanvasOps.Unwrap(input);
+        if (CanvasOps.Open(kind, input) is { IsSuccess: false } invalid)
+            return CanvasResult.Fail<CanvasOutcome>(invalid.Error);
+
+        var key = declared.KeyOf(input);
+        if (key is not null)
+        {
+            var open = (await canvasRepository.ListBySessionIdAsync(sessionId, includeClosed: true))
+                .FirstOrDefault(canvas => canvas.Kind == kind && declared.KeyOf(JsonNode.Parse(canvas.StateJson)) == key);
+            if (open is not null)
+            {
+                var wasClosed = open.ClosedAt is not null;
+                if (wasClosed)
+                {
+                    await canvasRepository.SetClosedAtAsync(sessionId, open.Id, null);
+                    open.ClosedAt = null;
+                    await BroadcastUpdatedAsync(open, CanvasActor.Agent, ReopenedSummary, ct);
+                }
+
+                await BroadcastFocusedAsync(open, ct);
+                return CanvasResult.Ok(new CanvasOutcome(open, "already open", Created: false));
+            }
+        }
+
+        var name = title?.Trim() is { Length: > 0 } given ? given : key ?? declared.Package.Title;
+        return await OpenWithTitleAsync(sessionId, kind, name, input, ct);
+    }
+
+    public async Task<CanvasResult<CanvasOutcome>> WriteAsync(
+        string sessionId,
+        string canvasId,
+        JsonNode? patch,
+        int ifVersion,
+        CanvasActor actor,
+        CancellationToken ct = default)
+    {
+        var canvas = await GetAsync(sessionId, canvasId, ct);
+        if (canvas is null)
+            return CanvasResult.Fail<CanvasOutcome>(NotFound(canvasId));
+        if (CanvasKindRegistry.Default.Find(canvas.Kind) is not DeclaredCanvasKind)
+        {
+            return CanvasResult.Fail<CanvasOutcome>(
+                CanvasErrorKind.Invalid,
+                $"{CanvasText.CanvasName(canvas)} is a {canvas.Kind} canvas. fleet_canvas_write changes canvases of a declared kind such as plan.");
+        }
+
+        if (CanvasOps.Unwrap(patch) is not JsonArray operations)
+            return CanvasResult.Fail<CanvasOutcome>(CanvasErrorKind.Invalid, "\"patch\" must be a JSON Patch (RFC 6902): a list such as [{\"op\":\"replace\",\"path\":\"/steps/0/done\",\"value\":true}].");
+
+        // A write names the version it was made against; one against a version the canvas has left changes nothing.
+        if (canvas.Version != ifVersion)
+            return Stale(canvas, ifVersion);
+
+        var change = CanvasOps.Apply(canvas.Kind, canvas.StateJson, [new PatchOp(operations)]);
+        if (!change.IsSuccess)
+            return CanvasResult.Fail<CanvasOutcome>(change.Error);
+
+        var updated = await TryWriteAsync(
+            canvas, change.Value, actor, actor == CanvasActor.Agent ? canvas.Version + 1 : canvas.AgentSeenVersion);
+        if (updated is null)
+        {
+            // Another writer got in between: the same refusal, against what's stored now.
+            var current = await GetAsync(sessionId, canvasId, ct) ?? canvas;
+            return Stale(current, ifVersion);
+        }
+
+        await BroadcastUpdatedAsync(updated, actor, change.Value.Summary, ct);
+        return CanvasResult.Ok(new CanvasOutcome(updated, change.Value.Summary, Created: false));
+    }
+
+    private static CanvasResult<CanvasOutcome> Stale(Canvas canvas, int ifVersion)
+        => CanvasResult.Fail<CanvasOutcome>(new CanvasError(
+            CanvasErrorKind.Stale,
+            $"Refused, nothing changed: {CanvasText.CanvasName(canvas)} is at version {canvas.Version}, not {ifVersion}. "
+            + $"Call fleet_canvas_read to see what changed since you last read, then write again with ifVersion {canvas.Version}.",
+            canvas));
+
+    private static string UnknownDeclaredKind(string kind)
+        => $"No canvas kind \"{kind}\". Call fleet_canvas_kinds to see the kinds you can open: {string.Join(", ", CanvasKindRegistry.Default.Declared.Select(k => k.Kind))}.";
+
     public async Task<CanvasResult<Canvas>> UpdatePageAsync(string sessionId, string canvasId, Func<PageState, PageState?> change, CancellationToken ct = default)
     {
         for (var attempt = 0; attempt < MaxWriteAttempts; attempt++)
@@ -137,8 +237,12 @@ public sealed class CanvasService(
         if (canvas is null)
             return CanvasResult.Fail<string>(NotFound(canvasId));
 
+        // What changed since the agent last looked, taken before this read counts as a look.
+        var since = CanvasKindRegistry.Default.Find(canvas.Kind) is DeclaredCanvasKind && canvas.AgentSeenVersion < canvas.Version
+            ? CanvasText.RenderSince(await canvasRepository.ListRevisionsAsync(canvasId, canvas.AgentSeenVersion))
+            : "";
         await canvasRepository.MarkAgentSeenAsync(sessionId, canvasId, canvas.Version);
-        return CanvasResult.Ok(CanvasText.RenderFull(canvas));
+        return CanvasResult.Ok(CanvasText.RenderFull(canvas) + since);
     }
 
     public async Task<CanvasResult<Canvas>> FocusAsync(string sessionId, string canvasId, CancellationToken ct = default)
