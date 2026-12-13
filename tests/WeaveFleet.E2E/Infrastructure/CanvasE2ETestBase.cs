@@ -108,9 +108,76 @@ public abstract class CanvasE2ETestBase : E2ETestBase
     protected Task ExpectTurnIdleAsync(int timeoutMs = 30_000)
         => new SessionDetailPage(Page).WaitForIdleAsync(timeoutMs);
 
-    // The theme attribute the page's CSS keys on, then two frames so the colours have painted.
-    private async Task SetThemeAsync(string name) => await Page.EvaluateAsync(
-        "async t => { document.documentElement.dataset.theme = t; await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); }", name);
+    // The theme attribute the page's CSS keys on, then until the colours have stopped easing (see SettleAsync).
+    private async Task SetThemeAsync(string name)
+    {
+        await Page.EvaluateAsync("t => { document.documentElement.dataset.theme = t; }", name);
+        await SettleAsync();
+    }
+
+    /// <summary>
+    /// Waits until a screenshot would be the same twice: two frames have painted, no animation or CSS transition that
+    /// ends is still running (colours ease over <c>var(--transition)</c>, menus and sheets slide in; a spinner or pulse
+    /// loops forever and is ignored) and the fonts are loaded.
+    /// </summary>
+    protected async Task SettleAsync()
+    {
+        await Page.WaitForFunctionAsync(
+            "async () => { await document.fonts.ready; await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));"
+            + " return document.getAnimations().every(a => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity); }");
+        // The canvas tab strip scrolls to the open tab on its own timing, and by an amount that depends on it: centre
+        // the open tab in one step, so every run ends alike.
+        await Page.EvaluateAsync(
+            "() => document.querySelectorAll('[role=tablist]').forEach(list => { const t = list.querySelector('[aria-selected=true]');"
+            + " if (!t || list.scrollWidth <= list.clientWidth) return;"
+            + " const want = t.offsetLeft - (list.clientWidth - t.offsetWidth) / 2;"
+            + " list.scrollTo({ left: Math.round(Math.max(0, Math.min(want, list.scrollWidth - list.clientWidth))), behavior: 'instant' }); })");
+        await Page.EvaluateAsync("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))");
+    }
+
+    // What differs from run to run by design (the session's branch name, the temp path of a page's source): masked in
+    // every screenshot, so two runs of the same commit compare equal. Only the picture changes, never the product.
+    private IEnumerable<ILocator> RandomText() =>
+    [
+        Page.GetByTestId("session-branch"),
+        Page.Locator(".page-canvas__source"),
+        // "Answered 10:42 PM"
+        Page.Locator(".page-canvas__choice-time"),
+        // The port an app picks.
+        Page.Locator(".browser-canvas__address"),
+        Page.Locator(".tool-header__detail, .browser-canvas__tail, .browser-canvas__panel-command, .browser-canvas__logs")
+            .Filter(new() { HasTextRegex = new Regex(@"localhost:\d+|listening on \d+|127\.0\.0\.1:\d+") }),
+        Page.Locator(".tool-header__detail").Filter(new() { HasText = "fleet-e2e-canvas" }),
+    ];
+
+    // Shoots until two pictures in a row are byte for byte the same (layout that settles after the animations, such as a
+    // tab strip measuring itself, is still moving otherwise), then saves that one. Gives up after 10 and saves the last.
+    private async Task ScreenshotToAsync(string file)
+    {
+        // The time's text changes its width from run to run, and so would its mask: give it one width.
+        await Page.EvaluateAsync(
+            "() => document.querySelectorAll('.page-canvas__choice-time').forEach(e => { e.style.display = 'inline-block'; e.style.width = '9em'; })");
+        byte[]? previous = null;
+        for (var attempt = 0; attempt < 10; attempt++)
+        {
+            var current = await Page.ScreenshotAsync(new()
+            {
+                Mask = RandomText(),
+                MaskColor = "#808080",
+                Animations = ScreenshotAnimations.Disabled,
+            });
+            if (previous is not null && previous.AsSpan().SequenceEqual(current))
+            {
+                previous = current;
+                break;
+            }
+
+            previous = current;
+            await Page.EvaluateAsync("() => new Promise(r => setTimeout(r, 100))");
+        }
+
+        await File.WriteAllBytesAsync(Path.Combine(ScreensDirectory, file), previous!);
+    }
 
     /// <summary>
     /// Screenshots the page in dark, light and, with <paramref name="phone"/>, at 390 px wide, as
@@ -125,7 +192,7 @@ public abstract class CanvasE2ETestBase : E2ETestBase
         async Task ShootThemeAsync(string name)
         {
             await SetThemeAsync(name);
-            await Page.ScreenshotAsync(new() { Path = Path.Combine(ScreensDirectory, $"{id}-{(name == "light" ? "light" : "dark")}.png") });
+            await ScreenshotToAsync($"{id}-{(name == "light" ? "light" : "dark")}.png");
         }
 
         await ShootThemeAsync("dark");
@@ -141,12 +208,10 @@ public abstract class CanvasE2ETestBase : E2ETestBase
                 await Assertions.Expect(Tabs).ToBeVisibleAsync();
             }
 
-            // The sheet slides in: shoot it once it has stopped moving. Only animations that end count: a spinner or a
-            // pulse loops forever (iterations Infinity), and waiting for it to stop timed out whenever one was on screen.
-            await Page.WaitForFunctionAsync(
-                "() => document.getAnimations().every(a => a.playState !== 'running' || a.effect?.getComputedTiming().iterations === Infinity)");
+            // The sheet slides in: shoot it once it has stopped moving.
+            await SettleAsync();
 
-            await Page.ScreenshotAsync(new() { Path = Path.Combine(ScreensDirectory, $"{id}-phone.png") });
+            await ScreenshotToAsync($"{id}-phone.png");
         }
 
         await SetThemeAsync(theme ?? "dark");
