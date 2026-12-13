@@ -100,16 +100,12 @@ public sealed class AgentBrowserAccess(
         foreach (var item in await canvases.ListAsync(sessionId, ct))
         {
             var canvas = item.Canvas;
-            if (canvas.Kind == CanvasKinds.Browser
-                && BrowserState.Parse(canvas.StateJson).Url is { Length: > 0 } shown
-                && LoopbackUrl.TryParse(shown, out var page))
-            {
-                ports.Add(page.Port);
-            }
-            else if (canvas.Kind == CanvasKinds.Page && PageState.Parse(canvas.StateJson).PageId is { Length: > 0 } pageId)
-            {
-                pages.Add($"/pages/{pageId}/");
-            }
+            if (CanvasKindRegistry.Default.Find(canvas.Kind) is not { } kind)
+                continue;
+            if (kind.PreviewPort(canvas) is { } port)
+                ports.Add(port);
+            else if (kind.FleetPagePath(canvas) is { } path)
+                pages.Add(path);
         }
 
         return new AgentBrowserLimits(settings, ports, fleetOrigin, pages);

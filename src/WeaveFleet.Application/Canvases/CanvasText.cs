@@ -15,25 +15,8 @@ public static class CanvasText
         text.Append(canvas.Kind).Append(' ').Append(canvas.Id).Append(' ').Append(Quote(canvas.Title))
             .Append(" v").Append(canvas.Version);
 
-        if (canvas.Kind == CanvasKinds.Page)
-        {
-            var shown = PageState.Parse(canvas.StateJson);
-            text.Append("\nsource ").Append(shown.Source)
-                .Append("\ncopied ").Append(PageSize(shown.Files, shown.Bytes)).Append(" at ").Append(shown.ShownAt);
-            foreach (var warning in shown.Warnings)
-                text.Append("\nwarning ").Append(warning);
-            return text.ToString();
-        }
-
-        if (canvas.Kind == CanvasKinds.Browser)
-        {
-            var page = BrowserState.Parse(canvas.StateJson);
-            text.Append("\nurl ").Append(page.Url);
-            if (page.AppId is not null)
-                text.Append("\napp ").Append(page.AppId);
-            return text.ToString();
-        }
-
+        if (CanvasKindRegistry.Default.Find(canvas.Kind) is { } kind)
+            text.Append(kind.RenderBody(canvas));
         return text.ToString();
     }
 

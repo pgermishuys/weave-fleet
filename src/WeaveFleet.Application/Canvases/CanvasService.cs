@@ -111,7 +111,7 @@ public sealed class CanvasService(
         for (var attempt = 0; attempt < MaxWriteAttempts; attempt++)
         {
             var existing = await canvasRepository.GetByIdAsync(sessionId, canvasId);
-            if (existing is not { Kind: CanvasKinds.Page })
+            if (existing is not { Kind: CanvasKinds.Page }) // pages only: fleet_page_show
                 return CanvasResult.Fail<Canvas>(CanvasErrorKind.NotFound, $"There's no page canvas {canvasId} in this session.");
             if (change(PageState.Parse(existing.StateJson)) is not { } page)
                 return CanvasResult.Ok(existing);
@@ -277,7 +277,7 @@ public sealed class CanvasService(
     /// <summary>A page was shown, reopened or closed: the session's row in the list hears its pages now.</summary>
     private async Task BroadcastPagesAsync(Canvas canvas, CancellationToken ct)
     {
-        if (canvas.Kind != CanvasKinds.Page)
+        if (CanvasKindRegistry.Default.Find(canvas.Kind) is not { AnnouncesSessionPages: true })
             return;
 
         var pages = (await canvasRepository.SummarizePagesAsync(canvas.SessionId)).GetValueOrDefault(canvas.SessionId);

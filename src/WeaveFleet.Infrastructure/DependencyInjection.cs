@@ -261,6 +261,7 @@ public static class DependencyInjection
         services.AddScoped<DelegationService>();
         services.AddScoped<SmartLinkService>();
         services.AddScoped<ICanvasService, CanvasService>();
+        services.AddSingleton(CanvasKindRegistry.Default);
         services.AddScoped<CanvasBridge>();
         services.AddScoped<SessionMessagesFeature>();
         services.AddSingleton<WeaveFleet.Application.Memory.IMemoryStore, WeaveFleet.Infrastructure.Memory.FileMemoryStore>();

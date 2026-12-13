@@ -76,8 +76,8 @@ public sealed class CanvasBridge(
 
             var canvas = await canvases.GetAsync(sessionId, canvasId, ct);
             var text = read.Value;
-            if (canvas?.Kind == CanvasKinds.Browser
-                && BrowserState.Parse(canvas.StateJson).AppId is { } appId
+            if (canvas is not null
+                && CanvasKindRegistry.Default.Find(canvas.Kind)?.AppId(canvas) is { } appId
                 && await apps.GetAsync(sessionId, appId) is { } app)
             {
                 text += "\n" + BrowserBridge.RenderApp(app, apps.Logs(appId, BrowserLogLines));
