@@ -10,6 +10,9 @@ namespace WeaveFleet.E2E.Infrastructure;
 /// </summary>
 public abstract class CanvasPanelTestBase : CanvasE2ETestBase
 {
+    protected CanvasPanelTestBase(FleetWebApplicationFactory factory, PlaywrightFixture playwright)
+        : base(factory, playwright) { }
+
     protected const string Readme = "README.md";
     protected const string Notes = "docs/notes.md";
     protected const string Code = "src/app.txt";
