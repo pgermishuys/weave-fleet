@@ -1,0 +1,25 @@
+:root { color-scheme: dark light; }
+html, body { margin: 0; background: var(--fleet-bg); color: var(--fleet-text); font: var(--fleet-font-size)/1.5 var(--fleet-font-sans); }
+body { padding: 16px 20px; display: flex; flex-direction: column; gap: 14px; }
+.muted { color: var(--fleet-muted); }
+.plan { display: flex; flex-direction: column; gap: 6px; max-width: 640px; }
+.plan__head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.plan__title { font-weight: 600; font-size: 1.15em; margin: 0; overflow-wrap: anywhere; }
+.pill { font-size: 0.8em; padding: 1px 8px; border-radius: 999px; background: var(--fleet-accent-surface); color: var(--fleet-accent); white-space: nowrap; }
+.pill--version { background: transparent; border: 1px solid var(--fleet-border); color: var(--fleet-muted); margin-left: auto; }
+.step { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border: 1px solid var(--fleet-border); border-radius: var(--fleet-radius); background: var(--fleet-surface); }
+.step--done .step__text { color: var(--fleet-muted); text-decoration: line-through; }
+.step--flash { animation: flash 1.2s ease-out; }
+@keyframes flash { from { background: var(--fleet-accent-surface); } }
+@media (prefers-reduced-motion: reduce) { .step--flash { animation: none; } }
+.step input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--fleet-accent); flex: none; margin: 0; }
+.step__text { flex: 1; min-width: 0; overflow-wrap: anywhere; cursor: text; border-radius: 4px; padding: 0 2px; }
+.step__edit { flex: 1; min-width: 0; font: inherit; color: inherit; background: var(--fleet-bg); border: 1px solid var(--fleet-accent); border-radius: 6px; padding: 2px 6px; }
+.step__who { font-size: 0.8em; color: var(--fleet-muted); }
+.add { display: flex; gap: 8px; }
+.add input { flex: 1; min-width: 0; font: inherit; color: inherit; background: transparent; border: 1px dashed var(--fleet-border); border-radius: var(--fleet-radius); padding: 7px 10px; }
+.add input::placeholder { color: var(--fleet-muted); }
+input:focus-visible, button:focus-visible { outline: 2px solid var(--fleet-accent); outline-offset: 1px; }
+.notice { color: var(--fleet-warning); font-size: 0.9em; }
+.plan__log { display: flex; flex-direction: column; gap: 2px; font-size: 0.85em; color: var(--fleet-muted); max-width: 640px; }
+.plan__log b { color: var(--fleet-text); font-weight: 600; }

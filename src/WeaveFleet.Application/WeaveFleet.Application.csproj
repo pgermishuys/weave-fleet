@@ -21,6 +21,7 @@
     <EmbeddedResource Include="Workflows\BuiltIn\*.yaml" LogicalName="workflows/%(Filename)%(Extension)" />
     <EmbeddedResource Include="FleetTools\fleet-tools.json" LogicalName="fleet-tools.json" />
     <EmbeddedResource Include="Canvases\Packages\plan\*" LogicalName="canvas-packages/plan/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Canvases\Declared\canvas-sdk.js" LogicalName="canvas-packages/_sdk/canvas-sdk.js" />
     <EmbeddedResource Include="..\..\bun\bun.json" LogicalName="bun.json" />
     <EmbeddedResource Include="Walkthroughs\walkthrough.html" LogicalName="walkthrough.html" />
   </ItemGroup>
