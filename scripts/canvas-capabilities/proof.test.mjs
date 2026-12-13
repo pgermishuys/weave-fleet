@@ -96,13 +96,16 @@ test('--compare shows regressions, fixes and checks that are no longer listed', 
 test('the real manifest is well formed: unique ids, known suites, no duplicate checks in a capability', () => {
   const m = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, '../../tests/canvas-capabilities/capabilities.json'), 'utf8'));
   const ids = new Set();
+  // The proof job checks out only the manifest and the script; a file that's absent there isn't a mistake (its checks
+  // show "did not run" if the name is wrong).
+  const fullCheckout = fs.existsSync(path.join(import.meta.dirname, '../../client'));
   for (const c of m.capabilities) {
     assert.ok(!ids.has(c.id), `duplicate id ${c.id}`); ids.add(c.id);
     assert.ok(c.group && c.what && c.setups.length, c.id);
     const keys = new Set();
     for (const k of c.checks) {
       assert.ok(['client', 'dotnet', 'e2e', 'mobile'].includes(k.suite), `${c.id}: suite ${k.suite}`);
-      assert.ok(fs.existsSync(path.join(import.meta.dirname, '../..', k.file)), `${c.id}: no file ${k.file}`);
+      if (fullCheckout) assert.ok(fs.existsSync(path.join(import.meta.dirname, '../..', k.file)), `${c.id}: no file ${k.file}`);
       const key = k.suite + k.file + k.name;
       assert.ok(!keys.has(key), `${c.id}: ${k.name} listed twice`); keys.add(key);
     }
