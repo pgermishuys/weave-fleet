@@ -22,7 +22,41 @@ internal sealed class HeadlessTab : IAsyncDisposable
     /// <summary>The CDP session to send the tab's commands on.</summary>
     public string Session { get; }
 
+    /// <summary>
+    /// How long one try at opening a tab may take. A tab's renderer on a cold browser (first run, empty profile, a
+    /// busy runner) sometimes never answers the tab's first command, and waiting out the full reply timeout on it
+    /// leaves nothing for a second try. A fresh tab almost always answers at once.
+    /// </summary>
+    internal static readonly TimeSpan OpenAttemptTimeout = TimeSpan.FromSeconds(12);
+
+    private const int OpenAttempts = 2;
+
+    /// <summary>
+    /// Opens a tab, and once more in a new tab if the first never answered its set-up commands: a stuck renderer
+    /// is the tab's, not the browser's, so a new tab gets round it without restarting Chrome.
+    /// </summary>
     public static async Task<HeadlessTab> OpenAsync(CdpConnection cdp, int width, int height, CancellationToken ct)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            limit.CancelAfter(OpenAttemptTimeout);
+            try
+            {
+                return await OpenOnceAsync(cdp, width, height, limit.Token);
+            }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested && attempt < OpenAttempts)
+            {
+                // Timed out; the half-open tab was closed on the way out. Try a new one.
+            }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+            {
+                throw new CdpException($"The browser didn't open a tab within {OpenAttemptTimeout.TotalSeconds:0} seconds, twice.");
+            }
+        }
+    }
+
+    private static async Task<HeadlessTab> OpenOnceAsync(CdpConnection cdp, int width, int height, CancellationToken ct)
     {
         string target;
         using (var created = await cdp.SendAsync("Target.createTarget", write => write.WriteString("url", "about:blank"), ct: ct))
