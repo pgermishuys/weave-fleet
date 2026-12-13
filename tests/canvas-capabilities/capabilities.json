@@ -900,7 +900,10 @@
    "what": "An app's tab keeps its Start/Restart/Stop/Output strip after the page navigates (the browser canvas ops setPage/Replace must keep appId)",
    "setups": ["D","N"],
    "checks": [
-    {"suite":"e2e","file":"tests/WeaveFleet.E2E/Tests/CanvasAppTests.cs","name":"WeaveFleet.E2E.Tests.CanvasAppTests.app_keeps_strip_after_navigate_when_the_agent_opens_another_page_in_the_same_tab"}
+    {"suite":"e2e","file":"tests/WeaveFleet.E2E/Tests/CanvasAppTests.cs","name":"WeaveFleet.E2E.Tests.CanvasAppTests.app_keeps_strip_after_navigate_when_the_agent_opens_another_page_in_the_same_tab"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/CanvasServiceTests.cs","name":"WeaveFleet.Application.Tests.Canvases.CanvasServiceTests.OpenAsync_MovingAnAppsTabToAnotherPageOfTheSameApp_KeepsTheAppId"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/CanvasServiceTests.cs","name":"WeaveFleet.Application.Tests.Canvases.CanvasServiceTests.OpenAsync_MovingAnAppsTabToAnotherPort_KeepsTheAppId"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.test.ts","name":"BrowserCanvas > keeps its Stop/Restart strip when the tab shows a deeper page of the app"}
    ]
   },
   {

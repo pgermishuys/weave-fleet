@@ -31,8 +31,8 @@ that named it goes red until the manifest says what now proves that capability.
   - **client** and **mobile**: the describe blocks and the test, joined with ` > `: `useCanvasesStore file tabs > unpinFile > leaves a preview alone`.
   - **dotnet** and **e2e**: the fully qualified name from the TRX: `WeaveFleet.Application.Tests.Canvases.CanvasOpsTests.Open_Page_NeedsAnObject`.
     A `[Theory]` is named by its method; every row has to pass.
-- `"checks": []` is a gap, shown as "no check yet". The proof warns about gaps for now (`--allow-uncovered`); once the
-  unit and E2E pieces of the canvas work have landed, the flag comes off and a gap fails CI.
+- `"checks": []` is a gap, shown as "no check yet", and it fails CI. A new capability lands with its check.
+  `--allow-uncovered` only turns gaps into warnings, for trying the proof locally.
 
 ## Adding a capability or a check
 
