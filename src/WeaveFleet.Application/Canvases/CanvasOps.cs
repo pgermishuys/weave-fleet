@@ -91,6 +91,10 @@ public static class CanvasOps
 
         var page = BrowserState.Parse(target.Value.StateJson);
         var shown = BrowserState.Parse(stateJson);
+        // Moving an app's tab to another page of the same app keeps it tied to the app (its Stop/Restart strip);
+        // an address elsewhere drops the tie.
+        if (page.AppId is null && shown.AppId is not null && SameOrigin(shown.Url, page.Url))
+            page.AppId = shown.AppId;
         IReadOnlyList<CanvasOp> browserOps = shown.Url == page.Url && shown.AppId == page.AppId ? [] : [new SetPageOp(page.Url, page.AppId)];
         return CanvasResult.Ok(browserOps);
     }
@@ -115,6 +119,10 @@ public static class CanvasOps
 
         return kind == CanvasKinds.Browser ? ApplyBrowser(ops) : ApplyPage(ops);
     }
+
+    private static bool SameOrigin(string a, string b)
+        => Uri.TryCreate(a, UriKind.Absolute, out var x) && Uri.TryCreate(b, UriKind.Absolute, out var y)
+            && x.GetLeftPart(UriPartial.Authority).Equals(y.GetLeftPart(UriPartial.Authority), StringComparison.OrdinalIgnoreCase);
 
     private static CanvasResult<CanvasChange> ApplyBrowser(IReadOnlyList<CanvasOp> ops)
     {
