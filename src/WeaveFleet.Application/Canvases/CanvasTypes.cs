@@ -14,7 +14,7 @@ public static class CanvasKinds
     /// </summary>
     public const string Page = "page";
 
-    public static bool IsKnown(string kind) => kind is Browser or Page;
+    public static bool IsKnown(string kind) => CanvasKindRegistry.Default.IsKnown(kind);
 }
 
 public static class CanvasLimits
