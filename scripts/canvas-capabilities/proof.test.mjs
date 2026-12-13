@@ -36,12 +36,22 @@ test('fails on a failing check, a check that did not run and a skipped one', () 
   for (const [files, why] of [
     [{ 'v.json': vitest([['ok', 'failed']]) }, 'failed'],
     [{ 'v.json': vitest([['other', 'passed']]) }, 'did not run'],
-    [{ 'v.json': vitest([['ok', 'skipped']]) }, 'skipped'],
   ]) {
     const r = run([cap('a', [client('A > ok')])], files);
     assert.equal(r.code, 1, why);
     assert.equal(r.proof.capabilities[0].status, 'fail', why);
   }
+});
+
+test('a skipped check shows as skipped, never proven: it fails, or only warns under --allow-uncovered', () => {
+  const files = { 'v.json': vitest([['ok', 'skipped']]) };
+  const strict = run([cap('a', [client('A > ok')])], files);
+  assert.equal(strict.code, 1);
+  assert.equal(strict.proof.capabilities[0].status, 'skipped');
+  const lenient = run([cap('a', [client('A > ok')])], files, ['--allow-uncovered']);
+  assert.equal(lenient.code, 0, lenient.out);
+  assert.equal(lenient.proof.capabilities[0].status, 'skipped');
+  assert.equal(lenient.proof.summary.passing, 0);
 });
 
 test('a check in another file with the same name is not this check', () => {
