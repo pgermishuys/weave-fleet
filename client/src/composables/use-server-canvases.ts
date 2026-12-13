@@ -110,16 +110,21 @@ export function useServerCanvases(sessionId: MaybeRefOrGetter<string | null | un
 
   // Labs → Canvas kinds: the kinds the server declares join the registry while it's on, and the session's canvases load again to
   // show their tabs. Off, nothing is asked, and the tabs go before their kinds do.
+  let declaredOn = false;
   watch(
     () => preferences.get(CANVAS_KINDS_PREFERENCE_KEY, "false") === "true",
     async (on) => {
       const id = toValue(sessionId);
       if (on) {
+        declaredOn = true;
         contributeDeclaredKinds(await loadDeclaredKinds());
         if (id) void load(id);
         return;
       }
 
+      // Never on, nothing to take away: no request.
+      if (!declaredOn) return;
+      declaredOn = false;
       forgetDeclaredKinds();
       if (id) {
         try {

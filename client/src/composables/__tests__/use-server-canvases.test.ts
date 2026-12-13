@@ -3,6 +3,8 @@ import { createPinia, setActivePinia } from "pinia";
 import { shallowRef } from "vue";
 import type { DomainEvent } from "@/lib/domain-events";
 import type { ServerCanvasSnapshot } from "@/lib/server-canvas";
+import { contributeDeclaredKinds } from "@/lib/canvas-registry";
+import { usePreferencesStore } from "@/stores/preferences";
 import { useAppRunsStore } from "@/stores/app-runs";
 import { serverCanvasTabId, useCanvasesStore } from "@/stores/canvases";
 import { flushAll, mountComposable } from "./test-utils";
@@ -26,6 +28,13 @@ vi.mock("@/composables/use-weave-socket", () => ({
     reconnectCallbacks.push(callback);
     return () => reconnectCallbacks.splice(reconnectCallbacks.indexOf(callback), 1);
   },
+}));
+
+const { loadDeclaredKindsMock } = vi.hoisted(() => ({ loadDeclaredKindsMock: vi.fn() }));
+
+vi.mock("@/lib/declared-canvas", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/declared-canvas")>()),
+  loadDeclaredKinds: loadDeclaredKindsMock,
 }));
 
 let onEvent: ((event: DomainEvent) => void) | null = null;
@@ -60,6 +69,7 @@ describe("useServerCanvases", () => {
   beforeEach(() => {
     setActivePinia(createPinia());
     apiFetchMock.mockReset();
+    loadDeclaredKindsMock.mockReset();
     subscribeV2Mock.mockReset();
     reconnectCallbacks.length = 0;
     onEvent = null;
@@ -107,6 +117,33 @@ describe("useServerCanvases", () => {
       [serverCanvasTabId("cv_new"), 1],
     ]);
     wrapper.unmount();
+  });
+
+  it("asks for declared kinds only with Canvas kinds on, and shows a Plan tab once they're known", async () => {
+    const plan: ServerCanvasSnapshot = { canvasId: "cv_p", kind: "plan", title: "Ship it", version: 1, state: { title: "Ship it", steps: [] } };
+    apiFetchMock.mockImplementation(() => Promise.resolve(jsonResponse([plan])));
+    loadDeclaredKindsMock.mockResolvedValue([{ id: "plan", title: "Plan", icon: "list-checks", description: "d" }]);
+    const { useServerCanvases } = await import("@/composables/use-server-canvases");
+
+    // Off: no request for kinds, and a canvas of a kind nobody here declared has no tab.
+    const off = await mountComposable(() => useServerCanvases(shallowRef("s-off")));
+    expect(loadDeclaredKindsMock).not.toHaveBeenCalled();
+    expect(serverTabs("s-off")).toHaveLength(0);
+    off.wrapper.unmount();
+
+    // On: the kinds are asked for, and the session's canvases load again to show the Plan.
+    usePreferencesStore().preferences = { CanvasKinds: "true" };
+    const on = await mountComposable(() => useServerCanvases(shallowRef("s-on")));
+    await flushAll();
+    expect(loadDeclaredKindsMock).toHaveBeenCalledTimes(1);
+    expect(serverTabs("s-on").map((canvas) => canvas.kind)).toEqual(["plan"]);
+
+    // Switched off again: the Plan tab goes before its kind does.
+    usePreferencesStore().preferences = {};
+    await flushAll();
+    expect(serverTabs("s-on")).toHaveLength(0);
+    on.wrapper.unmount();
+    contributeDeclaredKinds([]);
   });
 
   it("ignores canvases of a retired kind, from the list and from live events", async () => {
