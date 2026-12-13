@@ -15,6 +15,9 @@ public sealed class CanvasPanelTests : CanvasPanelTestBase,
     public CanvasPanelTests(FleetWebApplicationFactory factory, PlaywrightFixture playwright)
         : base(factory, playwright) { }
 
+    private static readonly string[] Pickable = ["Context", "Progress", "Turns", "Agents"];
+    private static readonly string[] Launchable = [.. Pickable, "Browser…"];
+
     [Fact]
     public async Task host_default_a_session_starts_with_Changes_and_Files_and_Changes_active()
     {
@@ -121,7 +124,7 @@ public sealed class CanvasPanelTests : CanvasPanelTestBase,
             await StartSessionWithPanelAsync("launch-empty-panel");
 
             await Wait(Page.GetByTestId("canvas-launcher"));
-            foreach (var label in new[] { "Context", "Progress", "Turns", "Agents", "Browser…" })
+            foreach (var label in Launchable)
                 await Assertions.Expect(Page.GetByTestId("canvas-launcher").GetByRole(AriaRole.Button, new() { Name = label })).ToBeVisibleAsync();
 
             await ShootAsync("launch-empty-panel", phone: false);
@@ -137,12 +140,12 @@ public sealed class CanvasPanelTests : CanvasPanelTestBase,
 
             await PickerOpener.ClickAsync();
             await Wait(Page.GetByText("Built in", new() { Exact = true }));
-            foreach (var label in new[] { "Context", "Progress", "Turns", "Agents", "Browser…" })
+            foreach (var label in Launchable)
                 await Assertions.Expect(Page.GetByRole(AriaRole.Menuitem, new() { Name = label })).ToBeVisibleAsync();
             await ShootAsync("launch-plus", phone: false);
             await Page.Keyboard.PressAsync("Escape");
 
-            foreach (var label in new[] { "Context", "Progress", "Turns", "Agents" })
+            foreach (var label in Pickable)
             {
                 await OpenFromPickerAsync(label);
                 await Assertions.Expect(Tab(label)).ToHaveAttributeAsync("aria-selected", "true");
@@ -179,6 +182,6 @@ public sealed class CanvasPanelTests : CanvasPanelTestBase,
         await Wait(Tab(label));
     }
 
-    private Task WaitWiderThanAsync(double width)
-        => Page.WaitForFunctionAsync("min => document.querySelector('.canvas-host').getBoundingClientRect().width > min", width);
+    private async Task WaitWiderThanAsync(double width)
+        => await Page.WaitForFunctionAsync("min => document.querySelector('.canvas-host').getBoundingClientRect().width > min", width);
 }

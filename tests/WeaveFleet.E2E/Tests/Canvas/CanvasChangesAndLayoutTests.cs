@@ -127,6 +127,6 @@ public sealed class CanvasChangesAndLayoutTests : CanvasPanelTestBase,
         });
     }
 
-    private Task WaitWiderThanAsync(double width)
-        => Page.WaitForFunctionAsync("min => document.querySelector('aside.right-panel').getBoundingClientRect().width > min", width, new() { PollingInterval = 100 });
+    private async Task WaitWiderThanAsync(double width)
+        => await Page.WaitForFunctionAsync("min => document.querySelector('aside.right-panel').getBoundingClientRect().width > min", width, new() { PollingInterval = 100 });
 }
