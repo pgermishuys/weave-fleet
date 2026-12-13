@@ -814,8 +814,9 @@
    "setups": ["N","MM"],
    "checks": [
     {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.test.ts","name":"BrowserCanvas of a session on another machine > says the app opens on its machine and links there, instead of a frame that can't load"},
-    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.test.ts","name":"BrowserCanvas of a session on another machine > says plainly that a machine without the web app can't open its previews from here"}
-   ]
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.test.ts","name":"BrowserCanvas of a session on another machine > says plainly that a machine without the web app can't open its previews from here"},
+      {"suite":"e2e","file":"tests/WeaveFleet.E2E/Tests/CanvasMultiMachineTests.cs","name":"WeaveFleet.E2E.Tests.CanvasMultiMachineTests.br_elsewhere_says_the_app_runs_on_the_other_machine"}
+    ]
   },
   {
    "id": "br-reconnect",
@@ -1457,8 +1458,9 @@
     {"suite":"client","file":"client/src/composables/__tests__/session-calls-machine.test.ts","name":"session calls go to the session's machine > 'reads the agent\\'s browser' on the live machine when none is provided"},
     {"suite":"client","file":"client/src/composables/__tests__/session-calls-machine.test.ts","name":"session calls go to the session's machine > 'reads the session\\'s canvases' at home as before: same origin, its cookie, and the CSRF token on changes"},
     {"suite":"client","file":"client/src/composables/__tests__/session-calls-machine.test.ts","name":"session calls go to the session's machine > 'reads the agent\\'s browser' at home as before: same origin, its cookie, and the CSRF token on changes"},
-    {"suite":"client","file":"client/src/components/layout/__tests__/MachineScope.test.ts","name":"MachineScope > makes what's inside ask its machine, and rebuilds it when the machine changes"}
-   ]
+    {"suite":"client","file":"client/src/components/layout/__tests__/MachineScope.test.ts","name":"MachineScope > makes what's inside ask its machine, and rebuilds it when the machine changes"},
+      {"suite":"e2e","file":"tests/WeaveFleet.E2E/Tests/CanvasMultiMachineTests.cs","name":"WeaveFleet.E2E.Tests.CanvasMultiMachineTests.mm_routing_sends_every_canvas_request_and_hub_subscription_of_the_session_to_its_machine"}
+    ]
   },
   {
    "id": "ph-canvas-segment",
@@ -1582,6 +1584,24 @@
     {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.mods.test.ts","name":"CanvasHost tabs > closing a pane's tab with its × drops the pane's view"},
     {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.mods.test.ts","name":"CanvasHost tabs > redrawing a pane with an update keeps the tab where the user is"},
     {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.mods.test.ts","name":"CanvasHost tabs > two mods with the same pane id draw their own pane in their own tab"}
+   ]
+  },
+  {
+   "id": "mm-page",
+   "group": "Layout and machines",
+   "what": "page tab of a session on another machine frames that machine's /pages/{id}/ and renders",
+   "setups": ["MM"],
+   "checks": [
+    {"suite":"e2e","file":"tests/WeaveFleet.E2E/Tests/CanvasMultiMachineTests.cs","name":"WeaveFleet.E2E.Tests.CanvasMultiMachineTests.mm_page_frames_the_page_on_the_machine_the_session_lives_on_and_it_renders"}
+   ]
+  },
+  {
+   "id": "mm-events",
+   "group": "Layout and machines",
+   "what": "canvas.updated on another machine reaches the tab live",
+   "setups": ["MM"],
+   "checks": [
+    {"suite":"e2e","file":"tests/WeaveFleet.E2E/Tests/CanvasMultiMachineTests.cs","name":"WeaveFleet.E2E.Tests.CanvasMultiMachineTests.mm_events_a_canvas_updated_on_the_other_machine_reaches_the_tab_live"}
    ]
   }
  ]
