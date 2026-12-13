@@ -180,6 +180,10 @@ internal sealed record ErrorResponse(string Error);
 // Canvases
 [JsonSerializable(typeof(CanvasResponse))]
 [JsonSerializable(typeof(List<CanvasResponse>))]
+[JsonSerializable(typeof(CanvasKindResponse))]
+[JsonSerializable(typeof(List<CanvasKindResponse>))]
+[JsonSerializable(typeof(CanvasPatchRequest))]
+[JsonSerializable(typeof(CanvasConflictResponse))]
 [JsonSerializable(typeof(CanvasBridgeRequest))]
 [JsonSerializable(typeof(WalkthroughBridgeRequest))]
 [JsonSerializable(typeof(SessionMessageBridgeRequest))]

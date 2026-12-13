@@ -1,0 +1,57 @@
+{
+  "id": "plan",
+  "version": 1,
+  "title": "Plan",
+  "icon": "list-checks",
+  "description": "A checklist you and the user both edit: the steps of a piece of work, each ticked off as it's done. Open one when the work has several steps the user may want to follow, reorder or tick off. The user's edits come back to you when you read it. Opening a plan with the same title again returns the plan that's open.",
+  "input": {
+    "type": "object",
+    "properties": {
+      "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+      "steps": {
+        "type": "array",
+        "maxItems": 100,
+        "items": {
+          "type": "object",
+          "properties": {
+            "text": { "type": "string", "minLength": 1, "maxLength": 500 },
+            "owner": { "type": "string", "maxLength": 60 },
+            "done": { "type": "boolean" }
+          },
+          "required": ["text"],
+          "additionalProperties": false
+        }
+      }
+    },
+    "required": ["title", "steps"],
+    "additionalProperties": false
+  },
+  "key": "/title",
+  "state": {
+    "schema": {
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "steps": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "type": "object",
+            "properties": {
+              "text": { "type": "string", "minLength": 1, "maxLength": 500 },
+              "owner": { "type": "string", "maxLength": 60 },
+              "done": { "type": "boolean", "default": false }
+            },
+            "required": ["text", "done"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["title", "steps"],
+      "additionalProperties": false
+    },
+    "initial": { "title": "", "steps": [] },
+    "maxBytes": 65536
+  },
+  "view": { "frame": "./index.html" }
+}

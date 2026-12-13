@@ -17,25 +17,28 @@ public sealed partial class FleetToolCatalogPluginTests
     /// <summary>Every string literal in the plugin, in order, as the strings they are.</summary>
     private static readonly List<string> Literals = [.. StringLiteral().Matches(Plugin).Select(match => JsonSerializer.Deserialize<string>(match.Value)!)];
 
+    /// <summary>The catalog without the tools OpenCode 1 doesn't get: canvas kinds are for OpenCode 2 and the MCP harnesses.</summary>
+    private static readonly List<FleetToolDefinition> Catalog = [.. FleetToolCatalog.All.Where(tool => tool.Requires != FleetToolSwitches.CanvasKindsSwitch)];
+
     [Fact]
     public void The_catalog_has_every_tool_the_plugin_has_and_no_other()
     {
         var plugin = ToolName().Matches(Plugin).Select(match => match.Groups[1].Value).ToList();
 
-        FleetToolCatalog.All.Select(tool => tool.Name).ShouldBe(plugin);
+        Catalog.Select(tool => tool.Name).ShouldBe(plugin);
     }
 
     [Fact]
     public void Each_tool_is_described_as_the_plugin_describes_it()
     {
-        foreach (var tool in FleetToolCatalog.All)
+        foreach (var tool in Catalog)
             IsWritten(tool.Description).ShouldBeTrue($"{tool.Name}'s description isn't the plugin's.");
     }
 
     [Fact]
     public void Each_tools_input_is_the_plugins()
     {
-        foreach (var tool in FleetToolCatalog.All)
+        foreach (var tool in Catalog)
         {
             tool.InputSchema.GetProperty("type").GetString().ShouldBe("object");
             var properties = tool.InputSchema.GetProperty("properties").EnumerateObject().ToList();
@@ -59,7 +62,7 @@ public sealed partial class FleetToolCatalogPluginTests
     [Fact]
     public void The_switchable_tools_are_the_ones_the_plugin_adds_only_with_their_switch()
     {
-        FleetToolCatalog.All.Where(tool => tool.Requires is not null).Select(tool => (tool.Name, tool.Requires)).ShouldBe(
+        Catalog.Where(tool => tool.Requires is not null).Select(tool => (tool.Name, tool.Requires)).ShouldBe(
         [
             ("fleet_walkthrough_show", "walkthrough"),
             ("fleet_browser_read", "browser"),
@@ -81,7 +84,7 @@ public sealed partial class FleetToolCatalogPluginTests
     [Fact]
     public void Each_input_a_switch_adds_is_the_plugins_too()
     {
-        var switched = FleetToolCatalog.All
+        var switched = Catalog
             .Where(tool => tool.SwitchedProperties.ValueKind == System.Text.Json.JsonValueKind.Object)
             .SelectMany(tool => tool.SwitchedProperties.EnumerateObject().SelectMany(group =>
                 group.Value.EnumerateObject().Select(property => (Tool: tool.Name, Switch: group.Name, property.Name, property.Value))))

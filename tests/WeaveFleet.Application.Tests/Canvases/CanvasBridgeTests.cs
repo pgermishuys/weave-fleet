@@ -29,7 +29,7 @@ public sealed class CanvasBridgeTests
         _runs.AddSession(SessionId);
         _callers.Add(Token, OpenCodeSessionId, new HarnessCanvasCaller(SessionId, Owner));
         _canvases = new CanvasService(_repository, _broadcaster, _user);
-        _bridge = new CanvasBridge([_callers], _user, _canvases, new AppRunService(_apps, _runs, new InMemorySessionRepository(), _user));
+        _bridge = new CanvasBridge([_callers], _user, _canvases, new AppRunService(_apps, _runs, new InMemorySessionRepository(), _user), new CanvasKindsFeature(new InMemoryUserPreferenceRepository()));
     }
 
     private async Task<Canvas> OpenShopAsync(string title = "Shop")
@@ -64,7 +64,7 @@ public sealed class CanvasBridgeTests
         var otherHarness = new FakeCallers();
         otherHarness.Add("token-2", "v2-1", new HarnessCanvasCaller("ses-2", "other-owner"));
         _repository.AddSession("ses-2");
-        var bridge = new CanvasBridge([_callers, otherHarness], _user, _canvases, new AppRunService(_apps, _runs, new InMemorySessionRepository(), _user));
+        var bridge = new CanvasBridge([_callers, otherHarness], _user, _canvases, new AppRunService(_apps, _runs, new InMemorySessionRepository(), _user), new CanvasKindsFeature(new InMemoryUserPreferenceRepository()));
         await OpenShopAsync();
         using (_user.Begin("other-owner"))
             (await _canvases.OpenAsync("ses-2", CanvasKinds.Browser, "Theirs", JsonNode.Parse("""{ "url": "http://localhost:3000/" }"""))).IsSuccess.ShouldBeTrue();

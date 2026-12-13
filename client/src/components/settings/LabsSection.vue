@@ -7,6 +7,7 @@ import SettingSwitch from "@/components/settings/SettingSwitch.vue";
 import { usePreferenceSwitch } from "@/composables/use-preference-switch";
 import { useSettingsNav } from "@/composables/use-settings-nav";
 import { useWorkflowsFeature } from "@/composables/use-workflows-feature";
+import { CANVAS_KINDS_PREFERENCE_KEY } from "@/lib/canvas-kinds";
 import { CONTEXT_BREAKDOWN_PREFERENCE_KEY } from "@/lib/context-breakdown";
 import { JOBS_PREFERENCE_KEY } from "@/lib/jobs";
 import { MEMORY_PREFERENCE_KEY, MEMORY_SEARCH_PREFERENCE_KEY } from "@/lib/agent-memory";
@@ -25,6 +26,7 @@ preferencesStore.ensureLoaded();
 const liveMachines = usePreferenceSwitch(LIVE_MACHINES_PREFERENCE_KEY);
 const jobs = usePreferenceSwitch(JOBS_PREFERENCE_KEY);
 const contextBreakdown = usePreferenceSwitch(CONTEXT_BREAKDOWN_PREFERENCE_KEY);
+const canvasKinds = usePreferenceSwitch(CANVAS_KINDS_PREFERENCE_KEY);
 const terminalSessions = usePreferenceSwitch(TERMINAL_SESSIONS_PREFERENCE_KEY);
 const missionControl = usePreferenceSwitch(MISSION_CONTROL_PREFERENCE_KEY);
 const memorySearch = usePreferenceSwitch(MEMORY_SEARCH_PREFERENCE_KEY);
@@ -123,6 +125,30 @@ function openRoute(path: string): void {
             aria-label="Enable what fills the context"
             data-testid="context-breakdown-switch"
             @click="contextBreakdown.toggle"
+          />
+        </template>
+      </SettingRow>
+
+      <SettingRow
+        id="canvas-kinds"
+        title="Canvas kinds"
+        summary="The agent can open a Plan beside the chat that you tick off and edit together."
+        :adds="addsWhenOn(canvasKinds.enabled.value, 'Three tools for the agent: list kinds, open a canvas, write to it')"
+        no-open
+      >
+        <template #more>
+          Gives the agent fleet_canvas_kinds, fleet_canvas_open and fleet_canvas_write. A Plan is a checklist you and the
+          agent both change; when the agent reads it again it hears what you changed. Takes effect on the agent's next
+          session or restart of its server. Off: nothing is added and nothing is fetched.
+        </template>
+        <template #control>
+          <SettingSwitch
+            :checked="canvasKinds.enabled.value"
+            :saving="canvasKinds.saving.value"
+            :disabled="preferencesStore.isLoading || canvasKinds.saving.value"
+            aria-label="Enable canvas kinds"
+            data-testid="canvas-kinds-switch"
+            @click="canvasKinds.toggle"
           />
         </template>
       </SettingRow>

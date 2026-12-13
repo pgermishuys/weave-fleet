@@ -47,6 +47,19 @@ public static class CanvasBridgeEndpoints
             => ToResult(await bridge.FocusAsync(BridgeToken(http), request.HarnessSessionId, request.CanvasId, ct)))
             .WithName("CanvasBridgeFocus");
 
+        // Labs → Canvas kinds: the three tools below answer only while it's on.
+        group.MapPost("/kinds", async (CanvasBridgeRequest request, HttpContext http, CanvasBridge bridge, CancellationToken ct)
+            => ToResult(await bridge.KindsAsync(BridgeToken(http), request.HarnessSessionId, ct)))
+            .WithName("CanvasBridgeKinds");
+
+        group.MapPost("/open", async (CanvasBridgeRequest request, HttpContext http, CanvasBridge bridge, CancellationToken ct)
+            => ToResult(await bridge.OpenAsync(BridgeToken(http), request.HarnessSessionId, request.Kind, ToNode(request.Input), request.Title, ct)))
+            .WithName("CanvasBridgeOpen");
+
+        group.MapPost("/write", async (CanvasBridgeRequest request, HttpContext http, CanvasBridge bridge, CancellationToken ct)
+            => ToResult(await bridge.WriteAsync(BridgeToken(http), request.HarnessSessionId, request.CanvasId, ToNode(request.Patch), request.IfVersion, ct)))
+            .WithName("CanvasBridgeWrite");
+
         group.MapPost("/app-start", async (CanvasBridgeRequest request, HttpContext http, BrowserBridge bridge, CancellationToken ct)
             => ToResult(await bridge.AppStartAsync(BridgeToken(http), request.HarnessSessionId, request.Command, request.Title, ct)))
             .WithName("CanvasBridgeAppStart");
@@ -194,11 +207,16 @@ public static class CanvasBridgeEndpoints
         return result.Error.Kind switch
         {
             CanvasErrorKind.NotFound => Results.NotFound(error),
-            CanvasErrorKind.Refused => Results.Conflict(error),
+            CanvasErrorKind.Refused or CanvasErrorKind.Stale => Results.Conflict(error),
             CanvasErrorKind.TooLarge => Results.Json(error, ApiJsonContext.Default.ErrorResponse, statusCode: StatusCodes.Status413PayloadTooLarge),
             _ => Results.UnprocessableEntity(error),
         };
     }
+
+    private static System.Text.Json.Nodes.JsonNode? ToNode(System.Text.Json.JsonElement? element)
+        => element is { ValueKind: not (System.Text.Json.JsonValueKind.Undefined or System.Text.Json.JsonValueKind.Null) } value
+            ? System.Text.Json.Nodes.JsonNode.Parse(value.GetRawText())
+            : null;
 
     private static async ValueTask<object?> LoopbackOnlyAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
         => IsLoopback(context.HttpContext.Connection.RemoteIpAddress) ? await next(context) : UnknownCaller();

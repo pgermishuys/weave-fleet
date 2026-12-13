@@ -9,6 +9,7 @@ public static class CanvasOpNames
 {
     public const string SetPage = "setPage";
     public const string ShowPage = "showPage";
+    public const string Patch = "patch";
 }
 
 /// <summary>
@@ -29,6 +30,12 @@ public sealed record SetPageOp(string Url, string? AppId) : CanvasOp
 public sealed record ShowPageOp(PageState Page) : CanvasOp
 {
     public override string Name => CanvasOpNames.ShowPage;
+}
+
+/// <summary>A declared kind's change: a JSON Patch (RFC 6902) over its state, applied whole or not at all.</summary>
+public sealed record PatchOp(System.Text.Json.Nodes.JsonArray Patch) : CanvasOp
+{
+    public override string Name => CanvasOpNames.Patch;
 }
 
 /// <summary>
@@ -99,7 +106,7 @@ public static class CanvasOps
                 return CanvasResult.Fail<CanvasChange>(CanvasErrorKind.Invalid, $"{op.Name} doesn't apply to a {kind} canvas.");
         }
 
-        return canvasKind.Apply(ops);
+        return canvasKind.Apply(stateJson, ops);
     }
 
     /// <summary>Serializes applied ops for <c>canvas_revisions.ops_json</c>.</summary>
@@ -118,6 +125,10 @@ public static class CanvasOps
                     case SetPageOp page:
                         writer.WriteString("url", page.Url);
                         WriteOptional(writer, "appId", page.AppId);
+                        break;
+                    case PatchOp patch:
+                        writer.WritePropertyName("patch");
+                        patch.Patch.WriteTo(writer);
                         break;
                     case ShowPageOp show:
                         writer.WriteString("pageId", show.Page.PageId);

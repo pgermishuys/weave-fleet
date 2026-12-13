@@ -288,7 +288,10 @@ public sealed partial class OpenCode2FleetFilesTests : IDisposable
         // OpenCode 2 drives the agent's browser through its own browser plugin (Fleet is its attachment), so only
         // OpenCode's plugin has Fleet's tools for it.
         string[] openCodeOnly = ["fleet_browser_act", "fleet_browser_read"];
-        ToolNames(v1).ShouldBe([.. ToolNames(Plugin()).Concat(openCodeOnly).Order(StringComparer.Ordinal)]);
+        // Canvas kinds (Labs) are for OpenCode 2 and the MCP harnesses; OpenCode 1 doesn't get them.
+        string[] openCodeTwoOnly = ["fleet_canvas_kinds", "fleet_canvas_open", "fleet_canvas_write"];
+        ToolNames(v1).ShouldBe([.. ToolNames(Plugin()).Except(openCodeTwoOnly).Concat(openCodeOnly).Order(StringComparer.Ordinal)]);
+        openCodeTwoOnly.ShouldBeSubsetOf(ToolNames(Plugin()));
         ToolNames(Plugin()).ShouldContain("fleet_message");
         ToolNames(Plugin()).ShouldContain("fleet_memory_save");
     }

@@ -80,6 +80,60 @@ public static class CanvasEndpoints
         .Produces(404)
         .WithName("FocusSessionCanvas");
 
+        // PATCH /api/sessions/{id}/canvases/{canvasId}/state — the user changes a declared canvas (ticks a Plan step). A write
+        // against a version the canvas has left changes nothing and answers 409 with the canvas as it is.
+        group.MapMethods("/{id}/canvases/{canvasId}/state", ["PATCH"], async (
+            string id,
+            string canvasId,
+            CanvasPatchRequest request,
+            HttpContext http,
+            SessionService sessionService,
+            ICanvasService canvasService,
+            CanvasKindsFeature kinds,
+            CancellationToken ct) =>
+        {
+            if (!await kinds.IsEnabledAsync())
+                return Results.NotFound(new ErrorResponse(CanvasKindsFeature.TurnedOffMessage));
+            if (http.IsAgentRequest())
+                return Results.Json(new ErrorResponse("Only the user edits a canvas this way."), ApiJsonContext.Default.ErrorResponse, statusCode: StatusCodes.Status403Forbidden);
+
+            var session = await sessionService.GetSessionAsync(id);
+            if (session.IsFailure)
+                return session.Error.ToSessionApiResult();
+
+            var written = await canvasService.WriteAsync(
+                id, canvasId, System.Text.Json.Nodes.JsonNode.Parse(request.Patch.GetRawText()), request.IfVersion, CanvasActor.User, ct);
+            if (written.IsSuccess)
+                return Results.Ok(ToResponse(written.Value.Canvas));
+
+            var error = written.Error;
+            if (error.Kind == CanvasErrorKind.Stale && error.Current is { } current)
+            {
+                using var state = JsonDocument.Parse(current.StateJson);
+                return Results.Json(
+                    new CanvasConflictResponse(error.Message, current.Id, current.Version, state.RootElement.Clone()),
+                    ApiJsonContext.Default.CanvasConflictResponse,
+                    statusCode: StatusCodes.Status409Conflict);
+            }
+
+            return error.Kind == CanvasErrorKind.NotFound
+                ? Results.NotFound(new ErrorResponse(error.Message))
+                : Results.UnprocessableEntity(new ErrorResponse(error.Message));
+        })
+        .Produces<CanvasResponse>(200)
+        .Produces<CanvasConflictResponse>(409)
+        .Produces(404)
+        .WithName("PatchSessionCanvasState");
+
+        // GET /api/canvas-kinds — the kinds packages declare. Empty while Labs → Canvas kinds is off.
+        app.MapGet("/api/canvas-kinds", async (CanvasKindsFeature kinds, CanvasKindRegistry registry) =>
+            Results.Ok(!await kinds.IsEnabledAsync()
+                ? []
+                : registry.Declared.Select(kind => new CanvasKindResponse(
+                    kind.Package.Id, kind.Package.Version, kind.Package.Title, kind.Package.Icon, kind.Package.Description)).ToList()))
+        .Produces<List<CanvasKindResponse>>(200)
+        .WithName("GetCanvasKinds");
+
         // POST /api/sessions/{id}/page-choices/{callId}/send — the user sends the pick they made on a waiting page, from
         // Fleet's bar under it. POST …/skip ends the wait without one. Only the user: an agent can't answer its own page.
         group.MapPost("/{id}/page-choices/{callId}/send", (string id, string callId, PageChoiceSendRequest request, HttpContext http, SessionService sessionService, PageChoices choices)

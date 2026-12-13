@@ -46,7 +46,7 @@ public sealed class CanvasEndpointTests : IClassFixture<CanvasEndpointTests.Serv
         using var scope = _factory.Services.CreateScope();
         using var connection = scope.ServiceProvider.GetRequiredService<IDbConnectionFactory>().CreateConnection();
 
-        await connection.ExecuteAsync("DELETE FROM canvas_revisions; DELETE FROM canvases;");
+        await connection.ExecuteAsync("DELETE FROM canvas_revisions; DELETE FROM canvases; DELETE FROM user_preferences WHERE key = 'CanvasKinds';");
 
         await InsertCanvasAsync(connection, "cv_diagram", "sess-diagram", "test-user", "diagram", "Session event flow", DiagramState, version: 2, createdAt: "2026-09-12T10:00:00.0000000Z");
         await InsertCanvasAsync(connection, "cv_shop", "sess-mine", "test-user", "browser", "Shop", ShopState, version: 2, createdAt: "2026-09-12T10:00:00.0000000Z");
@@ -162,6 +162,121 @@ public sealed class CanvasEndpointTests : IClassFixture<CanvasEndpointTests.Serv
         using var connection = scope.ServiceProvider.GetRequiredService<IDbConnectionFactory>().CreateConnection();
         var closedAt = await connection.ExecuteScalarAsync<string?>("SELECT closed_at FROM canvases WHERE id = 'cv_other'");
         closedAt.ShouldBeNull();
+    }
+
+    // ── Declared kinds (Labs → Canvas kinds) ───────────────────────────────────
+
+    private const string PlanState = """{"title":"Ship it","steps":[{"text":"Write","done":false},{"text":"Test","done":false}]}""";
+    private const string TickFirst = """[{"op":"replace","path":"/steps/0/done","value":true}]""";
+
+    private async Task SeedPlanAsync()
+    {
+        using var scope = _factory.Services.CreateScope();
+        using var connection = scope.ServiceProvider.GetRequiredService<IDbConnectionFactory>().CreateConnection();
+        await InsertCanvasAsync(connection, "cv_plan", "sess-mine", "test-user", "plan", "Ship it", PlanState, version: 3, createdAt: "2026-09-12T10:10:00.0000000Z");
+    }
+
+    private async Task TurnOnAsync()
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Put, "/api/preferences/CanvasKinds") { Content = JsonContent.Create(new { value = "true" }) };
+        request.Headers.Add("X-CSRF-Token", _csrfToken);
+        (await _client!.SendAsync(request)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+    }
+
+    private async Task<HttpResponseMessage> PatchStateAsync(string canvasId, string patch, int ifVersion)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Patch, $"/api/sessions/sess-mine/canvases/{canvasId}/state")
+        {
+            Content = new StringContent($$"""{"patch":{{patch}},"ifVersion":{{ifVersion}}}""", System.Text.Encoding.UTF8, "application/json"),
+        };
+        request.Headers.Add("X-CSRF-Token", _csrfToken);
+        return await _client!.SendAsync(request);
+    }
+
+    [Fact]
+    public async Task With_Canvas_kinds_off_the_kind_list_is_empty_and_a_user_write_is_not_found()
+    {
+        await SeedPlanAsync();
+
+        (await _client!.GetStringAsync("/api/canvas-kinds")).ShouldBe("[]");
+        (await PatchStateAsync("cv_plan", TickFirst, 3)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task The_kind_list_has_each_declared_kind_with_Canvas_kinds_on()
+    {
+        await TurnOnAsync();
+
+        var kinds = await _client!.GetFromJsonAsync<JsonElement>("/api/canvas-kinds", JsonSerializerOptions.Web);
+
+        kinds.GetArrayLength().ShouldBe(1);
+        kinds[0].GetProperty("id").GetString().ShouldBe("plan");
+        kinds[0].GetProperty("title").GetString().ShouldBe("Plan");
+        kinds[0].GetProperty("icon").GetString().ShouldBe("list-checks");
+    }
+
+    [Fact]
+    public async Task A_user_write_at_the_current_version_saves_the_next_version_and_sends_canvas_updated()
+    {
+        await TurnOnAsync();
+        await SeedPlanAsync();
+        var broadcaster = _factory.Services.GetRequiredService<IEventBroadcaster>();
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        await using var events = broadcaster.SubscribeAsync(["session:sess-mine"], "test-user", cts.Token).GetAsyncEnumerator(cts.Token);
+        var next = events.MoveNextAsync().AsTask();
+
+        var response = await PatchStateAsync("cv_plan", TickFirst, 3);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>(JsonSerializerOptions.Web);
+        body.GetProperty("version").GetInt32().ShouldBe(4);
+        body.GetProperty("state").GetProperty("steps")[0].GetProperty("done").GetBoolean().ShouldBeTrue();
+        (await next).ShouldBeTrue();
+        events.Current.Type.ShouldBe("canvas.updated");
+        events.Current.Payload.GetProperty("actor").GetString().ShouldBe("user");
+        events.Current.Payload.GetProperty("version").GetInt32().ShouldBe(4);
+    }
+
+    [Fact]
+    public async Task A_stale_user_write_is_a_409_with_the_current_state_and_changes_nothing()
+    {
+        await TurnOnAsync();
+        await SeedPlanAsync();
+
+        var response = await PatchStateAsync("cv_plan", TickFirst, 2);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>(JsonSerializerOptions.Web);
+        body.GetProperty("version").GetInt32().ShouldBe(3);
+        body.GetProperty("state").GetProperty("steps")[0].GetProperty("done").GetBoolean().ShouldBeFalse();
+        body.GetProperty("error").GetString()!.ShouldContain("version 3, not 2");
+    }
+
+    [Fact]
+    public async Task A_user_patch_that_breaks_the_state_is_unprocessable_and_changes_nothing()
+    {
+        await TurnOnAsync();
+        await SeedPlanAsync();
+
+        var response = await PatchStateAsync("cv_plan", """[{"op":"replace","path":"/steps/0/done","value":"yes"}]""", 3);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        (await _client!.GetFromJsonAsync<JsonElement>("/api/sessions/sess-mine/canvases", JsonSerializerOptions.Web))
+            .EnumerateArray().Single(c => c.GetProperty("canvasId").GetString() == "cv_plan").GetProperty("version").GetInt32().ShouldBe(3);
+    }
+
+    [Fact]
+    public async Task A_user_write_to_another_users_session_is_not_found()
+    {
+        await TurnOnAsync();
+
+        using var request = new HttpRequestMessage(HttpMethod.Patch, "/api/sessions/sess-other/canvases/cv_other/state")
+        {
+            Content = new StringContent($$"""{"patch":{{TickFirst}},"ifVersion":1}""", System.Text.Encoding.UTF8, "application/json"),
+        };
+        request.Headers.Add("X-CSRF-Token", _csrfToken);
+
+        (await _client!.SendAsync(request)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
 
     public sealed class Server : IAsyncLifetime

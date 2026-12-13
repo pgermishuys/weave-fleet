@@ -24,8 +24,8 @@ public interface ICanvasKind
     /// <summary>The only op name this kind takes.</summary>
     string AllowedOp { get; }
 
-    /// <summary>Builds the new state from ops that are all <see cref="AllowedOp"/> and validates it.</summary>
-    CanvasResult<CanvasChange> Apply(IReadOnlyList<CanvasOp> ops);
+    /// <summary>Builds the new state from ops that are all <see cref="AllowedOp"/> (to <paramref name="stateJson"/>, for a kind whose ops change it) and validates it.</summary>
+    CanvasResult<CanvasChange> Apply(string stateJson, IReadOnlyList<CanvasOp> ops);
 
     /// <summary>The kind's lines of <c>fleet_canvas_read</c>, after the header line (each starting with a newline), or empty.</summary>
     string RenderBody(Canvas canvas);
@@ -49,7 +49,7 @@ public sealed class CanvasFormatException(string message) : Exception(message);
 public sealed class CanvasKindRegistry
 {
     /// <summary>The kinds Fleet ships with. Static code (<see cref="CanvasOps"/>, <see cref="CanvasKinds.IsKnown"/>) reads from here; the registry in DI is this one.</summary>
-    public static CanvasKindRegistry Default { get; } = new([new BrowserCanvasKind(), new PageCanvasKind()]);
+    public static CanvasKindRegistry Default { get; } = new([new BrowserCanvasKind(), new PageCanvasKind(), .. CanvasPackage.Shipped.Select(package => new DeclaredCanvasKind(package))]);
 
     private readonly Dictionary<string, ICanvasKind> _kinds;
     private readonly string[] _ids;
@@ -57,12 +57,16 @@ public sealed class CanvasKindRegistry
     public CanvasKindRegistry(IEnumerable<ICanvasKind> kinds)
     {
         _kinds = kinds.ToDictionary(kind => kind.Kind, StringComparer.Ordinal);
-        _ids = [.. _kinds.Keys];
+        // The message names the kinds fleet_browser_open and fleet_page_show make; declared kinds open with fleet_canvas_open.
+        _ids = [.. _kinds.Where(pair => pair.Value is not DeclaredCanvasKind).Select(pair => pair.Key)];
     }
 
     public bool IsKnown(string kind) => _kinds.ContainsKey(kind);
 
     public ICanvasKind? Find(string kind) => _kinds.GetValueOrDefault(kind);
+
+    /// <summary>The kinds packages declare, in the order Fleet registered them.</summary>
+    public IReadOnlyList<DeclaredCanvasKind> Declared => [.. _kinds.Values.OfType<DeclaredCanvasKind>()];
 
     public string UnknownKindMessage(string kind) => $"Unknown canvas kind \"{kind}\". Use {string.Join(" or ", _ids)}.";
 }

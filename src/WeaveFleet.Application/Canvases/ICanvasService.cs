@@ -27,6 +27,18 @@ public interface ICanvasService
     /// </summary>
     Task<CanvasResult<CanvasOutcome>> OpenAsync(string sessionId, string kind, string title, JsonNode? state, CancellationToken ct = default);
 
+    /// <summary>
+    /// Opens a canvas of a declared kind (Plan) from the kind's input. A canvas of the kind with the same key (the input's
+    /// <c>key</c> pointer) that's open or closed is reopened as it is and the input is ignored: the user's edits stay.
+    /// </summary>
+    Task<CanvasResult<CanvasOutcome>> OpenDeclaredAsync(string sessionId, string kind, JsonNode? input, string? title, CancellationToken ct = default);
+
+    /// <summary>
+    /// Changes a declared canvas with a JSON Patch, if it's still at <paramref name="ifVersion"/>. A canvas that has moved on
+    /// is left as it is and the error (<see cref="CanvasErrorKind.Stale"/>) carries it. <paramref name="actor"/> is who's writing.
+    /// </summary>
+    Task<CanvasResult<CanvasOutcome>> WriteAsync(string sessionId, string canvasId, JsonNode? patch, int ifVersion, CanvasActor actor, CancellationToken ct = default);
+
     /// <summary>Reads a canvas for the agent as compact text.</summary>
     Task<CanvasResult<string>> ReadAsync(string sessionId, string canvasId, CancellationToken ct = default);
 

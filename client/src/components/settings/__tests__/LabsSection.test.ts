@@ -165,3 +165,23 @@ describe("LabsSection: what fills the context", () => {
     vi.unstubAllGlobals();
   });
 });
+
+describe("LabsSection: canvas kinds", () => {
+  it("offers it, off, and saves the choice", async () => {
+    localStorage.clear();
+    setActivePinia(createPinia());
+    getMock.mockResolvedValue({ data: {} });
+    putMock.mockResolvedValue({});
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 404 })));
+    const wrapper = mount(LabsSection);
+    await flushPromises();
+    const toggle = wrapper.get("[data-testid='canvas-kinds-switch']");
+    expect(toggle.attributes("aria-checked")).toBe("false");
+
+    await toggle.trigger("click");
+    await flushPromises();
+
+    expect(putMock).toHaveBeenCalledWith("/api/preferences/{key}", { params: { path: { key: "CanvasKinds" } }, body: { value: "true" } });
+    vi.unstubAllGlobals();
+  });
+});

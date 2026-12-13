@@ -34,7 +34,7 @@ public sealed class BrowserCanvasKind : ICanvasKind
         return shown.Url == page.Url && shown.AppId == page.AppId ? [] : [new SetPageOp(page.Url, page.AppId)];
     }
 
-    public CanvasResult<CanvasChange> Apply(IReadOnlyList<CanvasOp> ops)
+    public CanvasResult<CanvasChange> Apply(string stateJson, IReadOnlyList<CanvasOp> ops)
     {
         var state = new BrowserState();
         foreach (var op in ops)
@@ -98,7 +98,7 @@ public sealed class PageCanvasKind : ICanvasKind
     // Every show is a new version, even of the same copy: the user's tab reloads on it.
     public IReadOnlyList<CanvasOp> Replace(string stateJson, CanvasChange target) => [new ShowPageOp(PageState.Parse(target.StateJson))];
 
-    public CanvasResult<CanvasChange> Apply(IReadOnlyList<CanvasOp> ops)
+    public CanvasResult<CanvasChange> Apply(string stateJson, IReadOnlyList<CanvasOp> ops)
     {
         var state = new PageState();
         foreach (var op in ops)

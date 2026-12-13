@@ -86,13 +86,25 @@ public sealed class ClaudeCodeFleetToolsTests
     [Fact]
     public void A_process_may_use_every_tool_it_gets_without_asking_but_starting_an_app()
     {
-        var all = new FleetToolSwitches(SessionMessages: true, Memory: true, WorkflowStep: true, Browser: true, Walkthrough: true, AgentHandoff: true, Mods: true, MemorySearch: true);
+        var all = new FleetToolSwitches(SessionMessages: true, Memory: true, WorkflowStep: true, Browser: true, Walkthrough: true, AgentHandoff: true, Mods: true, MemorySearch: true, CanvasKinds: true);
 
         var allowed = ClaudeCodeFleetTools.AllowedWithoutAsking(all).ToList();
 
         allowed.Count.ShouldBe(FleetToolCatalog.All.Count - 1);
         allowed.ShouldNotContain("mcp__fleet__fleet_app_start");
         allowed.ShouldAllBe(name => name.StartsWith("mcp__fleet__fleet_", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void The_canvas_kind_tools_are_listed_only_with_Canvas_kinds_on()
+    {
+        string[] kindTools = ["fleet_canvas_kinds", "fleet_canvas_open", "fleet_canvas_write"];
+        var off = new FleetToolSwitches(SessionMessages: true, Memory: true, WorkflowStep: true, Browser: true, Walkthrough: true, AgentHandoff: true, Mods: true, MemorySearch: true);
+
+        FleetToolCatalog.For(off).Select(tool => tool.Name).ShouldNotContain(name => kindTools.Contains(name));
+        FleetToolCatalog.For(off with { CanvasKinds = true }).Select(tool => tool.Name).Where(kindTools.Contains).ShouldBe(kindTools);
+        ClaudeCodeFleetTools.AllowedWithoutAsking(off with { CanvasKinds = true }).ShouldContain("mcp__fleet__fleet_canvas_write");
+        ClaudeCodeFleetTools.AllowedWithoutAsking(off).ShouldNotContain("mcp__fleet__fleet_canvas_write");
     }
 
     [Fact]

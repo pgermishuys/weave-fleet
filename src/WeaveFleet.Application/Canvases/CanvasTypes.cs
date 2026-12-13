@@ -52,10 +52,13 @@ public enum CanvasErrorKind
 
     /// <summary>The change would take the canvas over <see cref="CanvasLimits"/>.</summary>
     TooLarge,
+
+    /// <summary>A write names a version the canvas has moved past. <see cref="CanvasError.Current"/> is the canvas as it is.</summary>
+    Stale,
 }
 
 /// <summary>A rejected change. <see cref="Message"/> is short text written for the agent (or the user) to read.</summary>
-public sealed record CanvasError(CanvasErrorKind Kind, string Message);
+public sealed record CanvasError(CanvasErrorKind Kind, string Message, Canvas? Current = null);
 
 public sealed class CanvasResult<T>
     where T : class
