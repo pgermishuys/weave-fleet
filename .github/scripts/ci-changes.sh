@@ -13,6 +13,9 @@
 #   desktop   Desktop
 #   launchers Launchers
 #   phone     Phone app check (the phone app's tokens, typecheck and tests)
+#
+# The Canvas proof job (ci.yml) has no group: it runs on every pull request and shows the suites a group skipped as
+# "not run on this pull request".
 set -euo pipefail
 
 groups=(dotnet aot e2e client desktop launchers phone)
@@ -44,6 +47,11 @@ while IFS= read -r path; do
     # reads it.
     scripts/ui-crawl/*) ;;
     *package-lock.json|*bun.lock|*bun.lockb|*packages.lock.json) all ;;
+
+    # The canvas proof (ci.yml's Canvas proof job) reads the results of the client, .NET, E2E and phone tests and checks
+    # them against this manifest. A change to the manifest or the script must be checked against every one of those
+    # suites, or a wrong test name would pass as "not run on this pull request". It reads nothing else.
+    tests/canvas-capabilities/*|scripts/canvas-capabilities/*) on dotnet e2e client phone ;;
 
     # Read by nothing in ci.yml: screenshots and the repository's own agent notes and plans. No project, test, script
     # or client file reads these (searched every csproj, props, .cs file, client/ and mods/ source, scripts/ and ci.yml).

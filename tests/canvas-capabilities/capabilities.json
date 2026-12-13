@@ -1,0 +1,1588 @@
+{
+ "capabilities": [
+  {
+   "id": "host-default",
+   "group": "Panel host and tabs",
+   "what": "session starts with Changes+Files, Changes active",
+   "setups": ["D","Br"],
+   "checks": [
+    {"suite":"client","file":"client/src/stores/__tests__/canvases.test.ts","name":"useCanvasesStore > starts every session with Changes and Files, Changes active"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.test.ts","name":"CanvasHost > shows Changes and Files tabs with Changes active and its change count"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.characterise.test.ts","name":"CanvasHost tabs > draws the tabs as they always did"}
+   ]
+  },
+  {
+   "id": "host-per-session",
+   "group": "Panel host and tabs",
+   "what": "tab list per session (memory)",
+   "setups": ["D"],
+   "checks": [
+    {"suite":"client","file":"client/src/stores/__tests__/canvases.test.ts","name":"useCanvasesStore > keeps canvases separate per session"}
+   ]
+  },
+  {
+   "id": "host-activate",
+   "group": "Panel host and tabs",
+   "what": "click activates",
+   "setups": ["D","Br"],
+   "checks": [
+    {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.test.ts","name":"CanvasHost > switches canvases when a tab is clicked"}
+   ]
+  },
+  {
+   "id": "host-keys",
+   "group": "Panel host and tabs",
+   "what": "←/→, Home, End, Delete on tabs",
+   "setups": ["D"],
+   "checks": [
+    {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.test.ts","name":"CanvasHost > moves between tabs with the arrow keys"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.strip.test.ts","name":"CanvasHost tab strip (characterisation) > host-keys: Home, End, Delete > host-keys: Home activates the first tab and moves focus to it"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.strip.test.ts","name":"CanvasHost tab strip (characterisation) > host-keys: Home, End, Delete > host-keys: End activates the last tab and moves focus to it"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.strip.test.ts","name":"CanvasHost tab strip (characterisation) > host-keys: Home, End, Delete > host-keys: Delete closes the active tab, the left neighbour takes over and keeps focus"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.strip.test.ts","name":"CanvasHost tab strip (characterisation) > host-keys: Home, End, Delete > host-keys: Delete does nothing on Changes, which can't be closed"}
+   ]
+  },
+  {
+   "id": "host-close",
+   "group": "Panel host and tabs",
+   "what": "×/middle click; left neighbour active; Changes fixed",
+   "setups": ["D"],
+   "checks": [
+    {"suite":"client","file":"client/src/stores/__tests__/canvases.test.ts","name":"useCanvasesStore > closing the active canvas activates its left neighbour"},
+    {"suite":"client","file":"client/src/stores/__tests__/canvases.test.ts","name":"useCanvasesStore > never closes Changes"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.test.ts","name":"CanvasHost > adds a tab for a document the agent rendered and closes it again"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.test.ts","name":"CanvasHost > does not offer to close Changes"}
+   ]
+  },
+  {
+   "id": "host-reopen",
+   "group": "Panel host and tabs",
+   "what": "open() re-adds closed built-in at end, focused",
+   "setups": ["D"],
+   "checks": [
+    {"suite":"client","file":"client/src/stores/__tests__/canvases.test.ts","name":"useCanvasesStore > reopens a closed built-in canvas at the end and focuses it"}
+   ]
+  },
+  {
+   "id": "host-introduce",
+   "group": "Panel host and tabs",
+   "what": "Context/Progress/Agents introduced once as first tab, no focus; closed stays closed",
+   "setups": ["D"],
+   "checks": [
+    {"suite":"client","file":"client/src/stores/__tests__/canvases.test.ts","name":"useCanvasesStore > introduces Context as the first tab once, without taking focus"},
+    {"suite":"client","file":"client/src/components/sessions/__tests__/SessionsV2RightPanel.introduce.test.ts","name":"SessionsV2RightPanel introduces Progress and Agents (characterisation) > host-introduce: a session with no todos and no running agents has just Changes and Files"},
+    {"suite":"client","file":"client/src/components/sessions/__tests__/SessionsV2RightPanel.introduce.test.ts","name":"SessionsV2RightPanel introduces Progress and Agents (characterisation) > host-introduce: Progress is added as the first tab, without focus, when the session gets a todo list"},
+    {"suite":"client","file":"client/src/components/sessions/__tests__/SessionsV2RightPanel.introduce.test.ts","name":"SessionsV2RightPanel introduces Progress and Agents (characterisation) > host-introduce: Agents is added as the first tab, without focus, when an agent is running or waiting"},
+    {"suite":"client","file":"client/src/components/sessions/__tests__/SessionsV2RightPanel.introduce.test.ts","name":"SessionsV2RightPanel introduces Progress and Agents (characterisation) > host-introduce: a session that already has todos when the panel opens gets Progress at once"},
+    {"suite":"client","file":"client/src/components/sessions/__tests__/SessionsV2RightPanel.introduce.test.ts","name":"SessionsV2RightPanel introduces Progress and Agents (characterisation) > host-introduce: a Progress tab the user closed stays closed when the todo list changes"},
+    {"suite":"client","file":"client/src/components/sessions/__tests__/SessionsV2RightPanel.introduce.test.ts","name":"SessionsV2RightPanel introduces Progress and Agents (characterisation) > host-introduce: an Agents tab the user closed stays closed when agents run again"}
+   ]
+  },
+  {
+   "id": "host-badges",
+   "group": "Panel host and tabs",
+   "what": "Changes count, count/attention dot",
+   "setups": ["D"],
+   "checks": [
+    {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.test.ts","name":"CanvasHost > shows an attention dot or a count from tab badges"}
+   ]
+  },
+  {
+   "id": "host-pulse",
+   "group": "Panel host and tabs",
+   "what": "tab pulses on self-update",
+   "setups": ["D"],
+   "checks": [
+    {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.test.ts","name":"CanvasHost > pulses a tab whose page updated itself"},
+    {"suite":"client","file":"client/src/composables/__tests__/use-file-live-updates.test.ts","name":"useFileLiveUpdates > a clean buffer takes the agent's change in place, and the tab pulses"}
+   ]
+  },
+  {
+   "id": "host-strip-ux",
+   "group": "Panel host and tabs",
+   "what": "enter anim, scroll into view, edge fades, drag-scroll",
+   "setups": ["D"],
+   "checks": [
+    {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.mods.test.ts","name":"CanvasHost tab strip scroll padding > has no scroll padding without a draft pane (main's strip), and gains it with one"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.strip.test.ts","name":"CanvasHost tab strip (characterisation) > host-strip-ux > host-strip-ux: the active tab is scrolled into view, also when the agent opens a new one"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.strip.test.ts","name":"CanvasHost tab strip (characterisation) > host-strip-ux > host-strip-ux: the fade classes follow the strip's scroll position"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.strip.test.ts","name":"CanvasHost tab strip (characterisation) > host-strip-ux > host-strip-ux: a new tab enters with a class that comes off again"}
+   ]
+  },
+  {
+   "id": "host-widen",
+   "group": "Panel host and tabs",
+   "what": "Widen/Narrow persisted weave:canvas-widened; hidden in sheet",
+   "setups": ["D"],
+   "checks": [
+    {"suite":"client","file":"client/src/stores/__tests__/canvases.test.ts","name":"useCanvasesStore > persists Widen across reloads"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.test.ts","name":"CanvasHost > toggles Widen"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.test.ts","name":"CanvasHost > has no Widen where the panel already fills the screen"}
+   ]
+  },
+  {
+   "id": "host-keepalive",
+   "group": "Panel host and tabs",
+   "what": "KeepAlive max 8; Browser reloads app when shown again",
+   "setups": ["D"],
+   "checks": [
+    {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.strip.test.ts","name":"CanvasHost tab strip (characterisation) > host-keepalive: bodies stay alive up to 8 > host-keepalive: going back to a tab among the last eight keeps its body, an older one is built again"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.characterise.test.ts","name":"Browser canvas (characterisation) > host-keepalive: a Browser tab reloads its app when shown again > host-keepalive: coming back from another tab loads the app's status again and frames the page again"}
+   ]
+  },
+  {
+   "id": "host-registry",
+   "group": "Panel host and tabs",
+   "what": "canvasTypes contribution point; throws unknown",
+   "setups": ["D"],
+   "checks": [
+    {"suite":"client","file":"client/src/lib/__tests__/canvas-registry.test.ts","name":"canvas kinds > has these kinds, each with its own label"},
+    {"suite":"client","file":"client/src/lib/__tests__/canvas-registry.test.ts","name":"canvas kinds > throws for a kind nobody registered"},
+    {"suite":"client","file":"client/src/lib/mods/__tests__/panes.test.ts","name":"mod panes > registers the mod canvas kind after the core ones"}
+   ]
+  },
+  {
+   "id": "host-title-icon",
+   "group": "Panel host and tabs",
+   "what": "title/icon by file/browser/page/mod/payload/kind",
+   "setups": ["D"],
+   "checks": [
+    {"suite":"client","file":"client/src/lib/__tests__/canvas-registry.test.ts","name":"canvas kinds > titles a canvas by its file, page, browser, payload, or kind"},
+    {"suite":"client","file":"client/src/lib/__tests__/canvas-registry.test.ts","name":"canvas kinds > icons a canvas by its file, payload or kind"},
+    {"suite":"client","file":"client/src/stores/__tests__/canvases.test.ts","name":"useCanvasesStore > titles visuals by title, then file name, then a generic label"},
+    {"suite":"client","file":"client/src/stores/__tests__/canvases.test.ts","name":"terminal codes in a canvas title > titles a visual without them"},
+    {"suite":"client","file":"client/src/stores/__tests__/canvases.test.ts","name":"terminal codes in a canvas title > titles a page canvas's tab and frame without them"}
+   ]
+  },
+  {
+   "id": "host-persistence",
+   "group": "Panel host and tabs",
+   "what": "Widen + collapsed survive reload; local tabs lost; server tabs reload via REST",
+   "setups": ["D","Br"],
+   "checks": [
+    {"suite":"client","file":"client/src/stores/__tests__/sidebar.test.ts","name":"useSidebarStore > persists both panel states"},
+    {"suite":"client","file":"client/src/stores/__tests__/sidebar.test.ts","name":"useSidebarStore > remembers the right panel per session"}
+   ]
+  },
+  {
+   "id": "launch-plus",
+   "group": "Launcher",
+   "what": "+ menu: Built in + Browser…, From mods, From this conversation; Open/Off hints",
+   "setups": ["D"],
+   "checks": [
+    {"suite":"client","file":"client/src/lib/__tests__/canvas-registry.test.ts","name":"canvas kinds > offers these in the + menu, in this order"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.paneMenu.test.ts","name":"CanvasHost + menu: From mods > lists each declared pane with its mod's name, a Draft mark for a draft, and Off for a mod that is off"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.paneMenu.test.ts","name":"CanvasHost + menu: From mods > has no From mods group when no mod declares a pane"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.paneMenu.test.ts","name":"CanvasHost + menu: From mods > opens the pane's tab and asks its mod to draw it; the row then says Open"}
+   ]
+  },
+  {
+   "id": "launch-empty-panel",
+   "group": "Launcher",
+   "what": "launcher body when only Changes+Files, 0 changes (#1218)",
+   "setups": ["D"],
+   "checks": [
+    {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasLauncher.test.ts","name":"CanvasLauncher > lists the same rows as the + menu's list, in the same order"}
+   ]
+  },
+  {
+   "id": "launch-terminal",
+   "group": "Launcher",
+   "what": "Terminal row when terminalEnabled",
+   "setups": ["D"],
+   "checks": [
+    {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasLauncher.test.ts","name":"CanvasLauncher > has a Terminal row only where terminals are on, and it opens the drawer"}
+   ]
+  },
+  {
+   "id": "launch-visuals",
+   "group": "Launcher",
+   "what": "visuals from conversation newest first",
+   "setups": ["D"],
+   "checks": [
+    {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasLauncher.test.ts","name":"CanvasLauncher > lists the pages from the conversation under their own heading, and opens one"}
+   ]
+  },
+  {
+   "id": "launch-browser-dialog",
+   "group": "Launcher",
+   "what": "Browser… dialog: URL (POST /browser) or command (POST /apps)",
+   "setups": ["D","N"],
+   "checks": [
+    {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasLauncher.test.ts","name":"CanvasLauncher > opens Browser… through the launcher's dialog flag"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Browser/BrowserPreviewsTests.cs","name":"WeaveFleet.Application.Tests.Browser.BrowserPreviewsTests.A_command_from_the_user_opens_its_tab_at_once_without_waiting_for_the_page"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Browser/BrowserPreviewsTests.cs","name":"WeaveFleet.Application.Tests.Browser.BrowserPreviewsTests.A_command_the_session_already_runs_is_left_running_and_its_tab_comes_forward"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Browser/BrowserPreviewsTests.cs","name":"WeaveFleet.Application.Tests.Browser.BrowserPreviewsTests.A_running_app_without_a_tab_gets_one_that_shows_its_page"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Browser/BrowserPreviewsTests.cs","name":"WeaveFleet.Application.Tests.Browser.BrowserPreviewsTests.A_refused_start_opens_no_tab"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Browser/BrowserPreviewsTests.cs","name":"WeaveFleet.Application.Tests.Browser.BrowserPreviewsTests.A_title_falls_back_and_is_trimmed"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Browser/BrowserPreviewsTests.cs","name":"WeaveFleet.Application.Tests.Browser.BrowserPreviewsTests.A_long_title_is_cut_to_fit_a_tab"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserOpenDialog.test.ts","name":"BrowserOpenDialog (characterisation) > launch-browser-dialog: an address is shown through POST /browser, then the tab is loaded, activated and the dialog closes"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserOpenDialog.test.ts","name":"BrowserOpenDialog (characterisation) > launch-browser-dialog: a command is run through POST /apps in the session's folder, then its tab is activated"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserOpenDialog.test.ts","name":"BrowserOpenDialog (characterisation) > launch-browser-dialog: nothing typed can't be submitted"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserOpenDialog.test.ts","name":"BrowserOpenDialog (characterisation) > launch-browser-dialog: starts with the command that last served a page here, and offers earlier ones to pick"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserOpenDialog.test.ts","name":"BrowserOpenDialog (characterisation) > launch-browser-dialog: a refusal shows in the dialog, which stays open"}
+   ]
+  },
+  {
+   "id": "panel-auto-open",
+   "group": "Opening by itself, focus",
+   "what": "empty session keeps panel collapsed; opens on first content",
+   "setups": ["D"],
+   "checks": [
+    {"suite":"client","file":"client/src/stores/__tests__/sidebar.test.ts","name":"useSidebarStore > keeps the right panel collapsed for a session with nothing to show, and opens it on the first change"},
+    {"suite":"client","file":"client/src/stores/__tests__/sidebar.test.ts","name":"useSidebarStore > lets a remembered choice win over the empty-session default"},
+    {"suite":"client","file":"client/src/stores/__tests__/sidebar.test.ts","name":"useSidebarStore > doesn't open a session that already had changes when the app loaded"},
+    {"suite":"client","file":"client/src/lib/__tests__/panel-content.test.ts","name":"panelHasContent > has something to show when the changes failed to load: the panel opens on the error and Try again, not shut as if empty"},
+    {"suite":"client","file":"client/src/lib/__tests__/panel-content.test.ts","name":"panelHasContent > is empty for a fresh session"},
+    {"suite":"client","file":"client/src/lib/__tests__/panel-content.test.ts","name":"panelHasContent > counts a page tab as content"},
+    {"suite":"client","file":"client/src/lib/__tests__/panel-content.test.ts","name":"panelHasContent > counts a browser tab as content"},
+    {"suite":"client","file":"client/src/lib/__tests__/panel-content.test.ts","name":"panelHasContent > counts a visual tab as content"},
+    {"suite":"client","file":"client/src/lib/__tests__/panel-content.test.ts","name":"panelHasContent > counts a file tab as content"},
+    {"suite":"client","file":"client/src/lib/__tests__/panel-content.test.ts","name":"panelHasContent > counts a terminal tab as content"},
+    {"suite":"client","file":"client/src/lib/__tests__/panel-content.test.ts","name":"panelHasContent > counts a my-mod-pane tab as content"},
+    {"suite":"client","file":"client/src/lib/__tests__/panel-content.test.ts","name":"panelHasContent > counts changes as content"},
+    {"suite":"client","file":"client/src/lib/__tests__/panel-content.test.ts","name":"panelHasContent > counts a todo list as content"},
+    {"suite":"client","file":"client/src/lib/__tests__/panel-content.test.ts","name":"panelHasContent > counts links as content"},
+    {"suite":"client","file":"client/src/lib/__tests__/panel-content.test.ts","name":"panelHasContent > counts running agents as content"},
+    {"suite":"client","file":"client/src/components/sessions/__tests__/SessionsV2RightPanel.test.ts","name":"SessionsV2RightPanel diffs > does not run its own diffs instance when the session's route already holds one"},
+    {"suite":"client","file":"client/src/components/sessions/__tests__/SessionsV2RightPanel.test.ts","name":"SessionsV2RightPanel diffs > doesn't take a failed /diffs for an empty session, so the panel isn't shut over the error"},
+    {"suite":"client","file":"client/src/components/sessions/__tests__/SessionsV2RightPanel.test.ts","name":"SessionsV2RightPanel diffs > runs its own diffs instance when no route holds one"}
+   ]
+  },
+  {
+   "id": "panel-dot",
+   "group": "Opening by itself, focus",
+   "what": "header panel button dot when agent adds/updates tab while closed, or PR needs you",
+   "setups": ["D"],
+   "checks": [
+    {"suite":"client","file":"client/src/components/layout/__tests__/RightPanelButton.test.ts","name":"RightPanelButton > wears a dot when the agent opens a tab while the panel is closed, and drops it when the panel opens"},
+    {"suite":"client","file":"client/src/components/layout/__tests__/RightPanelButton.test.ts","name":"RightPanelButton > wears no dot for a tab opened while the panel is open"},
+    {"suite":"client","file":"client/src/components/layout/__tests__/RightPanelButton.updated.test.ts","name":"RightPanelButton dot for an updated tab (characterisation) > panel-dot: a tab of this session that updates itself while the panel is closed puts the dot on"},
+    {"suite":"client","file":"client/src/components/layout/__tests__/RightPanelButton.updated.test.ts","name":"RightPanelButton dot for an updated tab (characterisation) > panel-dot: an update of a tab this session doesn't have doesn't"},
+    {"suite":"client","file":"client/src/components/layout/__tests__/RightPanelButton.updated.test.ts","name":"RightPanelButton dot for an updated tab (characterisation) > panel-dot: no dot for an update while the panel is open"},
+    {"suite":"client","file":"client/src/components/layout/__tests__/RightPanelButton.updated.test.ts","name":"RightPanelButton dot for an updated tab (characterisation) > panel-dot: opening the panel clears it, and so does another session"}
+   ]
+  },
+  {
+   "id": "panel-show-from-call",
+   "group": "Opening by itself, focus",
+   "what": "tool card Show / visual expand → focusServerCanvas/openVisual + showRightPanel",
+   "setups": ["D"],
+   "checks": [
+    {"suite":"client","file":"client/src/composables/__tests__/use-server-canvases.test.ts","name":"closeServerCanvas > brings a canvas forward here and through Fleet, which reopens a closed one"},
+    {"suite":"client","file":"client/src/components/session/__tests__/ToolCard.test.ts","name":"ToolCard > offers to show the canvas a finished tool opened"},
+    {"suite":"client","file":"client/src/components/session/__tests__/ToolCard.rows.test.ts","name":"ToolCard label and detail > labels a fleet_page_show call Show page"},
+    {"suite":"client","file":"client/src/components/session/__tests__/ToolCard.rows.test.ts","name":"ToolCard label and detail > offers Show only on a finished call that has a canvas"},
+    {"suite":"client","file":"client/src/components/session/__tests__/MessageToolList.test.ts","name":"MessageToolList > draws a call's page after the box, not inside it"}
+   ]
+  },
+  {
+   "id": "visual-auto-open",
+   "group": "Opening by itself, focus",
+   "what": "live visual opens itself; older only listed",
+   "setups": ["D"],
+   "checks": [
+    {"suite":"client","file":"client/src/components/session/__tests__/ActivityStream.visuals.test.ts","name":"ActivityStream opens live visuals (characterisation) > visual-auto-open: a visual that arrives while the conversation is open opens as a tab and takes focus"},
+    {"suite":"client","file":"client/src/components/session/__tests__/ActivityStream.visuals.test.ts","name":"ActivityStream opens live visuals (characterisation) > visual-auto-open: a visual from long before the conversation opened is only listed, not opened"},
+    {"suite":"client","file":"client/src/components/session/__tests__/ActivityStream.visuals.test.ts","name":"ActivityStream opens live visuals (characterisation) > visual-auto-open: with an old and a live visual, only the live one opens, and both are listed"},
+    {"suite":"client","file":"client/src/components/session/__tests__/ActivityStream.visuals.test.ts","name":"ActivityStream opens live visuals (characterisation) > visual-auto-open: a visual the user closed doesn't open again when the conversation re-renders"}
+   ]
+  },
+  {
+   "id": "changes-states",
+   "group": "Changes",
+   "what": "loading/empty/error+Try again/git refusal/base line",
+   "setups": ["D","N"],
+   "checks": [
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ChangesCanvas.test.ts","name":"ChangesCanvas > says the changes could not be loaded, with Try again, instead of No changes when /diffs fails"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ChangesCanvas.test.ts","name":"ChangesCanvas > says_why_when_git_refuses_the_folder_and_shows_the_fix_command"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ChangesCanvas.test.ts","name":"ChangesCanvas > says so when the session has no changes"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ChangesCanvas.test.ts","name":"ChangesCanvas > says it is loading, not empty, until the first answer arrives"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ChangesCanvas.test.ts","name":"ChangesCanvas > says a branch is compared with where it left main"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ChangesCanvas.test.ts","name":"ChangesCanvas > says a folder off any branch is compared with the session start"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ChangesCanvas.test.ts","name":"ChangesCanvas > leaves the base line out when changes show: the scope select carries it"}
+   ]
+  },
+  {
+   "id": "changes-review-mode",
+   "group": "Changes",
+   "what": "openChanges(path) review + reviewFocus; ~60% width until gutter drag",
+   "setups": ["D"],
+   "checks": [
+    {"suite":"client","file":"client/src/stores/__tests__/canvases.test.ts","name":"useCanvasesStore file tabs > openChanges makes Changes active for review and can ask for a file"},
+    {"suite":"client","file":"client/src/stores/__tests__/canvases.test.ts","name":"useCanvasesStore file tabs > leaving Changes ends the review; clicking its tab again starts it"},
+    {"suite":"client","file":"client/src/components/layout/__tests__/AppShell.rightPanelWidth.test.ts","name":"AppShell's right panel width (characterisation) > changes-review-mode: opening Changes for review gives the panel about 60% of the room beside the conversation"},
+    {"suite":"client","file":"client/src/components/layout/__tests__/AppShell.rightPanelWidth.test.ts","name":"AppShell's right panel width (characterisation) > changes-review-mode: the review width never leaves the conversation less than 480"},
+    {"suite":"client","file":"client/src/components/layout/__tests__/AppShell.rightPanelWidth.test.ts","name":"AppShell's right panel width (characterisation) > changes-review-mode: dragging the gutter once wins over the review width, starting from the width on screen"}
+   ]
+  },
+  {
+   "id": "changes-entry",
+   "group": "Changes",
+   "what": "Composer Changes chip",
+   "setups": ["D"],
+   "checks": [
+    {"suite":"client","file":"client/src/components/__tests__/Composer.test.ts","name":"Composer slim pill > draws the Changes chip with the summed line counts, and opens Changes on click"}
+   ]
+  },
+  {
+   "id": "changes-render",
+   "group": "Changes",
+   "what": "hunks, folds, word diff, split/unified remembered, wrap, lockfile/huge",
+   "setups": ["D"],
+   "checks": [
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ChangesReview.test.ts","name":"ChangesReview > fetches and draws an open file only once it comes near the visible part, and keeps it drawn"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ChangesReview.test.ts","name":"ChangesReview > offers Try again on a file whose diff failed to load, and draws it when the retry answers"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ChangesReview.test.ts","name":"ChangesReview > shows one section per file with totals, hunks, and folded unchanged runs"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ChangesReview.test.ts","name":"ChangesReview > marks only the changed word on a changed line"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ChangesReview.test.ts","name":"ChangesReview > opens a folded run of unchanged lines on click"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ChangesReview.test.ts","name":"ChangesReview > keeps line numbers in place only in a hunk scrolled sideways"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ChangesReview.test.ts","name":"ChangesReview > collapses a file section when its header is clicked"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ChangesReview.test.ts","name":"ChangesReview > draws split as old and new columns and remembers the pick"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ChangesReview.test.ts","name":"ChangesReview > wraps long lines only when asked"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ChangesReview.test.ts","name":"ChangesReview > always shows the whole session, with no scope to pick"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ChangesReview.test.ts","name":"ChangesReview > reverting files that aren't plain edits > a lockfile starts shut, and opens on a click"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ChangesReview.test.ts","name":"ChangesReview > reverting files that aren't plain edits > a huge diff draws its first lines and shows the rest on a click"}
+   ]
+  },
+  {
+   "id": "changes-revert",
+   "group": "Changes",
+   "what": "revert hunk/file with confirm, stale guard",
+   "setups": ["D"],
+   "checks": [
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ChangesReview.test.ts","name":"ChangesReview > asks before reverting a hunk, then writes the file with that hunk undone"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ChangesReview.test.ts","name":"ChangesReview > reverts nothing when the confirm is cancelled"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ChangesReview.test.ts","name":"ChangesReview > refuses to revert from a stale picture of the file"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ChangesReview.test.ts","name":"ChangesReview > reverting files that aren't plain edits > a deleted file is put back from the base, not saved over a hash it doesn't have"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ChangesReview.test.ts","name":"ChangesReview > reverting files that aren't plain edits > a new file is deleted, with the hash of what is on disk"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ChangesReview.test.ts","name":"ChangesReview > reverting files that aren't plain edits > a file reverted clean is not asked for again once it has left the diff"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ChangesReview.test.ts","name":"ChangesReview > reverting files that aren't plain edits > a new file that changed since is kept and the reader is told"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ChangesReview.test.ts","name":"ChangesReview > reverting files that aren't plain edits > reverting a hunk in a CRLF file keeps every other line CRLF"}
+   ]
+  },
+  {
+   "id": "changes-to-file",
+   "group": "Changes",
+   "what": "Diff opens file tab; Rendered for md",
+   "setups": ["D"],
+   "checks": [
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ChangesReview.test.ts","name":"ChangesReview > opens a changed file in a file tab on Diff from its header"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ChangesReview.test.ts","name":"ChangesReview > offers Rendered for a markdown file only"}
+   ]
+  },
+  {
+   "id": "changes-find",
+   "group": "Changes",
+   "what": "find bar Ctrl+F/Enter/F3/Ctrl+G, server search",
+   "setups": ["D","N"],
+   "checks": [
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ChangesReview.test.ts","name":"ChangesReview > find in changes > opens on Ctrl+F inside Changes, keeps the browser's find out, and closes on Esc without reaching the app"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ChangesReview.test.ts","name":"ChangesReview > find in changes > counts matches across files, steps with Enter and Shift+Enter, and wraps"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ChangesReview.test.ts","name":"ChangesReview > find in changes > says No matches, and steps on F3 and Ctrl+G"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ChangesReview.test.ts","name":"ChangesReview > find in changes > finds a match in a folded unchanged run and opens the run when it steps there"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ChangesReview.test.ts","name":"ChangesReview > find in changes > opens and closes from the Find button in the header"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ChangesReview.test.ts","name":"ChangesReview > find in changes > asks the machine which files hold the text and loads only those, not every collapsed file"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ChangesReview.test.ts","name":"ChangesReview > find in changes > searches every file itself when the machine can't say (an older Fleet), and for text git can't fold"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ChangesReview.test.ts","name":"ChangesReview > find in changes > searches a collapsed file, opens it on the match, and says which collapsed files it can't search"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ChangesReview.test.ts","name":"ChangesReview > find in changes > loads files that start collapsed past the first few when the bar opens"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ChangesReview.test.ts","name":"ChangesReview > find in changes > counts an unchanged line once in split view and marks both of its copies"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ChangesReview.test.ts","name":"ChangesReview > find in changes > keeps its marks when the layout switches"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ChangesReview.test.ts","name":"ChangesReview > find in changes > shows the diff of a file viewed as Rendered when a match is in it"}
+   ]
+  },
+  {
+   "id": "changes-lines",
+   "group": "Changes",
+   "what": "select lines → Add to message",
+   "setups": ["D"],
+   "checks": [
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ChangesReview.test.ts","name":"ChangesReview > selecting lines > a selection of the file's lines shows the bar; Add to message puts them in the draft as a reference"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ChangesReview.test.ts","name":"ChangesReview > selecting lines > removed lines are quoted as they were, with no link"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ChangesReview.test.ts","name":"ChangesReview > selecting lines > a selection that only touches the edge of a line leaves it out"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ChangesReview.test.ts","name":"ChangesReview > selecting lines > in Split, a drag down the old column counts old lines only"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ChangesReview.test.ts","name":"ChangesReview > selecting lines > a selection outside the review shows no bar"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ChangesReview.test.ts","name":"ChangesReview > selecting lines > rendered markdown can be asked about, like a file tab's"}
+   ]
+  },
+  {
+   "id": "canvas-annotate",
+   "group": "Changes",
+   "what": "ask about selected text in any canvas",
+   "setups": ["D"],
+   "checks": [
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ChangesReview.test.ts","name":"ChangesReview > selecting lines > rendered markdown can be asked about, like a file tab's"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/FileCanvas.test.ts","name":"FileCanvas > Markdown opens rendered from the buffer, annotatable, with Source and Diff beside it"}
+   ]
+  },
+  {
+   "id": "files-tree",
+   "group": "Files and file tabs",
+   "what": "tree + search",
+   "setups": ["D","N"],
+   "checks": [
+    {"suite":"client","file":"client/src/components/session/__tests__/FileBrowserPanel.test.ts","name":"FileBrowserPanel > Tree > shows_every_root_entry_even_when_some_files_changed"},
+    {"suite":"client","file":"client/src/components/session/__tests__/FileBrowserPanel.test.ts","name":"FileBrowserPanel > Tree > shows_an_empty_state_when_the_session_has_no_files"},
+    {"suite":"client","file":"client/src/components/session/__tests__/FileBrowserPanel.test.ts","name":"FileBrowserPanel > Tree > refreshes_the_tree_from_the_toolbar"},
+    {"suite":"client","file":"client/src/components/session/__tests__/FileBrowserPanel.test.ts","name":"FileBrowserPanel > File selection > calls_selectFile_on_content_panel_and_file_browser_when_search_result_clicked"},
+    {"suite":"client","file":"client/src/components/session/__tests__/FileBrowserPanel.test.ts","name":"FileBrowserPanel > File selection > opens_the_first_search_result_as_a_kept_tab_on_enter"},
+    {"suite":"client","file":"client/src/components/session/__tests__/FileBrowserPanel.test.ts","name":"FileBrowserPanel > Find in files > starts_in_file_names_and_changes_nothing_until_contents_is_picked"},
+    {"suite":"client","file":"client/src/components/session/__tests__/FileBrowserPanel.test.ts","name":"FileBrowserPanel > Find in files > shows_the_toggles_and_a_hint_in_contents_mode_before_anything_is_typed"},
+    {"suite":"client","file":"client/src/components/session/__tests__/FileBrowserPanel.test.ts","name":"FileBrowserPanel > Find in files > groups_matches_by_file_shows_five_lines_and_expands_the_rest_on_request"},
+    {"suite":"client","file":"client/src/components/session/__tests__/FileBrowserPanel.test.ts","name":"FileBrowserPanel > Find in files > shows_a_file_whose_collapse_would_hide_only_one_line_in_full"},
+    {"suite":"client","file":"client/src/components/session/__tests__/FileBrowserPanel.test.ts","name":"FileBrowserPanel > Find in files > opens_a_clicked_line_in_a_preview_tab_and_asks_the_editor_to_go_to_it"},
+    {"suite":"client","file":"client/src/components/session/__tests__/FileBrowserPanel.test.ts","name":"FileBrowserPanel > Find in files > steps_with_the_arrow_keys_and_opens_the_chosen_line_on_enter"},
+    {"suite":"client","file":"client/src/components/session/__tests__/FileBrowserPanel.test.ts","name":"FileBrowserPanel > Find in files > says_so_when_nothing_matches_and_never_when_the_search_failed"},
+    {"suite":"client","file":"client/src/components/session/__tests__/FileBrowserPanel.test.ts","name":"FileBrowserPanel > Find in files > says_when_the_results_hit_the_cap_or_the_folder_is_not_a_git_repository"},
+    {"suite":"client","file":"client/src/components/session/__tests__/FileBrowserPanel.test.ts","name":"FileBrowserPanel > Find in files > keeps_the_query_and_results_when_switching_back_and_forth"},
+    {"suite":"client","file":"client/src/components/session/__tests__/FileBrowserPanel.test.ts","name":"FileBrowserPanel > Find in files > switches_to_contents_and_focuses_the_field_when_ctrl_shift_f_asks"},
+    {"suite":"client","file":"client/src/components/session/__tests__/FileBrowserPanel.test.ts","name":"FileBrowserPanel > Find in files > leaves_a_request_for_another_session_alone"}
+   ]
+  },
+  {
+   "id": "files-cmd",
+   "group": "Files and file tabs",
+   "what": "Ctrl+Shift+F opens Files",
+   "setups": ["D"],
+   "checks": [
+    {"suite":"client","file":"client/src/composables/__tests__/use-commands.test.ts","name":"useCommands > what the palette lists > find_in_files_opens_the_files_tab_and_asks_it_to_search_inside_files_on_ctrl_shift_f"},
+    {"suite":"client","file":"client/src/composables/__tests__/use-commands.test.ts","name":"useCommands > what the palette lists > find_in_files_is_off_with_no_session_open"}
+   ]
+  },
+  {
+   "id": "file-preview",
+   "group": "Files and file tabs",
+   "what": "single click preview replaces clean preview; dirty kept",
+   "setups": ["D"],
+   "checks": [
+    {"suite":"client","file":"client/src/stores/__tests__/canvases.test.ts","name":"useCanvasesStore file tabs > opens a file as an active preview tab, in Edit, or Rendered for Markdown and HTML"},
+    {"suite":"client","file":"client/src/stores/__tests__/canvases.test.ts","name":"useCanvasesStore file tabs > the next single click replaces a clean preview in place"},
+    {"suite":"client","file":"client/src/stores/__tests__/canvases.test.ts","name":"useCanvasesStore file tabs > keeps a preview with unsaved changes and opens the next file beside it"},
+    {"suite":"client","file":"client/src/stores/__tests__/canvases.test.ts","name":"useCanvasesStore file tabs > a kept open doesn't replace the preview"},
+    {"suite":"client","file":"client/src/stores/__tests__/canvases.test.ts","name":"useCanvasesStore file tabs > focuses a file that's open already instead of opening it twice"},
+    {"suite":"client","file":"client/src/stores/__tests__/canvases.test.ts","name":"useCanvasesStore file tabs > opening a preview again with keep keeps it"}
+   ]
+  },
+  {
+   "id": "file-pin",
+   "group": "Files and file tabs",
+   "what": "pin/unpin, dbl-click keeps, italic",
+   "setups": ["D"],
+   "checks": [
+    {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.test.ts","name":"CanvasHost > file tabs > draws a preview tab in italics and keeps it on double-click"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.test.ts","name":"CanvasHost > file tabs > pins a preview tab from its pin button, and unpins it again"},
+    {"suite":"client","file":"client/src/stores/__tests__/canvases.test.ts","name":"useCanvasesStore file tabs > keepFile and setFileView change only that tab"},
+    {"suite":"client","file":"client/src/stores/__tests__/canvases.test.ts","name":"useCanvasesStore file tabs > unpinFile > turns a kept tab into the preview, so the next click replaces it"},
+    {"suite":"client","file":"client/src/stores/__tests__/canvases.test.ts","name":"useCanvasesStore file tabs > unpinFile > closes the previous clean preview, since there's one preview"},
+    {"suite":"client","file":"client/src/stores/__tests__/canvases.test.ts","name":"useCanvasesStore file tabs > unpinFile > keeps the previous preview when it has unsaved changes"},
+    {"suite":"client","file":"client/src/stores/__tests__/canvases.test.ts","name":"useCanvasesStore file tabs > unpinFile > leaves a preview alone"}
+   ]
+  },
+  {
+   "id": "file-type-keeps",
+   "group": "Files and file tabs",
+   "what": "typing keeps preview",
+   "setups": ["D"],
+   "checks": [
+    {"suite":"client","file":"client/src/components/canvas/__tests__/FileCanvas.test.ts","name":"FileCanvas > typing in a preview tab keeps it"}
+   ]
+  },
+  {
+   "id": "file-views",
+   "group": "Files and file tabs",
+   "what": "Edit/Diff/Rendered (Source)",
+   "setups": ["D"],
+   "checks": [
+    {"suite":"client","file":"client/src/components/canvas/__tests__/FileCanvas.test.ts","name":"FileCanvas > Markdown opens rendered from the buffer, annotatable, with Source and Diff beside it"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/FileCanvas.test.ts","name":"FileCanvas > Diff shows the git base against the buffer, editable"},
+    {"suite":"client","file":"client/src/stores/__tests__/canvases.test.ts","name":"useCanvasesStore file tabs > opens a file as an active preview tab, in Edit, or Rendered for Markdown and HTML"}
+   ]
+  },
+  {
+   "id": "file-save",
+   "group": "Files and file tabs",
+   "what": "Unsaved, Ctrl+S, hash",
+   "setups": ["D","N"],
+   "checks": [
+    {"suite":"client","file":"client/src/components/canvas/__tests__/FileCanvas.test.ts","name":"FileCanvas > shows Unsaved after typing, and saves with the hash it read"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/FileCanvas.test.ts","name":"FileCanvas > Ctrl S saves through the editor's keymap"}
+   ]
+  },
+  {
+   "id": "file-conflict",
+   "group": "Files and file tabs",
+   "what": "409/agent edit bar: Compare, Keep mine, Use the agent's",
+   "setups": ["D"],
+   "checks": [
+    {"suite":"client","file":"client/src/components/canvas/__tests__/FileCanvas.test.ts","name":"FileCanvas > when the save loses the race (409) > shows the bar and changes nothing"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/FileCanvas.test.ts","name":"FileCanvas > when the save loses the race (409) > Use the agent's replaces the buffer"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/FileCanvas.test.ts","name":"FileCanvas > when the save loses the race (409) > Keep mine saves over the agent's version it showed"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/FileCanvas.test.ts","name":"FileCanvas > when the save loses the race (409) > Compare shows the merge view; Done rebases on the agent's version and stays unsaved"},
+    {"suite":"client","file":"client/src/composables/__tests__/use-file-live-updates.test.ts","name":"useFileLiveUpdates > matches the agent's absolute paths and a save's relative ones"},
+    {"suite":"client","file":"client/src/composables/__tests__/use-file-live-updates.test.ts","name":"useFileLiveUpdates > a clean buffer takes the agent's change in place, and the tab pulses"},
+    {"suite":"client","file":"client/src/composables/__tests__/use-file-live-updates.test.ts","name":"useFileLiveUpdates > a dirty buffer isn't touched: it gets the conflict bar"},
+    {"suite":"client","file":"client/src/composables/__tests__/use-file-live-updates.test.ts","name":"useFileLiveUpdates > changes nothing when the file on disk still has the same hash"},
+    {"suite":"client","file":"client/src/composables/__tests__/use-file-live-updates.test.ts","name":"useFileLiveUpdates > doesn't read files that aren't open, and reads a burst of events once"},
+    {"suite":"client","file":"client/src/composables/__tests__/use-file-live-updates.test.ts","name":"useFileLiveUpdates > re-reads open files when the agent stops (session.idled), which catches shell edits"},
+    {"suite":"client","file":"client/src/composables/__tests__/use-file-live-updates.test.ts","name":"useFileLiveUpdates > re-reads open files when the agent stops (turn.ended), which catches shell edits"},
+    {"suite":"client","file":"client/src/composables/__tests__/use-file-live-updates.test.ts","name":"useFileLiveUpdates > re-reads when the window gets focus back, without waiting"},
+    {"suite":"client","file":"client/src/composables/__tests__/use-file-live-updates.test.ts","name":"useFileLiveUpdates > listens on the session's own topic"}
+   ]
+  },
+  {
+   "id": "file-unsaved-close",
+   "group": "Files and file tabs",
+   "what": "dot on tab; Save/Discard dialog",
+   "setups": ["D"],
+   "checks": [
+    {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.test.ts","name":"CanvasHost > file tabs > shows a dot instead of the close button while the file has unsaved changes"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.test.ts","name":"CanvasHost > file tabs > closes a clean file straight away"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.test.ts","name":"CanvasHost > file tabs > asks before closing a file with unsaved changes, and can close without saving"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.test.ts","name":"CanvasHost > file tabs > saves and closes, or keeps the tab open when the save hits a conflict"},
+    {"suite":"client","file":"client/src/stores/__tests__/canvases.test.ts","name":"useCanvasesStore file tabs > closing a file tab drops its buffer"}
+   ]
+  },
+  {
+   "id": "file-goto-line",
+   "group": "Files and file tabs",
+   "what": "open at a line",
+   "setups": ["D"],
+   "checks": [
+    {"suite":"client","file":"client/src/components/canvas/__tests__/FileCanvas.test.ts","name":"FileCanvas > opens at the line a message named, with the cursor there"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/FileCanvas.test.ts","name":"FileCanvas > moves an open file to another line a message named, or its last line when past the end"}
+   ]
+  },
+  {
+   "id": "file-special",
+   "group": "Files and file tabs",
+   "what": "image/svg/binary/too large/deleted",
+   "setups": ["D"],
+   "checks": [
+    {"suite":"client","file":"client/src/components/canvas/__tests__/FileCanvas.test.ts","name":"FileCanvas > says why a file too large to edit can't be opened"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/FileCanvas.test.ts","name":"FileCanvas > says why a binary file can't be opened"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/FileCanvas.test.ts","name":"FileCanvas > images > shows an image as a picture with its pixel size and file size, never in the editor, however large"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/FileCanvas.test.ts","name":"FileCanvas > images > shows an SVG as a picture too, with its size alone when it has no pixel size"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/FileCanvas.test.ts","name":"FileCanvas > images > says so when the image is no longer there"}
+   ]
+  },
+  {
+   "id": "file-wrap-lines",
+   "group": "Files and file tabs",
+   "what": "Alt+Z wrap; lines bar Copy link/Quote/Add",
+   "setups": ["D"],
+   "checks": [
+    {"suite":"client","file":"client/src/components/canvas/__tests__/FileCanvas.test.ts","name":"FileCanvas > wraps long lines by default; the Wrap button turns it off for that file, remembered"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/FileCanvas.test.ts","name":"FileCanvas > Alt Z toggles wrap in the editor"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/FileCanvas.test.ts","name":"FileCanvas > picked lines show in the bar; Copy link and Quote copy them, and × clears them"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/FileCanvas.test.ts","name":"FileCanvas > Add to message puts a line reference in the draft and focuses the composer"}
+   ]
+  },
+  {
+   "id": "go-to-file",
+   "group": "Files and file tabs",
+   "what": "Go to file dialog → kept tab",
+   "setups": ["D","N"],
+   "checks": [
+    {"suite":"client","file":"client/src/components/canvas/__tests__/GoToFileDialog.test.ts","name":"GoToFileDialog > lists the files already open when nothing is typed"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/GoToFileDialog.test.ts","name":"GoToFileDialog > filters to files as you type, leaving out folders"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/GoToFileDialog.test.ts","name":"GoToFileDialog > says the search failed instead of saying no file matches"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/GoToFileDialog.test.ts","name":"GoToFileDialog > Enter opens the chosen file as a kept tab and closes"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/GoToFileDialog.test.ts","name":"GoToFileDialog > says so when nothing matches"}
+   ]
+  },
+  {
+   "id": "file-from-workflow",
+   "group": "Files and file tabs",
+   "what": "workflow card opens plan file",
+   "setups": ["D"],
+   "checks": [
+    {"suite":"client","file":"client/src/components/workflows/__tests__/WorkflowRunCard.test.ts","name":"WorkflowRunCard > opens the plan next to Approve the plan, once"}
+   ]
+  },
+  {
+   "id": "context-canvas",
+   "group": "Context, Progress, Turns, Agents, Visual",
+   "what": "links, failing check, connect GitHub",
+   "setups": ["D","N"],
+   "checks": [
+    {"suite":"client","file":"client/src/components/session-context/__tests__/SessionContextCanvas.test.ts","name":"SessionContextCanvas > groups links by how they relate to the session"},
+    {"suite":"client","file":"client/src/components/session-context/__tests__/SessionContextCanvas.test.ts","name":"SessionContextCanvas > sends a failing check to the agent from a visible button"},
+    {"suite":"client","file":"client/src/components/session-context/__tests__/SessionContextCanvas.test.ts","name":"SessionContextCanvas > asks once to connect GitHub when links can't be checked"},
+    {"suite":"client","file":"client/src/components/session-context/__tests__/SessionContextCanvas.test.ts","name":"SessionContextCanvas > says it's loading, not that nothing is attached, until the links arrive"},
+    {"suite":"client","file":"client/src/components/session-context/__tests__/SessionContextCanvas.test.ts","name":"SessionContextCanvas > says the links couldn't be loaded, not that nothing is attached, and tries again"},
+    {"suite":"client","file":"client/src/components/session-context/__tests__/SessionContextCanvas.test.ts","name":"SessionContextCanvas > explains an empty session"}
+   ]
+  },
+  {
+   "id": "context-open",
+   "group": "Context, Progress, Turns, Agents, Visual",
+   "what": "chips open Context",
+   "setups": ["D"],
+   "checks": [
+    {"suite":"client","file":"client/src/components/session-context/__tests__/SessionContextChips.test.ts","name":"SessionContextChips > opens the Context tab at the origin when clicked"}
+   ]
+  },
+  {
+   "id": "progress-canvas",
+   "group": "Context, Progress, Turns, Agents, Visual",
+   "what": "plan, todos, subagents",
+   "setups": ["D"],
+   "checks": [
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ProgressCanvas.test.ts","name":"ProgressCanvas > shows the plan's title, file, count and one flow segment per group"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ProgressCanvas.test.ts","name":"ProgressCanvas > folds finished groups and opens one on click"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ProgressCanvas.test.ts","name":"ProgressCanvas > marks the current step and shows the live todo list under it"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ProgressCanvas.test.ts","name":"ProgressCanvas > renders backticked text in a step title as code"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ProgressCanvas.test.ts","name":"ProgressCanvas > shows a flat plan without group headings"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ProgressCanvas.test.ts","name":"ProgressCanvas > shows just the todo list when there's no plan"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ProgressCanvas.test.ts","name":"ProgressCanvas > shows a subagent under the step it was started for, linking to its session"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ProgressCanvas.test.ts","name":"ProgressCanvas > lists subagents with no matching step on their own"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ProgressCanvas.test.ts","name":"ProgressCanvas > explains where progress comes from when there's nothing yet"},
+    {"suite":"e2e","file":"tests/WeaveFleet.E2E/Tests/SessionProgressTests.cs","name":"WeaveFleet.E2E.Tests.SessionProgressTests.A_reported_todo_list_shows_on_the_row_and_in_the_open_session_and_survives_a_reload"},
+    {"suite":"e2e","file":"tests/WeaveFleet.E2E/Tests/SessionProgressTests.cs","name":"WeaveFleet.E2E.Tests.SessionProgressTests.A_plan_file_the_agent_writes_and_ticks_shows_in_the_progress_tab"}
+   ]
+  },
+  {
+   "id": "progress-open",
+   "group": "Context, Progress, Turns, Agents, Visual",
+   "what": "header strip opens Progress",
+   "setups": ["D"],
+   "checks": [
+    {"suite":"client","file":"client/src/components/__tests__/SessionMetadataHeader.test.ts","name":"SessionMetadataHeader > opens the Progress tab on click, and hides while it's open"}
+   ]
+  },
+  {
+   "id": "turns-canvas",
+   "group": "Context, Progress, Turns, Agents, Visual",
+   "what": "turn list, jump",
+   "setups": ["D"],
+   "checks": [
+    {"suite":"client","file":"client/src/components/canvas/__tests__/TurnsCanvas.test.ts","name":"TurnsCanvas > says the turns are loading, not “No turns yet”, until the session's history arrives"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/TurnsCanvas.test.ts","name":"TurnsCanvas > asks the conversation to scroll to the round's first message"}
+   ]
+  },
+  {
+   "id": "agents-canvas",
+   "group": "Context, Progress, Turns, Agents, Visual",
+   "what": "list, detail, Open session, Stop",
+   "setups": ["D","MM"],
+   "checks": [
+    {"suite":"client","file":"client/src/components/canvas/__tests__/AgentsCanvas.test.ts","name":"AgentsCanvas > loads the session list itself when nothing has, so forks and started sessions show"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/AgentsCanvas.test.ts","name":"AgentsCanvas > shows the parent, what runs now, the sessions it started, and earlier agents folded"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/AgentsCanvas.test.ts","name":"AgentsCanvas > opens the first running agent's detail: what it was asked, tools, tokens, latest output, Open session and Stop"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/AgentsCanvas.test.ts","name":"AgentsCanvas > offers only what the harness allows: no Open or Stop for a subagent without a session or a stop"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/AgentsCanvas.test.ts","name":"AgentsCanvas > selecting another row shows its detail; selecting it again closes it"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/AgentsCanvas.test.ts","name":"AgentsCanvas > fetches the parent's title when the list doesn't have it, and opens it"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/AgentsCanvas.test.ts","name":"AgentsCanvas > says what it will show when there's nothing yet"}
+   ]
+  },
+  {
+   "id": "visual-open",
+   "group": "Context, Progress, Turns, Agents, Visual",
+   "what": "by title, same title in place, no-focus option",
+   "setups": ["D"],
+   "checks": [
+    {"suite":"client","file":"client/src/stores/__tests__/canvases.test.ts","name":"useCanvasesStore > opens a visual as a new active tab and updates it in place when revised"},
+    {"suite":"client","file":"client/src/stores/__tests__/canvases.test.ts","name":"useCanvasesStore > can open a visual without taking focus"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.test.ts","name":"CanvasHost > adds a tab for a document the agent rendered and closes it again"}
+   ]
+  },
+  {
+   "id": "visual-render",
+   "group": "Context, Progress, Turns, Agents, Visual",
+   "what": "md/html renderers, annotate",
+   "setups": ["D"],
+   "checks": [
+    {"suite":"client","file":"client/src/lib/__tests__/canvas-registry.test.ts","name":"visual renderers > has a different renderer for each payload type"},
+    {"suite":"client","file":"client/src/lib/__tests__/canvas-registry.test.ts","name":"visual renderers > has none for a type nobody handles"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/VisualCanvas.test.ts","name":"VisualCanvas (characterisation) > visual-render: a markdown document is labelled Document, drawn by the markdown renderer, and can be annotated"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/VisualCanvas.test.ts","name":"VisualCanvas (characterisation) > visual-render: an HTML page is labelled HTML, drawn by the HTML renderer, and can't be annotated"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/VisualCanvas.test.ts","name":"VisualCanvas (characterisation) > visual-render: without a title the file name is the title, and without either it's Document"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/VisualCanvas.test.ts","name":"VisualCanvas (characterisation) > visual-render: annotating hands the selection to the panel with the source file, or the title when there's none"}
+   ]
+  },
+  {
+   "id": "br-frame",
+   "group": "Browser canvas",
+   "what": "framed through preview proxy",
+   "setups": ["D","Br"],
+   "checks": [
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.test.ts","name":"BrowserCanvas > frames the page through its preview and shows where the page is"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Browser/PreviewGatewayTests.cs","name":"WeaveFleet.Api.Tests.Browser.PreviewGatewayTests.The_script_goes_just_after_head_or_else_html"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Browser/PreviewGatewayTests.cs","name":"WeaveFleet.Api.Tests.Browser.PreviewGatewayTests.A_page_that_has_not_got_that_far_is_waited_for"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Browser/PreviewGatewayTests.cs","name":"WeaveFleet.Api.Tests.Browser.PreviewGatewayTests.A_fragment_is_left_alone"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Browser/PreviewGatewayTests.cs","name":"WeaveFleet.Api.Tests.Browser.PreviewGatewayTests.A_page_streams_through_as_soon_as_its_head_has_arrived"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Browser/PreviewGatewayTests.cs","name":"WeaveFleet.Api.Tests.Browser.PreviewGatewayTests.A_page_without_a_head_in_its_first_64_KB_passes_through_untouched"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Browser/PreviewGatewayTests.cs","name":"WeaveFleet.Api.Tests.Browser.PreviewGatewayTests.Dotnet_watchs_refresh_script_is_pointed_at_the_preview"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Browser/PreviewGatewayTests.cs","name":"WeaveFleet.Api.Tests.Browser.PreviewGatewayTests.A_refresh_script_that_does_not_match_is_passed_on_unchanged"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Browser/PreviewGatewayTests.cs","name":"WeaveFleet.Api.Tests.Browser.PreviewGatewayTests.A_browser_on_Fleets_machine_gets_a_localhost_name_and_others_the_host_they_used"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Browser/PreviewGatewayTests.cs","name":"WeaveFleet.Api.Tests.Browser.PreviewGatewayTests.A_previews_cookies_follow_where_the_canvas_loads_it"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Browser/PreviewGatewayTests.cs","name":"WeaveFleet.Api.Tests.Browser.PreviewGatewayTests.From_another_device_a_cookie_loses_Secure"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Browser/PreviewGatewayTests.cs","name":"WeaveFleet.Api.Tests.Browser.PreviewGatewayTests.On_Fleets_machine_a_cookie_is_kept_across_sites"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Browser/PreviewGatewayTests.cs","name":"WeaveFleet.Api.Tests.Browser.PreviewGatewayTests.Over_https_a_cookie_only_loses_its_domain"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Browser/PreviewGatewayTests.cs","name":"WeaveFleet.Api.Tests.Browser.PreviewGatewayTests.Previews_bind_where_Fleet_binds"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Browser/PreviewGatewayTests.cs","name":"WeaveFleet.Api.Tests.Browser.PreviewGatewayTests.A_port_range_is_read_from_first_to_last"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Browser/PreviewGatewayTests.cs","name":"WeaveFleet.Api.Tests.Browser.PreviewGatewayTests.A_missing_or_malformed_port_range_means_any_free_port"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Browser/PreviewGatewayTests.cs","name":"WeaveFleet.Api.Tests.Browser.PreviewGatewayTests.A_proxied_page_can_be_framed_takes_the_script_and_keeps_its_websockets"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Browser/PreviewGatewayTests.cs","name":"WeaveFleet.Api.Tests.Browser.PreviewGatewayTests.A_streamed_page_shows_its_first_part_before_the_rest_is_ready"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Browser/PreviewGatewayTests.cs","name":"WeaveFleet.Api.Tests.Browser.PreviewGatewayTests.Dotnet_watchs_refresh_socket_comes_through_the_preview_with_the_apps_origin"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Browser/PreviewGatewayTests.cs","name":"WeaveFleet.Api.Tests.Browser.PreviewGatewayTests.A_redirect_to_another_port_of_a_running_app_gets_its_own_preview_and_others_are_left_alone"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Browser/PreviewGatewayTests.cs","name":"WeaveFleet.Api.Tests.Browser.PreviewGatewayTests.A_preview_of_an_app_that_is_not_there_says_so"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Browser/PreviewGatewayTests.cs","name":"WeaveFleet.Api.Tests.Browser.PreviewGatewayTests.A_Fleet_on_localhost_keeps_its_previews_off_the_network_and_an_open_Fleet_opens_them"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Browser/PreviewGatewayTests.cs","name":"WeaveFleet.Api.Tests.Browser.PreviewGatewayTests.Previews_take_their_ports_from_the_configured_range"}
+   ]
+  },
+  {
+   "id": "br-bridge",
+   "group": "Browser canvas",
+   "what": "hello/location/update/open",
+   "setups": ["D"],
+   "checks": [
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.test.ts","name":"BrowserCanvas > ignores messages from other origins and old bridges"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.test.ts","name":"BrowserCanvas > pulses its tab when the page hot-updates or reloads itself, not when the canvas reloads it"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.test.ts","name":"BrowserCanvas > opens a link to another port on Fleet's machine in a new tab through Fleet, not in the frame"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.test.ts","name":"BrowserCanvas > follows a link meant for this tab through the preview of its address"}
+   ]
+  },
+  {
+   "id": "br-nav",
+   "group": "Browser canvas",
+   "what": "Back/Forward/Reload",
+   "setups": ["D"],
+   "checks": [
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.characterise.test.ts","name":"Browser canvas (characterisation) > br-nav: Back, Forward, Reload > br-nav: Back, Forward and Reload ask a page with the bridge to navigate itself"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.characterise.test.ts","name":"Browser canvas (characterisation) > br-nav: Back, Forward, Reload > br-nav: Reload on a page without the bridge sets the frame's address again, Back and Forward do nothing"}
+   ]
+  },
+  {
+   "id": "br-address",
+   "group": "Browser canvas",
+   "what": "address bar port/host shorthand, local only",
+   "setups": ["D"],
+   "checks": [
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.characterise.test.ts","name":"Browser canvas (characterisation) > br-nav: Back, Forward, Reload > br-nav: Back, Forward and Reload ask a page with the bridge to navigate itself"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.characterise.test.ts","name":"Browser canvas (characterisation) > br-nav: Back, Forward, Reload > br-nav: Reload on a page without the bridge sets the frame's address again, Back and Forward do nothing"}
+   ]
+  },
+  {
+   "id": "br-port",
+   "group": "Browser canvas",
+   "what": "port picker when >1 port",
+   "setups": ["D"],
+   "checks": [
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.characterise.test.ts","name":"Browser canvas (characterisation) > br-nav: Back, Forward, Reload > br-nav: Back, Forward and Reload ask a page with the bridge to navigate itself"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.characterise.test.ts","name":"Browser canvas (characterisation) > br-nav: Back, Forward, Reload > br-nav: Reload on a page without the bridge sets the frame's address again, Back and Forward do nothing"}
+   ]
+  },
+  {
+   "id": "br-outside",
+   "group": "Browser canvas",
+   "what": "open in new tab",
+   "setups": ["D","Br"],
+   "checks": [
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.characterise.test.ts","name":"Browser canvas (characterisation) > br-nav: Back, Forward, Reload > br-nav: Back, Forward and Reload ask a page with the bridge to navigate itself"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.characterise.test.ts","name":"Browser canvas (characterisation) > br-nav: Back, Forward, Reload > br-nav: Reload on a page without the bridge sets the frame's address again, Back and Forward do nothing"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.characterise.test.ts","name":"Browser canvas (characterisation) > br-address: shorthand stays local > br-address: a bare port becomes http://localhost:<port>/ and is shown through the proxy, not sent as typed"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.characterise.test.ts","name":"Browser canvas (characterisation) > br-address: shorthand stays local > br-address: a host without a scheme gets http://"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.characterise.test.ts","name":"Browser canvas (characterisation) > br-address: shorthand stays local > br-address: an address with a scheme is used as typed, and one the proxy refuses shows an error"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.characterise.test.ts","name":"Browser canvas (characterisation) > br-port: the picker > br-port: no picker with one port"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.characterise.test.ts","name":"Browser canvas (characterisation) > br-port: the picker > br-port: with more than one port the picker lists them, and picking one shows that port's printed address"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.characterise.test.ts","name":"Browser canvas (characterisation) > br-outside: open in a new tab > br-outside: opens the page through the preview's origin, not the app's own localhost address"}
+   ]
+  },
+  {
+   "id": "br-agent-view",
+   "group": "Browser canvas",
+   "what": "You/Agent toggle, banner, AgentTabView",
+   "setups": ["D"],
+   "checks": [
+    {"suite":"client","file":"client/src/stores/__tests__/agent-browser.test.ts","name":"agent browser store > lists a call's steps in order, once each"},
+    {"suite":"client","file":"client/src/stores/__tests__/agent-browser.test.ts","name":"agent browser store > keeps the agent's tabs from its steps: opened, moved and closed"},
+    {"suite":"client","file":"client/src/stores/__tests__/agent-browser.test.ts","name":"agent browser store > a failed step doesn't move the tab"},
+    {"suite":"client","file":"client/src/stores/__tests__/agent-browser.test.ts","name":"agent browser store > finds the agent's tab for the page a canvas shows, whatever loopback name either uses"},
+    {"suite":"client","file":"client/src/stores/__tests__/agent-browser.test.ts","name":"agent browser store > keeps steps that arrived while the session was loading"},
+    {"suite":"client","file":"client/src/stores/__tests__/agent-browser.test.ts","name":"agent browser store > same app means same scheme, port and machine"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.characterise.test.ts","name":"Browser canvas (characterisation) > br-agent-view: You / Agent > br-agent-view: no toggle or banner while the agent has no tab on this app"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.characterise.test.ts","name":"Browser canvas (characterisation) > br-agent-view: You / Agent > br-agent-view: with an agent tab on the same app the toggle and the You banner appear, You pressed"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.characterise.test.ts","name":"Browser canvas (characterisation) > br-agent-view: You / Agent > br-agent-view: Agent's view swaps the banner for the watch banner and shows AgentTabView on the agent's tab"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.characterise.test.ts","name":"Browser canvas (characterisation) > br-agent-view: You / Agent > br-agent-view: the banner's button switches to Agent's view, and the view falls back to You when the agent's tab goes"}
+   ]
+  },
+  {
+   "id": "br-elsewhere",
+   "group": "Browser canvas",
+   "what": "other machine: \"Open there\" or note",
+   "setups": ["N","MM"],
+   "checks": [
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.test.ts","name":"BrowserCanvas of a session on another machine > says the app opens on its machine and links there, instead of a frame that can't load"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.test.ts","name":"BrowserCanvas of a session on another machine > says plainly that a machine without the web app can't open its previews from here"}
+   ]
+  },
+  {
+   "id": "br-reconnect",
+   "group": "Browser canvas",
+   "what": "reload app on reconnect",
+   "setups": ["D"],
+   "checks": [
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.characterise.test.ts","name":"Browser canvas (characterisation) > br-reconnect > br-reconnect: reloads the app's status when the machine's socket reconnects, and stops listening on unmount"}
+   ]
+  },
+  {
+   "id": "app-strip",
+   "group": "Apps (strip on a browser tab)",
+   "what": "Start/Restart, Stop, Output; only with appId",
+   "setups": ["D","N"],
+   "checks": [
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.test.ts","name":"BrowserCanvas > offers Start for a stopped app, and shows the current run's output while it starts"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.characterise.test.ts","name":"Browser canvas (characterisation) > app-strip: Stop and Restart > app-strip: Restart on a running app posts to the restart endpoint"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.characterise.test.ts","name":"Browser canvas (characterisation) > app-strip: Stop and Restart > app-strip: Stop on a running app posts to the stop endpoint"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.characterise.test.ts","name":"Browser canvas (characterisation) > app-strip: Stop and Restart > app-strip: a stopped app's strip says Start and has no Stop"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.characterise.test.ts","name":"Browser canvas (characterisation) > app-strip: Stop and Restart > app-strip: no strip without an appId"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.characterise.test.ts","name":"Browser canvas (characterisation) > app-strip: Stop and Restart > app-strip: a refusal shows under the strip"}
+   ]
+  },
+  {
+   "id": "app-panel",
+   "group": "Apps (strip on a browser tab)",
+   "what": "starting/waiting/exited/stopped; build fail opens output",
+   "setups": ["D"],
+   "checks": [
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.test.ts","name":"BrowserCanvas > offers Start for a stopped app, and shows the current run's output while it starts"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.test.ts","name":"BrowserCanvas > shows why an app exited and its last output"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.test.ts","name":"BrowserCanvas > opens the output when a build fails"}
+   ]
+  },
+  {
+   "id": "app-output",
+   "group": "Apps (strip on a browser tab)",
+   "what": "GET /apps/{id}/output polling",
+   "setups": ["D"],
+   "checks": [
+    {"suite":"client","file":"client/src/stores/__tests__/app-runs.test.ts","name":"app runs > asks only for output it doesn't have, and starts over when Fleet lost it"},
+    {"suite":"client","file":"client/src/stores/__tests__/app-runs.test.ts","name":"app runs > keeps only the current run's output for the panel"}
+   ]
+  },
+  {
+   "id": "app-events",
+   "group": "Apps (strip on a browser tab)",
+   "what": "app.updated → app-runs store; reload pulses",
+   "setups": ["D"],
+   "checks": [
+    {"suite":"client","file":"client/src/composables/__tests__/use-server-canvases.test.ts","name":"closeServerCanvas > keeps the session's apps current and pulses the tabs of a page Fleet reloaded"},
+    {"suite":"client","file":"client/src/stores/__tests__/app-runs.test.ts","name":"app runs > takes an app from its events"},
+    {"suite":"client","file":"client/src/stores/__tests__/app-runs.test.ts","name":"app runs > doesn't let a load that was read before an event undo it"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.IntegrationTests/Sessions/SignalREventContractTests.cs","name":"WeaveFleet.IntegrationTests.Sessions.SignalREventContractTests.Hub_sends_app_updated_with_the_exact_wire_shape"}
+   ]
+  },
+  {
+   "id": "app-user-start",
+   "group": "Apps (strip on a browser tab)",
+   "what": "+ menu command POST /apps restartLive:false",
+   "setups": ["D"],
+   "checks": [
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Browser/BrowserPreviewsTests.cs","name":"WeaveFleet.Application.Tests.Browser.BrowserPreviewsTests.A_command_from_the_user_opens_its_tab_at_once_without_waiting_for_the_page"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Browser/BrowserPreviewsTests.cs","name":"WeaveFleet.Application.Tests.Browser.BrowserPreviewsTests.A_command_the_session_already_runs_is_left_running_and_its_tab_comes_forward"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Browser/BrowserPreviewsTests.cs","name":"WeaveFleet.Application.Tests.Browser.BrowserPreviewsTests.A_running_app_without_a_tab_gets_one_that_shows_its_page"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Browser/BrowserPreviewsTests.cs","name":"WeaveFleet.Application.Tests.Browser.BrowserPreviewsTests.A_refused_start_opens_no_tab"},
+    {"suite":"client","file":"client/src/stores/__tests__/app-runs.test.ts","name":"app runs > starts a command and returns the canvas that shows it"}
+   ]
+  },
+  {
+   "id": "app-keeps-strip-after-navigate",
+   "group": "Apps (strip on a browser tab)",
+   "what": "An app's tab keeps its Start/Restart/Stop/Output strip after the page navigates (the browser canvas ops setPage/Replace must keep appId)",
+   "setups": ["D","N"],
+   "checks": []
+  },
+  {
+   "id": "page-frame",
+   "group": "Page canvas",
+   "what": "sandboxed /pages/{id}/ with theme, on session's machine",
+   "setups": ["D","N","MM"],
+   "checks": [
+    {"suite":"client","file":"client/src/components/canvas/__tests__/PageCanvas.test.ts","name":"PageCanvas > frames Fleet's copy of the page in a sandbox without Fleet's origin"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/PageCanvas.machine.test.ts","name":"PageCanvas on another machine (characterisation) > page-frame: a session on another machine frames that machine's copy of the page, not this one's"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/PageCanvas.machine.test.ts","name":"PageCanvas on another machine (characterisation) > page-frame: Open in a new tab opens that same address"}
+   ]
+  },
+  {
+   "id": "page-reload",
+   "group": "Page canvas",
+   "what": "reload on reshow and Reload button",
+   "setups": ["D"],
+   "checks": [
+    {"suite":"client","file":"client/src/components/canvas/__tests__/PageCanvas.test.ts","name":"PageCanvas > loads the page again when the agent shows it again, and on Reload"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/CanvasServiceTests.cs","name":"WeaveFleet.Application.Tests.Canvases.CanvasServiceTests.OpenAsync_Page_ShowingAgainIsANewVersion"}
+   ]
+  },
+  {
+   "id": "page-bar",
+   "group": "Page canvas",
+   "what": "label/source, warnings, open in new tab",
+   "setups": ["D","Br"],
+   "checks": [
+    {"suite":"client","file":"client/src/components/canvas/__tests__/PageCanvas.test.ts","name":"PageCanvas > says what a page Fleet wrote itself is, in place of a file"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/PageCanvas.test.ts","name":"PageCanvas > lists the links that won't load"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/PageCanvas.test.ts","name":"PageCanvas > opens the page in a tab of its own"}
+   ]
+  },
+  {
+   "id": "page-bridge",
+   "group": "Page canvas",
+   "what": "reply to composer, page state, hello",
+   "setups": ["D"],
+   "checks": [
+    {"suite":"client","file":"client/src/components/canvas/__tests__/PageCanvas.test.ts","name":"PageCanvas > messages from the page > puts a reply in the composer, and sends nothing"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/PageCanvas.test.ts","name":"PageCanvas > messages from the page > keeps what the user already typed above the reply"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/PageCanvas.test.ts","name":"PageCanvas > messages from the page > ignores messages from any other window or origin"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/PageCanvas.test.ts","name":"PageCanvas > messages from the page > answers a hello with the state the page saved, also after the page is shown again"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/PageCanvas.test.ts","name":"PageCanvas > messages from the page > stops listening once the canvas is gone"},
+    {"suite":"client","file":"client/src/lib/__tests__/page-bridge.test.ts","name":"readPageMessage > reads the three messages a page can send"},
+    {"suite":"client","file":"client/src/lib/__tests__/page-bridge.test.ts","name":"readPageMessage > ignores anything else"},
+    {"suite":"client","file":"client/src/lib/__tests__/page-bridge.test.ts","name":"readPageMessage > needs a reply with text, within the limit"},
+    {"suite":"client","file":"client/src/lib/__tests__/page-bridge.test.ts","name":"readPageMessage > needs state that is JSON, within the limit"},
+    {"suite":"client","file":"client/src/lib/__tests__/page-bridge.test.ts","name":"kept page state > gives back the last state a page saved, and null for a page with none"},
+    {"suite":"client","file":"client/src/lib/__tests__/page-bridge.test.ts","name":"kept page state > drops the pages saved longest ago once 50 are kept"},
+    {"suite":"client","file":"client/src/lib/__tests__/page-bridge.test.ts","name":"readPageSize > reads the height a page reports, rounded up"},
+    {"suite":"client","file":"client/src/lib/__tests__/page-bridge.test.ts","name":"readPageSize > caps a page that reports more than the tallest frame"},
+    {"suite":"client","file":"client/src/lib/__tests__/page-bridge.test.ts","name":"readPageSize > ignores anything else"}
+   ]
+  },
+  {
+   "id": "page-serve",
+   "group": "Page canvas",
+   "what": "/pages/{id}/{**path}: CSP sandbox, theme injection",
+   "setups": ["D","Br","Ph"],
+   "checks": [
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Endpoints/PageEndpointTests.cs","name":"WeaveFleet.Api.Tests.Endpoints.PageEndpointTests.A_page_opens_without_signing_in_and_runs_sandboxed"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Endpoints/PageEndpointTests.cs","name":"WeaveFleet.Api.Tests.Endpoints.PageEndpointTests.The_page_s_own_files_load_with_their_types"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Endpoints/PageEndpointTests.cs","name":"WeaveFleet.Api.Tests.Endpoints.PageEndpointTests.An_html_file_gets_fleet_s_theme_first_and_the_page_s_other_files_are_served_as_they_are"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Endpoints/PageEndpointTests.cs","name":"WeaveFleet.Api.Tests.Endpoints.PageEndpointTests.The_page_s_folder_serves_the_page_and_its_bare_address_gets_the_slash"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Endpoints/PageEndpointTests.cs","name":"WeaveFleet.Api.Tests.Endpoints.PageEndpointTests.Anything_that_is_not_a_file_of_a_page_is_not_found"}
+   ]
+  },
+  {
+   "id": "choice-bar",
+   "group": "Page canvas",
+   "what": "Send/Skip bar, refusals",
+   "setups": ["D"],
+   "checks": [
+    {"suite":"client","file":"client/src/components/canvas/__tests__/PageCanvas.test.ts","name":"PageCanvas > messages from the page > a page that waits for a pick > says when the page's pick is too long to send, and keeps Send off with that reason"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/PageCanvas.test.ts","name":"PageCanvas > messages from the page > a page that waits for a pick > takes a pick the page sends after a refused one"},
+    {"suite":"client","file":"client/src/lib/__tests__/page-choice.test.ts","name":"isChoiceLive > is live while the session is in a turn, not when idle or unknown"},
+    {"suite":"client","file":"client/src/lib/__tests__/page-choice.test.ts","name":"pageChoiceBar > waits, then shows the proposal"},
+    {"suite":"client","file":"client/src/lib/__tests__/page-choice.test.ts","name":"pageChoiceBar > says why the page's pick was refused, and keeps Send off"},
+    {"suite":"client","file":"client/src/lib/__tests__/page-choice.test.ts","name":"pageChoiceBar > shows an answer"},
+    {"suite":"client","file":"client/src/lib/__tests__/page-choice.test.ts","name":"pageChoiceBar > adds no full stop after a summary shortened with an ellipsis"},
+    {"suite":"client","file":"client/src/lib/__tests__/page-choice.test.ts","name":"pageChoiceBar > says why it wasn't answered"},
+    {"suite":"client","file":"client/src/lib/__tests__/page-choice.test.ts","name":"pageChoiceBar > reads a waiting choice on an idle session as not answered"},
+    {"suite":"client","file":"client/src/lib/__tests__/page-choice.test.ts","name":"pageChoiceRowTitle > leaves other calls alone"},
+    {"suite":"client","file":"client/src/lib/__tests__/page-choice.test.ts","name":"pageChoiceRowTitle > follows the call"},
+    {"suite":"client","file":"client/src/lib/__tests__/page-bridge.test.ts","name":"readPageMessage page-choice > reads a pick, defaulting the summary to the value"},
+    {"suite":"client","file":"client/src/lib/__tests__/page-bridge.test.ts","name":"readPageMessage page-choice > reads every answer on a page of many questions, shortening a long summary"},
+    {"suite":"client","file":"client/src/lib/__tests__/page-bridge.test.ts","name":"readPageMessage page-choice > takes a pick of several thousand characters"},
+    {"suite":"client","file":"client/src/lib/__tests__/page-bridge.test.ts","name":"readPageMessage page-choice > refuses an oversized pick, saying how long it was and how long it may be"},
+    {"suite":"client","file":"client/src/lib/__tests__/page-bridge.test.ts","name":"readPageMessage page-choice > refuses an empty or mistyped pick in plain words, never silently"},
+    {"suite":"client","file":"client/src/lib/__tests__/page-bridge.test.ts","name":"readPageMessage page-choice > doesn't take a refusal from the page itself"}
+   ]
+  },
+  {
+   "id": "choice-server",
+   "group": "Page canvas",
+   "what": "wait rounds; /page-choices/{callId}/send|skip; off when harness can't wait",
+   "setups": ["D"],
+   "checks": [
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Pages/PageChoiceTests.cs","name":"WeaveFleet.Application.Tests.Pages.PageChoiceTests.A_page_that_waits_marks_its_canvas_and_the_session_waits_on_the_user"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Pages/PageChoiceTests.cs","name":"WeaveFleet.Application.Tests.Pages.PageChoiceTests.The_page_waits_for_the_pick_while_Fleet_is_still_checking_it"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Pages/PageChoiceTests.cs","name":"WeaveFleet.Application.Tests.Pages.PageChoiceTests.The_wait_outlives_a_round_and_returns_the_pick_the_user_sent"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Pages/PageChoiceTests.cs","name":"WeaveFleet.Application.Tests.Pages.PageChoiceTests.Writing_instead_ends_the_wait_without_a_pick"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Pages/PageChoiceTests.cs","name":"WeaveFleet.Application.Tests.Pages.PageChoiceTests.A_round_that_goes_away_stops_the_wait_and_leaves_the_status_to_the_harness"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Pages/PageChoiceTests.cs","name":"WeaveFleet.Application.Tests.Pages.PageChoiceTests.A_wait_Fleet_does_not_know_was_cut_by_a_restart"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Pages/PageChoiceTests.cs","name":"WeaveFleet.Application.Tests.Pages.PageChoiceTests.Fleet_shutting_down_ends_every_wait_as_a_restart"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Pages/PageChoiceTests.cs","name":"WeaveFleet.Application.Tests.Pages.PageChoiceTests.Nobody_picking_ends_the_wait_after_a_day"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Pages/PageChoiceTests.cs","name":"WeaveFleet.Application.Tests.Pages.PageChoiceTests.A_page_in_the_conversation_cannot_wait"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Endpoints/PageChoiceEndpointTests.cs","name":"WeaveFleet.Api.Tests.Endpoints.PageChoiceEndpointTests.The_user_sends_the_pick_once"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Endpoints/PageChoiceEndpointTests.cs","name":"WeaveFleet.Api.Tests.Endpoints.PageChoiceEndpointTests.A_page_of_many_questions_sends_every_answer"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Endpoints/PageChoiceEndpointTests.cs","name":"WeaveFleet.Api.Tests.Endpoints.PageChoiceEndpointTests.An_agent_cannot_answer_its_own_page"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Endpoints/McpEndpointTests.cs","name":"WeaveFleet.Api.Tests.Endpoints.McpEndpointTests.With_no_preference_set_a_page_that_waits_holds_the_call_until_the_user_sends_their_pick"}
+   ]
+  },
+  {
+   "id": "choice-dock",
+   "group": "Page canvas",
+   "what": "desktop PagePickCard; phone-web sheet",
+   "setups": ["D","PW"],
+   "checks": [
+    {"suite":"client","file":"client/src/components/phone/session/__tests__/page-pick.test.ts","name":"useWaitingPage > finds the page only while the session waits on you and the page waits for a pick"},
+    {"suite":"client","file":"client/src/components/phone/session/__tests__/page-pick.test.ts","name":"Pick on the page (phone) > docks the page's title and opens the page"},
+    {"suite":"client","file":"client/src/components/phone/session/__tests__/page-pick.test.ts","name":"Pick on the page (phone) > shows the page with the same canvas, compact, and goes back from the header"},
+    {"suite":"client","file":"client/src/components/session/__tests__/PagePickCard.test.ts","name":"PagePickCard (characterisation) > choice-dock: while the session waits on a page's pick the card names the page and offers Open page"},
+    {"suite":"client","file":"client/src/components/session/__tests__/PagePickCard.test.ts","name":"PagePickCard (characterisation) > choice-dock: no card when the session is busy, the pick was answered, or the page asks nothing"}
+   ]
+  },
+  {
+   "id": "page-inline",
+   "group": "Page canvas",
+   "what": "placement conversation: ConversationPage",
+   "setups": ["D","Ph"],
+   "checks": [
+    {"suite":"client","file":"client/src/components/session/__tests__/ConversationPage.test.ts","name":"ConversationPage > offers to open the page in a new tab, and does not when it is contained"},
+    {"suite":"client","file":"client/src/components/session/__tests__/ConversationPage.test.ts","name":"ConversationPage > shows the page under the calls, outside their box, named with Fleet's theme"},
+    {"suite":"client","file":"client/src/components/session/__tests__/ConversationPage.test.ts","name":"ConversationPage > grows its frame to the height the page reports, from its own frame only"},
+    {"suite":"client","file":"client/src/components/session/__tests__/ConversationPage.test.ts","name":"ConversationPage > opens full size over the app, and Escape puts it away"},
+    {"suite":"client","file":"client/src/components/session/__tests__/ConversationPage.test.ts","name":"ConversationPage > leaves calls without a page as they were"},
+    {"suite":"client","file":"client/src/components/session/__tests__/MessageToolList.test.ts","name":"MessageToolList > draws a call's page after the box, not inside it"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Pages/PageBridgeTests.cs","name":"WeaveFleet.Application.Tests.Pages.PageBridgeTests.A_page_in_the_conversation_is_a_copy_named_in_the_metadata_and_opens_no_tab"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Pages/PageBridgeTests.cs","name":"WeaveFleet.Application.Tests.Pages.PageBridgeTests.Showing_a_file_in_the_conversation_again_keeps_the_page_the_last_answer_showed"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Pages/PageBridgeTests.cs","name":"WeaveFleet.Application.Tests.Pages.PageBridgeTests.A_page_in_the_conversation_has_no_canvas_so_its_check_leaves_the_screenshot_out"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Endpoints/CanvasBridgeEndpointTests.cs","name":"WeaveFleet.Api.Tests.Endpoints.CanvasBridgeEndpointTests.A_page_shown_in_the_conversation_is_named_in_the_metadata_and_served_with_fleet_s_theme"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Endpoints/McpEndpointTests.cs","name":"WeaveFleet.Api.Tests.Endpoints.McpEndpointTests.A_page_shown_in_the_conversation_is_named_in_the_call_s_metadata_for_the_conversation"}
+   ]
+  },
+  {
+   "id": "screenshot-inline",
+   "group": "Page canvas",
+   "what": "screenshot kept for conversation",
+   "setups": ["D"],
+   "checks": [
+    {"suite":"client","file":"client/src/components/session/__tests__/ToolScreenshot.test.ts","name":"a screenshot in the conversation > shows a thumbnail under the call, even with the call's row folded"},
+    {"suite":"client","file":"client/src/components/session/__tests__/ToolScreenshot.test.ts","name":"a screenshot in the conversation > shows nothing extra for a call without one"},
+    {"suite":"client","file":"client/src/components/session/__tests__/ToolScreenshot.test.ts","name":"a screenshot in the conversation > opens full size on click and closes on Esc, handing focus back to the thumbnail"},
+    {"suite":"client","file":"client/src/components/session/__tests__/ToolScreenshot.test.ts","name":"a screenshot in the conversation > closes from the backdrop and the close button, but not from the picture"},
+    {"suite":"client","file":"client/src/components/session/__tests__/ToolScreenshot.test.ts","name":"a screenshot in the conversation > disappears rather than showing a broken image when the shot is gone"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Endpoints/CanvasBridgeEndpointTests.cs","name":"WeaveFleet.Api.Tests.Endpoints.CanvasBridgeEndpointTests.A_screenshot_comes_back_on_the_tool_result_as_a_base64_image"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Browser/BrowserBridgeTests.cs","name":"WeaveFleet.Application.Tests.Browser.BrowserBridgeTests.Fleet_keeps_a_copy_of_the_screenshot_for_the_conversation_and_says_where_it_is"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Browser/BrowserBridgeTests.cs","name":"WeaveFleet.Application.Tests.Browser.BrowserBridgeTests.A_screenshot_Fleet_could_not_keep_still_goes_to_the_agent_without_pointing_at_the_conversation"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Endpoints/McpEndpointTests.cs","name":"WeaveFleet.Api.Tests.Endpoints.McpEndpointTests.A_screenshot_comes_back_as_an_image_the_model_sees_and_a_picture_the_conversation_shows"}
+   ]
+  },
+  {
+   "id": "srv-kinds",
+   "group": "Server canvases",
+   "what": "only browser, page; migration 064",
+   "setups": ["D","N","MM","Br","Ph","PW"],
+   "checks": [
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/CanvasOpsTests.cs","name":"WeaveFleet.Application.Tests.Canvases.CanvasOpsTests.OnlyBrowserAndPageKindsAreKnown"},
+    {"suite":"client","file":"client/src/lib/__tests__/server-canvas.test.ts","name":"isServerCanvasKind > knows browser and page canvases, and not the retired diagram and sequence kinds"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Infrastructure.Tests/Data/Repositories/CanvasRepositoryTests.cs","name":"WeaveFleet.Infrastructure.Tests.Data.Repositories.CanvasRepositoryTests.Migration064_DropsDiagramAndSequenceCanvases_AndTheirRevisions_AndKeepsTheRest"}
+   ]
+  },
+  {
+   "id": "srv-ops",
+   "group": "Server canvases",
+   "what": "setPage, showPage; Open/Replace/Apply all-or-nothing",
+   "setups": ["D","N","MM","Br","Ph","PW"],
+   "checks": [
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/CanvasOpsTests.cs","name":"WeaveFleet.Application.Tests.Canvases.CanvasOpsTests.Open_Browser_KeepsThePageAndItsApp"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/CanvasOpsTests.cs","name":"WeaveFleet.Application.Tests.Canvases.CanvasOpsTests.Open_Browser_OnlyTakesPagesOnThisMachine"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/CanvasOpsTests.cs","name":"WeaveFleet.Application.Tests.Canvases.CanvasOpsTests.Open_Browser_RejectsFieldsItDoesNotKnow"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/CanvasOpsTests.cs","name":"WeaveFleet.Application.Tests.Canvases.CanvasOpsTests.Open_Browser_TakesStateSentAsAString"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/CanvasOpsTests.cs","name":"WeaveFleet.Application.Tests.Canvases.CanvasOpsTests.Open_Page_KeepsWhatFleetCopied"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/CanvasOpsTests.cs","name":"WeaveFleet.Application.Tests.Canvases.CanvasOpsTests.Open_Page_NeedsAPageFleetCopied"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/CanvasOpsTests.cs","name":"WeaveFleet.Application.Tests.Canvases.CanvasOpsTests.Open_Page_NeedsAnObject"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/CanvasOpsTests.cs","name":"WeaveFleet.Application.Tests.Canvases.CanvasOpsTests.Open_AnyOtherKind_IsRejected"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/CanvasOpsTests.cs","name":"WeaveFleet.Application.Tests.Canvases.CanvasOpsTests.Replace_Browser_ChangesOnlyWhenThePageOrAppChanges"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/CanvasOpsTests.cs","name":"WeaveFleet.Application.Tests.Canvases.CanvasOpsTests.Replace_Page_IsAlwaysANewShow_EvenOfTheSameCopy"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/CanvasOpsTests.cs","name":"WeaveFleet.Application.Tests.Canvases.CanvasOpsTests.Replace_PassesOnTheOpenError"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/CanvasOpsTests.cs","name":"WeaveFleet.Application.Tests.Canvases.CanvasOpsTests.Apply_Browser_TakesTheLastPage"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/CanvasOpsTests.cs","name":"WeaveFleet.Application.Tests.Canvases.CanvasOpsTests.Apply_Page_ShowsTheGivenPage"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/CanvasOpsTests.cs","name":"WeaveFleet.Application.Tests.Canvases.CanvasOpsTests.Apply_RejectsAnOpTheKindDoesNotTake"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/CanvasOpsTests.cs","name":"WeaveFleet.Application.Tests.Canvases.CanvasOpsTests.Apply_NeedsAtLeastOneOp"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/CanvasOpsTests.cs","name":"WeaveFleet.Application.Tests.Canvases.CanvasOpsTests.Apply_ValidatesTheResultingState"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/CanvasOpsTests.cs","name":"WeaveFleet.Application.Tests.Canvases.CanvasOpsTests.Apply_Page_RejectsAStateOverTheLimit"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/CanvasOpsTests.cs","name":"WeaveFleet.Application.Tests.Canvases.CanvasOpsTests.Apply_AnUnknownKind_IsRejected"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/CanvasOpsTests.cs","name":"WeaveFleet.Application.Tests.Canvases.CanvasOpsTests.ToJson_RecordsEachOpAsItWasApplied"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/CanvasOpsTests.cs","name":"WeaveFleet.Application.Tests.Canvases.CanvasOpsTests.OnlyBrowserAndPageKindsAreKnown"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/CanvasOpsTests.cs","name":"WeaveFleet.Application.Tests.Canvases.CanvasOpsTests.EmptyState_ForAnUnknownKind_Throws"}
+   ]
+  },
+  {
+   "id": "srv-open-title",
+   "group": "Server canvases",
+   "what": "title = identity; reopen; other kind refused; retry on conflict; focus",
+   "setups": ["D","N","MM","Br","Ph","PW"],
+   "checks": [
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/CanvasServiceTests.cs","name":"WeaveFleet.Application.Tests.Canvases.CanvasServiceTests.OpenAsync_CreatesTheCanvasAtV1_AndBroadcastsUpdatedThenFocused"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/CanvasServiceTests.cs","name":"WeaveFleet.Application.Tests.Canvases.CanvasServiceTests.OpenAsync_InAnUnknownSession_IsNotFound"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/CanvasServiceTests.cs","name":"WeaveFleet.Application.Tests.Canvases.CanvasServiceTests.OpenAsync_NeedsATitleOfSensibleLength"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/CanvasServiceTests.cs","name":"WeaveFleet.Application.Tests.Canvases.CanvasServiceTests.OpenAsync_NoLongerCreatesRetiredKinds"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/CanvasServiceTests.cs","name":"WeaveFleet.Application.Tests.Canvases.CanvasServiceTests.OpenAsync_WithAnExistingTitle_ReopensAndRepointsTheCanvas"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/CanvasServiceTests.cs","name":"WeaveFleet.Application.Tests.Canvases.CanvasServiceTests.OpenAsync_WithAnExistingTitleAndTheSameState_OnlyFocuses"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/CanvasServiceTests.cs","name":"WeaveFleet.Application.Tests.Canvases.CanvasServiceTests.OpenAsync_WithAnExistingTitleAndTheSameState_ReopensAClosedCanvas"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/CanvasServiceTests.cs","name":"WeaveFleet.Application.Tests.Canvases.CanvasServiceTests.OpenAsync_Page_ShowingAgainIsANewVersion"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/CanvasServiceTests.cs","name":"WeaveFleet.Application.Tests.Canvases.CanvasServiceTests.OpenAsync_WithAnExistingTitleOfAnotherKind_IsRejected"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/CanvasServiceTests.cs","name":"WeaveFleet.Application.Tests.Canvases.CanvasServiceTests.OpenAsync_RetriesAgainstTheNewVersion_WhenAnotherWriterGetsThereFirst"}
+   ]
+  },
+  {
+   "id": "srv-crud",
+   "group": "Server canvases",
+   "what": "list/read(marks agent-seen)/focus/close",
+   "setups": ["D","N","MM","Br","Ph","PW"],
+   "checks": [
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/CanvasServiceTests.cs","name":"WeaveFleet.Application.Tests.Canvases.CanvasServiceTests.CloseThenFocus_ClosesAndReopensTheCanvas"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/CanvasServiceTests.cs","name":"WeaveFleet.Application.Tests.Canvases.CanvasServiceTests.ReadAsync_RendersTheCanvasAndMarksItSeen"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/CanvasServiceTests.cs","name":"WeaveFleet.Application.Tests.Canvases.CanvasServiceTests.UnknownCanvases_AreNotFound"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/CanvasServiceTests.cs","name":"WeaveFleet.Application.Tests.Canvases.CanvasServiceTests.ARetiredKindStoredBeforeTheUpgrade_IsHiddenFromListAndGet"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Endpoints/CanvasEndpointTests.cs","name":"WeaveFleet.Api.Tests.Endpoints.CanvasEndpointTests.List_returns_the_open_canvases_oldest_first_with_their_full_state"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Endpoints/CanvasEndpointTests.cs","name":"WeaveFleet.Api.Tests.Endpoints.CanvasEndpointTests.List_leaves_out_a_canvas_of_a_retired_kind_that_is_still_saved"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Endpoints/CanvasEndpointTests.cs","name":"WeaveFleet.Api.Tests.Endpoints.CanvasEndpointTests.Focus_reopens_a_closed_canvas_and_returns_it"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Endpoints/CanvasEndpointTests.cs","name":"WeaveFleet.Api.Tests.Endpoints.CanvasEndpointTests.Focus_returns_not_found_for_an_unknown_canvas_or_another_users_session"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Endpoints/CanvasEndpointTests.cs","name":"WeaveFleet.Api.Tests.Endpoints.CanvasEndpointTests.List_returns_an_empty_array_for_a_session_without_canvases"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Endpoints/CanvasEndpointTests.cs","name":"WeaveFleet.Api.Tests.Endpoints.CanvasEndpointTests.Close_removes_the_canvas_from_the_list_and_sends_canvas_closed"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Endpoints/CanvasEndpointTests.cs","name":"WeaveFleet.Api.Tests.Endpoints.CanvasEndpointTests.Close_is_idempotent"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Endpoints/CanvasEndpointTests.cs","name":"WeaveFleet.Api.Tests.Endpoints.CanvasEndpointTests.Close_returns_not_found_for_an_unknown_canvas_or_one_from_another_session"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Endpoints/CanvasEndpointTests.cs","name":"WeaveFleet.Api.Tests.Endpoints.CanvasEndpointTests.Another_users_session_and_canvases_return_not_found"}
+   ]
+  },
+  {
+   "id": "srv-update-page",
+   "group": "Server canvases",
+   "what": "in-place page change (choice) w/o focus",
+   "setups": ["D"],
+   "checks": [
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/CanvasServiceTests.cs","name":"WeaveFleet.Application.Tests.Canvases.CanvasServiceTests.UpdatePageAsync_ChangesAPageInPlace_WithoutFocusing"}
+   ]
+  },
+  {
+   "id": "srv-events",
+   "group": "Server canvases",
+   "what": "canvas.updated/focused/closed on session:{id}; session.pages",
+   "setups": ["D","N","MM","Br","Ph","PW"],
+   "checks": [
+    {"suite":"dotnet","file":"tests/WeaveFleet.IntegrationTests/Sessions/SignalREventContractTests.cs","name":"WeaveFleet.IntegrationTests.Sessions.SignalREventContractTests.Pages_shown_and_closed_reach_the_session_list_live_and_on_reload"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.IntegrationTests/Sessions/SignalREventContractTests.cs","name":"WeaveFleet.IntegrationTests.Sessions.SignalREventContractTests.Hub_sends_canvas_events_with_the_exact_wire_shape"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/CanvasServiceTests.cs","name":"WeaveFleet.Application.Tests.Canvases.CanvasServiceTests.OpenAsync_CreatesTheCanvasAtV1_AndBroadcastsUpdatedThenFocused"}
+   ]
+  },
+  {
+   "id": "srv-validate",
+   "group": "Server canvases",
+   "what": "loopback URLs only; page ids; 256KB",
+   "setups": ["D","N","MM","Br","Ph","PW"],
+   "checks": [
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/CanvasOpsTests.cs","name":"WeaveFleet.Application.Tests.Canvases.CanvasOpsTests.Open_Browser_OnlyTakesPagesOnThisMachine"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/CanvasOpsTests.cs","name":"WeaveFleet.Application.Tests.Canvases.CanvasOpsTests.Apply_Page_RejectsAStateOverTheLimit"}
+   ]
+  },
+  {
+   "id": "srv-repo",
+   "group": "Server canvases",
+   "what": "versioned rows + revisions, agent-seen version",
+   "setups": ["D","N","MM","Br","Ph","PW"],
+   "checks": [
+    {"suite":"dotnet","file":"tests/WeaveFleet.Infrastructure.Tests/Data/Repositories/CanvasRepositoryTests.cs","name":"WeaveFleet.Infrastructure.Tests.Data.Repositories.CanvasRepositoryTests.InsertAsync_RoundTripsCanvasAndFirstRevision"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Infrastructure.Tests/Data/Repositories/CanvasRepositoryTests.cs","name":"WeaveFleet.Infrastructure.Tests.Data.Repositories.CanvasRepositoryTests.InsertAsync_ReturnsFalseAndWritesNothing_ForAnotherUsersSession"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Infrastructure.Tests/Data/Repositories/CanvasRepositoryTests.cs","name":"WeaveFleet.Infrastructure.Tests.Data.Repositories.CanvasRepositoryTests.InsertAsync_ReturnsFalse_ForUnknownSession"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Infrastructure.Tests/Data/Repositories/CanvasRepositoryTests.cs","name":"WeaveFleet.Infrastructure.Tests.Data.Repositories.CanvasRepositoryTests.ReadsAndWrites_AreScopedToTheOwner"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Infrastructure.Tests/Data/Repositories/CanvasRepositoryTests.cs","name":"WeaveFleet.Infrastructure.Tests.Data.Repositories.CanvasRepositoryTests.GetByIdAsync_ReturnsNull_ForCanvasOfAnotherSession"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Infrastructure.Tests/Data/Repositories/CanvasRepositoryTests.cs","name":"WeaveFleet.Infrastructure.Tests.Data.Repositories.CanvasRepositoryTests.ListBySessionIdAsync_ReturnsOpenCanvasesOldestFirst_AndClosedOnlyWhenAsked"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Infrastructure.Tests/Data/Repositories/CanvasRepositoryTests.cs","name":"WeaveFleet.Infrastructure.Tests.Data.Repositories.CanvasRepositoryTests.SetClosedAtAsync_ClosesAndReopens"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Infrastructure.Tests/Data/Repositories/CanvasRepositoryTests.cs","name":"WeaveFleet.Infrastructure.Tests.Data.Repositories.CanvasRepositoryTests.GetByTitleAsync_FindsClosedCanvases_AndPrefersTheMostRecentlyUpdated"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Infrastructure.Tests/Data/Repositories/CanvasRepositoryTests.cs","name":"WeaveFleet.Infrastructure.Tests.Data.Repositories.CanvasRepositoryTests.TryUpdateAsync_WritesStateAndRevision_WhenVersionMatches"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Infrastructure.Tests/Data/Repositories/CanvasRepositoryTests.cs","name":"WeaveFleet.Infrastructure.Tests.Data.Repositories.CanvasRepositoryTests.TryUpdateAsync_ReturnsFalseAndWritesNothing_WhenVersionIsStale"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Infrastructure.Tests/Data/Repositories/CanvasRepositoryTests.cs","name":"WeaveFleet.Infrastructure.Tests.Data.Repositories.CanvasRepositoryTests.TryUpdateAsync_ConcurrentWriters_OneWinsAndTheLoserRetriesAgainstTheNewState"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Infrastructure.Tests/Data/Repositories/CanvasRepositoryTests.cs","name":"WeaveFleet.Infrastructure.Tests.Data.Repositories.CanvasRepositoryTests.TryUpdateAsync_NeverMovesAgentSeenVersionBackwards"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Infrastructure.Tests/Data/Repositories/CanvasRepositoryTests.cs","name":"WeaveFleet.Infrastructure.Tests.Data.Repositories.CanvasRepositoryTests.TryUpdateAsync_Throws_WhenVersionsDoNotLineUp"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Infrastructure.Tests/Data/Repositories/CanvasRepositoryTests.cs","name":"WeaveFleet.Infrastructure.Tests.Data.Repositories.CanvasRepositoryTests.MarkAgentSeenAsync_MovesForwardOnly_AndStopsAtTheCurrentVersion"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Infrastructure.Tests/Data/Repositories/CanvasRepositoryTests.cs","name":"WeaveFleet.Infrastructure.Tests.Data.Repositories.CanvasRepositoryTests.ListRevisionsAsync_ReturnsOnlyRevisionsAfterTheGivenVersion"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Infrastructure.Tests/Data/Repositories/CanvasRepositoryTests.cs","name":"WeaveFleet.Infrastructure.Tests.Data.Repositories.CanvasRepositoryTests.DeletingASession_DeletesItsCanvasesAndRevisions"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Infrastructure.Tests/Data/Repositories/CanvasRepositoryTests.cs","name":"WeaveFleet.Infrastructure.Tests.Data.Repositories.CanvasRepositoryTests.Migration064_DropsDiagramAndSequenceCanvases_AndTheirRevisions_AndKeepsTheRest"}
+   ]
+  },
+  {
+   "id": "srv-rest",
+   "group": "Server canvases",
+   "what": "GET list, DELETE, POST focus",
+   "setups": ["D","N","MM","Br","Ph","PW"],
+   "checks": [
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Endpoints/CanvasEndpointTests.cs","name":"WeaveFleet.Api.Tests.Endpoints.CanvasEndpointTests.List_returns_the_open_canvases_oldest_first_with_their_full_state"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Endpoints/CanvasEndpointTests.cs","name":"WeaveFleet.Api.Tests.Endpoints.CanvasEndpointTests.List_leaves_out_a_canvas_of_a_retired_kind_that_is_still_saved"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Endpoints/CanvasEndpointTests.cs","name":"WeaveFleet.Api.Tests.Endpoints.CanvasEndpointTests.Focus_reopens_a_closed_canvas_and_returns_it"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Endpoints/CanvasEndpointTests.cs","name":"WeaveFleet.Api.Tests.Endpoints.CanvasEndpointTests.Focus_returns_not_found_for_an_unknown_canvas_or_another_users_session"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Endpoints/CanvasEndpointTests.cs","name":"WeaveFleet.Api.Tests.Endpoints.CanvasEndpointTests.List_returns_an_empty_array_for_a_session_without_canvases"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Endpoints/CanvasEndpointTests.cs","name":"WeaveFleet.Api.Tests.Endpoints.CanvasEndpointTests.Close_removes_the_canvas_from_the_list_and_sends_canvas_closed"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Endpoints/CanvasEndpointTests.cs","name":"WeaveFleet.Api.Tests.Endpoints.CanvasEndpointTests.Close_is_idempotent"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Endpoints/CanvasEndpointTests.cs","name":"WeaveFleet.Api.Tests.Endpoints.CanvasEndpointTests.Close_returns_not_found_for_an_unknown_canvas_or_one_from_another_session"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Endpoints/CanvasEndpointTests.cs","name":"WeaveFleet.Api.Tests.Endpoints.CanvasEndpointTests.Another_users_session_and_canvases_return_not_found"}
+   ]
+  },
+  {
+   "id": "cli-sync",
+   "group": "Server canvases",
+   "what": "load list, apply events, buffer during load, never older version, reload on reconnect",
+   "setups": ["D","N","MM"],
+   "checks": [
+    {"suite":"client","file":"client/src/composables/__tests__/use-server-canvases.test.ts","name":"useServerCanvases > loads the session's canvases and applies its canvas events"},
+    {"suite":"client","file":"client/src/composables/__tests__/use-server-canvases.test.ts","name":"useServerCanvases > replays events that arrive while the list loads, so an older list can't undo them"},
+    {"suite":"client","file":"client/src/composables/__tests__/use-server-canvases.test.ts","name":"useServerCanvases > ignores canvases of a retired kind, from the list and from live events"},
+    {"suite":"client","file":"client/src/composables/__tests__/use-server-canvases.test.ts","name":"useServerCanvases > loads again on reconnect, since canvas events aren't replayed"},
+    {"suite":"client","file":"client/src/composables/__tests__/use-server-canvases.test.ts","name":"useServerCanvases > loads and subscribes again when the session changes"},
+    {"suite":"client","file":"client/src/stores/__tests__/canvases.test.ts","name":"useCanvasesStore server canvases > adds a tab for canvas.updated and brings it forward on canvas.focused"},
+    {"suite":"client","file":"client/src/stores/__tests__/canvases.test.ts","name":"useCanvasesStore server canvases > redraws the same tab in place on a later version"},
+    {"suite":"client","file":"client/src/stores/__tests__/canvases.test.ts","name":"useCanvasesStore server canvases > ignores an update older than the tab it would replace"},
+    {"suite":"client","file":"client/src/stores/__tests__/canvases.test.ts","name":"useCanvasesStore server canvases > removes the tab on canvas.closed, and a second close is a no-op"},
+    {"suite":"client","file":"client/src/stores/__tests__/canvases.test.ts","name":"useCanvasesStore server canvases > ignores focus for a canvas that isn't open"},
+    {"suite":"client","file":"client/src/stores/__tests__/canvases.test.ts","name":"useCanvasesStore server canvases > skips the retired diagram and sequence kinds, which an older server may still send"},
+    {"suite":"client","file":"client/src/stores/__tests__/canvases.test.ts","name":"useCanvasesStore server canvases > skips a canvas kind it can't show"},
+    {"suite":"client","file":"client/src/stores/__tests__/canvases.test.ts","name":"useCanvasesStore server canvases > shows a browser canvas as a browser tab with its page, app and title"},
+    {"suite":"client","file":"client/src/stores/__tests__/canvases.test.ts","name":"useCanvasesStore server canvases > shows a page canvas as a page tab with Fleet's copy and its title"},
+    {"suite":"client","file":"client/src/stores/__tests__/canvases.test.ts","name":"useCanvasesStore server canvases > replaces only the server canvases when a list loads"}
+   ]
+  },
+  {
+   "id": "cli-close-srv",
+   "group": "Server canvases",
+   "what": "optimistic close, comes back if refused",
+   "setups": ["D"],
+   "checks": [
+    {"suite":"client","file":"client/src/composables/__tests__/use-server-canvases.test.ts","name":"closeServerCanvas > removes the tab at once and asks the server to close it"},
+    {"suite":"client","file":"client/src/composables/__tests__/use-server-canvases.test.ts","name":"closeServerCanvas > brings the tab back when the server refuses"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.test.ts","name":"CanvasHost > closes a server canvas through the server"}
+   ]
+  },
+  {
+   "id": "tool-canvas",
+   "group": "Agent tools",
+   "what": "fleet_canvas_list/read/focus; read adds app status/logs",
+   "setups": ["D","N"],
+   "checks": [
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/CanvasBridgeTests.cs","name":"WeaveFleet.Application.Tests.Canvases.CanvasBridgeTests.A_call_Fleet_cannot_place_gets_the_same_not_found"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/CanvasBridgeTests.cs","name":"WeaveFleet.Application.Tests.Canvases.CanvasBridgeTests.A_call_goes_to_whichever_harness_knows_its_token"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/CanvasBridgeTests.cs","name":"WeaveFleet.Application.Tests.Canvases.CanvasBridgeTests.List_shows_one_line_per_open_canvas"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/CanvasBridgeTests.cs","name":"WeaveFleet.Application.Tests.Canvases.CanvasBridgeTests.List_leaves_out_closed_canvases_and_retired_kinds"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/CanvasBridgeTests.cs","name":"WeaveFleet.Application.Tests.Canvases.CanvasBridgeTests.Read_returns_the_whole_canvas_as_text"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/CanvasBridgeTests.cs","name":"WeaveFleet.Application.Tests.Canvases.CanvasBridgeTests.Read_of_an_unknown_canvas_points_at_the_list"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/CanvasBridgeTests.cs","name":"WeaveFleet.Application.Tests.Canvases.CanvasBridgeTests.Focus_brings_the_canvas_forward"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/CanvasBridgeTests.cs","name":"WeaveFleet.Application.Tests.Canvases.CanvasBridgeTests.Tools_that_name_a_canvas_need_its_id"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/CanvasBridgeTests.cs","name":"WeaveFleet.Application.Tests.Canvases.CanvasBridgeTests.Reading_a_browser_canvas_adds_its_app_status_and_recent_output"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/CanvasBridgeTests.cs","name":"WeaveFleet.Application.Tests.Canvases.CanvasBridgeTests.An_app_Fleet_ran_before_it_restarted_reads_as_stopped"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/CanvasBridgeTests.cs","name":"WeaveFleet.Application.Tests.Canvases.CanvasBridgeTests.Another_users_app_is_left_out_of_a_read"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Endpoints/CanvasBridgeEndpointTests.cs","name":"WeaveFleet.Api.Tests.Endpoints.CanvasBridgeEndpointTests.Read_list_and_focus_answer_with_tool_text"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Endpoints/CanvasBridgeEndpointTests.cs","name":"WeaveFleet.Api.Tests.Endpoints.CanvasBridgeEndpointTests.A_call_Fleet_cannot_place_returns_not_found"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Endpoints/CanvasBridgeEndpointTests.cs","name":"WeaveFleet.Api.Tests.Endpoints.CanvasBridgeEndpointTests.A_call_from_another_machine_returns_not_found_even_with_a_valid_token"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Endpoints/CanvasBridgeEndpointTests.cs","name":"WeaveFleet.Api.Tests.Endpoints.CanvasBridgeEndpointTests.Canvas_errors_come_back_with_their_message_and_a_matching_status"}
+   ]
+  },
+  {
+   "id": "tool-app-start",
+   "group": "Agent tools",
+   "what": "starts app, tab at once, waits ≤3 min; again restarts",
+   "setups": ["D","N"],
+   "checks": [
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Browser/BrowserBridgeTests.cs","name":"WeaveFleet.Application.Tests.Browser.BrowserBridgeTests.App_start_runs_the_command_in_the_session_folder_and_shows_the_page_it_found"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Browser/BrowserBridgeTests.cs","name":"WeaveFleet.Application.Tests.Browser.BrowserBridgeTests.The_tab_opens_as_soon_as_the_app_starts_and_shows_the_page_once_it_answers"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Browser/BrowserBridgeTests.cs","name":"WeaveFleet.Application.Tests.Browser.BrowserBridgeTests.Starting_the_same_command_again_restarts_it_and_keeps_the_page_in_the_tab"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Browser/BrowserBridgeTests.cs","name":"WeaveFleet.Application.Tests.Browser.BrowserBridgeTests.A_command_Fleet_ran_before_it_restarted_starts_again_under_its_id_and_port"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Browser/BrowserBridgeTests.cs","name":"WeaveFleet.Application.Tests.Browser.BrowserBridgeTests.A_command_that_serves_nothing_returns_the_problem_and_its_last_output_and_the_tab_stays_on_the_app"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Browser/BrowserBridgeTests.cs","name":"WeaveFleet.Application.Tests.Browser.BrowserBridgeTests.A_start_past_the_cap_returns_why_and_opens_no_tab"}
+   ]
+  },
+  {
+   "id": "tool-browser-open",
+   "group": "Agent tools",
+   "what": "loopback URL, no appId",
+   "setups": ["D"],
+   "checks": [
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Browser/BrowserBridgeTests.cs","name":"WeaveFleet.Application.Tests.Browser.BrowserBridgeTests.Other_ports_are_told_apart_from_the_page_by_number"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Browser/BrowserBridgeTests.cs","name":"WeaveFleet.Application.Tests.Browser.BrowserBridgeTests.Browser_open_only_shows_pages_on_this_machine"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Browser/BrowserBridgeTests.cs","name":"WeaveFleet.Application.Tests.Browser.BrowserBridgeTests.Browser_open_shows_a_running_page_without_an_app"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Browser/BrowserBridgeTests.cs","name":"WeaveFleet.Application.Tests.Browser.BrowserBridgeTests.Browser_open_needs_an_address_even_though_a_starting_app_tab_has_none"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Endpoints/CanvasBridgeEndpointTests.cs","name":"WeaveFleet.Api.Tests.Endpoints.CanvasBridgeEndpointTests.Browser_open_stores_the_canvas_for_the_session_owner_and_returns_the_tool_result"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.IntegrationTests/Harnesses/OpenCode2/OpenCode2LiveTests.cs","name":"WeaveFleet.IntegrationTests.Harnesses.OpenCode2.OpenCode2LiveTests.The_agent_opens_a_browser_canvas_with_Fleets_tool"}
+   ]
+  },
+  {
+   "id": "tool-screenshot",
+   "group": "Agent tools",
+   "what": "page or browser canvas, viewports",
+   "setups": ["D"],
+   "checks": [
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Browser/BrowserBridgeTests.cs","name":"WeaveFleet.Application.Tests.Browser.BrowserBridgeTests.A_screenshot_of_a_page_canvas_shoots_Fleet_s_copy_of_the_page"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Browser/BrowserBridgeTests.cs","name":"WeaveFleet.Application.Tests.Browser.BrowserBridgeTests.A_path_that_leaves_the_page_is_refused"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Browser/BrowserBridgeTests.cs","name":"WeaveFleet.Application.Tests.Browser.BrowserBridgeTests.A_screenshot_shoots_the_page_the_canvas_shows_and_comes_back_as_an_image"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Browser/BrowserBridgeTests.cs","name":"WeaveFleet.Application.Tests.Browser.BrowserBridgeTests.A_phone_screenshot_uses_the_narrow_window"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Browser/BrowserBridgeTests.cs","name":"WeaveFleet.Application.Tests.Browser.BrowserBridgeTests.A_path_shoots_another_page_of_the_same_app_without_moving_the_canvas"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Browser/BrowserBridgeTests.cs","name":"WeaveFleet.Application.Tests.Browser.BrowserBridgeTests.A_path_that_leaves_this_machine_is_refused"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Browser/BrowserBridgeTests.cs","name":"WeaveFleet.Application.Tests.Browser.BrowserBridgeTests.An_unknown_viewport_says_which_ones_there_are"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Browser/BrowserBridgeTests.cs","name":"WeaveFleet.Application.Tests.Browser.BrowserBridgeTests.A_screenshot_of_an_app_that_stopped_says_so_with_its_last_output"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Browser/BrowserBridgeTests.cs","name":"WeaveFleet.Application.Tests.Browser.BrowserBridgeTests.A_caveat_about_the_picture_is_told_to_the_agent_with_it"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Browser/BrowserBridgeTests.cs","name":"WeaveFleet.Application.Tests.Browser.BrowserBridgeTests.Fleet_keeps_a_copy_of_the_screenshot_for_the_conversation_and_says_where_it_is"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Browser/BrowserBridgeTests.cs","name":"WeaveFleet.Application.Tests.Browser.BrowserBridgeTests.A_screenshot_Fleet_could_not_keep_still_goes_to_the_agent_without_pointing_at_the_conversation"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Browser/BrowserBridgeTests.cs","name":"WeaveFleet.Application.Tests.Browser.BrowserBridgeTests.A_screenshot_without_a_browser_on_the_machine_says_what_to_install"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Browser/BrowserBridgeTests.cs","name":"WeaveFleet.Application.Tests.Browser.BrowserBridgeTests.A_screenshot_of_a_canvas_in_another_session_is_not_found"}
+   ]
+  },
+  {
+   "id": "tool-browser-read-act",
+   "group": "Agent tools",
+   "what": "agent's own tab; shows/focuses a canvas",
+   "setups": ["D"],
+   "checks": [
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Browser/AgentBrowserBridgeTests.cs","name":"WeaveFleet.Application.Tests.Browser.AgentBrowserBridgeTests.Open_starts_a_tab_and_hands_back_the_page_so_the_agent_can_act_next"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Browser/AgentBrowserBridgeTests.cs","name":"WeaveFleet.Application.Tests.Browser.AgentBrowserBridgeTests.An_action_without_a_tab_goes_to_the_one_the_agent_used_last"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Browser/AgentBrowserBridgeTests.cs","name":"WeaveFleet.Application.Tests.Browser.AgentBrowserBridgeTests.With_no_tab_open_the_agent_is_told_to_open_one"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Browser/AgentBrowserBridgeTests.cs","name":"WeaveFleet.Application.Tests.Browser.AgentBrowserBridgeTests.A_refusal_reaches_the_agent_as_the_tools_error"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Browser/AgentBrowserBridgeTests.cs","name":"WeaveFleet.Application.Tests.Browser.AgentBrowserBridgeTests.A_screenshot_of_the_agents_tab_comes_back_as_an_image"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Browser/AgentBrowserBridgeTests.cs","name":"WeaveFleet.Application.Tests.Browser.AgentBrowserBridgeTests.A_caller_Fleet_doesnt_know_is_turned_away"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Infrastructure.Tests/Browser/CdpAgentBrowserTests.cs","name":"WeaveFleet.Infrastructure.Tests.Browser.CdpAgentBrowserTests.An_agent_fills_the_form_clicks_save_and_reads_the_result_and_the_console"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Infrastructure.Tests/Browser/CdpAgentBrowserTests.cs","name":"WeaveFleet.Infrastructure.Tests.Browser.CdpAgentBrowserTests.Pages_outside_the_sessions_own_are_refused_and_a_link_to_one_is_blocked"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Infrastructure.Tests/Browser/CdpAgentBrowserTests.cs","name":"WeaveFleet.Infrastructure.Tests.Browser.CdpAgentBrowserTests.Scripts_run_only_when_the_user_allows_them"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Infrastructure.Tests/Browser/CdpAgentBrowserTests.cs","name":"WeaveFleet.Infrastructure.Tests.Browser.CdpAgentBrowserTests.A_dialog_stops_the_action_and_the_agent_answers_it"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Infrastructure.Tests/Browser/CdpAgentBrowserTests.cs","name":"WeaveFleet.Infrastructure.Tests.Browser.CdpAgentBrowserTests.A_popup_to_a_page_outside_the_sessions_own_never_loads_and_the_agent_is_told_about_it"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Infrastructure.Tests/Browser/CdpAgentBrowserTests.cs","name":"WeaveFleet.Infrastructure.Tests.Browser.CdpAgentBrowserTests.Dropdowns_checkboxes_and_keys_work_like_a_person_using_them"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Infrastructure.Tests/Browser/CdpAgentBrowserTests.cs","name":"WeaveFleet.Infrastructure.Tests.Browser.CdpAgentBrowserTests.A_wait_that_times_out_fails_with_condition_unmet_so_OpenCode_2_can_report_met_false"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Infrastructure.Tests/Browser/CdpAgentBrowserTests.cs","name":"WeaveFleet.Infrastructure.Tests.Browser.CdpAgentBrowserTests.A_fill_or_pick_the_page_didnt_take_is_a_failure_not_a_success"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Infrastructure.Tests/Browser/CdpAgentBrowserTests.cs","name":"WeaveFleet.Infrastructure.Tests.Browser.CdpAgentBrowserTests.A_failed_request_shows_in_the_tabs_requests"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Infrastructure.Tests/Browser/CdpAgentBrowserTests.cs","name":"WeaveFleet.Infrastructure.Tests.Browser.CdpAgentBrowserTests.A_tab_behind_another_sessions_tab_still_takes_clicks_at_once_and_its_picture_is_current"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Infrastructure.Tests/Browser/CdpAgentBrowserTests.cs","name":"WeaveFleet.Infrastructure.Tests.Browser.CdpAgentBrowserTests.With_the_browser_off_nothing_runs"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Infrastructure.Tests/Browser/CdpAgentBrowserTests.cs","name":"WeaveFleet.Infrastructure.Tests.Browser.CdpAgentBrowserTests.A_tab_that_isnt_the_sessions_is_unavailable"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Infrastructure.Tests/Browser/CdpAgentBrowserTests.cs","name":"WeaveFleet.Infrastructure.Tests.Browser.CdpAgentBrowserTests.The_sessions_own_pages_are_its_apps_ports_and_its_page_canvases_on_Fleet"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Infrastructure.Tests/Browser/CdpAgentBrowserTests.cs","name":"WeaveFleet.Infrastructure.Tests.Browser.CdpAgentBrowserTests.Settings_default_to_on_own_pages_and_no_scripts"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.IntegrationTests/Harnesses/OpenCode2/OpenCode2LiveTests.cs","name":"WeaveFleet.IntegrationTests.Harnesses.OpenCode2.OpenCode2LiveTests.The_agent_calls_a_browser_tool_while_Fleet_is_its_browser_and_V2_does_not_refuse_it"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Browser/AgentBrowserCanvasTests.cs","name":"WeaveFleet.Application.Tests.Browser.AgentBrowserCanvasTests.A_page_on_this_machine_with_no_canvas_gets_a_new_browser_canvas_titled_Browser"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Browser/AgentBrowserCanvasTests.cs","name":"WeaveFleet.Application.Tests.Browser.AgentBrowserCanvasTests.The_title_the_agent_gave_names_the_new_canvas"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Browser/AgentBrowserCanvasTests.cs","name":"WeaveFleet.Application.Tests.Browser.AgentBrowserCanvasTests.A_canvas_already_showing_that_app_is_brought_forward_instead_of_opening_another"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Browser/AgentBrowserCanvasTests.cs","name":"WeaveFleet.Application.Tests.Browser.AgentBrowserCanvasTests.The_app_is_the_same_by_address_and_port_so_another_port_gets_its_own_canvas"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Browser/AgentBrowserCanvasTests.cs","name":"WeaveFleet.Application.Tests.Browser.AgentBrowserCanvasTests.A_canvas_the_user_closed_isnt_matched_so_the_page_gets_a_new_one"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Browser/AgentBrowserCanvasTests.cs","name":"WeaveFleet.Application.Tests.Browser.AgentBrowserCanvasTests.A_page_that_isnt_on_this_machine_gets_no_canvas"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Browser/AgentBrowserCanvasTests.cs","name":"WeaveFleet.Application.Tests.Browser.AgentBrowserCanvasTests.An_address_that_isnt_one_gets_no_canvas"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Browser/AgentBrowserCanvasTests.cs","name":"WeaveFleet.Application.Tests.Browser.AgentBrowserCanvasTests.A_page_canvas_isnt_taken_for_a_browser_canvas_on_the_same_address"}
+   ]
+  },
+  {
+   "id": "tool-page-show",
+   "group": "Agent tools",
+   "what": "copy, check, open tab",
+   "setups": ["D"],
+   "checks": [
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Pages/PageBridgeTests.cs","name":"WeaveFleet.Application.Tests.Pages.PageBridgeTests.A_page_is_copied_and_shown_in_a_page_canvas"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Pages/PageBridgeTests.cs","name":"WeaveFleet.Application.Tests.Pages.PageBridgeTests.Fleet_checks_the_page_it_serves_and_a_clean_check_is_the_end_of_it_for_a_report"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Pages/PageBridgeTests.cs","name":"WeaveFleet.Application.Tests.Pages.PageBridgeTests.What_the_check_finds_is_listed_for_the_agent_to_fix_before_it_shows_the_page_again"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Pages/PageBridgeTests.cs","name":"WeaveFleet.Application.Tests.Pages.PageBridgeTests.A_page_Fleet_could_not_check_leaves_the_agent_the_screenshot"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Pages/PageBridgeTests.cs","name":"WeaveFleet.Application.Tests.Pages.PageBridgeTests.Without_a_checker_the_agent_is_pointed_at_the_screenshot_as_before"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Pages/PageBridgeTests.cs","name":"WeaveFleet.Application.Tests.Pages.PageBridgeTests.Showing_the_same_file_again_updates_its_tab_and_keeps_its_address"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Pages/PageBridgeTests.cs","name":"WeaveFleet.Application.Tests.Pages.PageBridgeTests.Another_file_gets_its_own_tab_named_after_it_by_default"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Pages/PageBridgeTests.cs","name":"WeaveFleet.Application.Tests.Pages.PageBridgeTests.A_title_already_showing_another_file_moves_to_this_one_and_the_old_copy_goes"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Pages/PageBridgeTests.cs","name":"WeaveFleet.Application.Tests.Pages.PageBridgeTests.A_page_in_the_conversation_is_a_copy_named_in_the_metadata_and_opens_no_tab"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Pages/PageBridgeTests.cs","name":"WeaveFleet.Application.Tests.Pages.PageBridgeTests.Showing_a_file_in_the_conversation_again_keeps_the_page_the_last_answer_showed"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Pages/PageBridgeTests.cs","name":"WeaveFleet.Application.Tests.Pages.PageBridgeTests.A_page_in_the_conversation_has_no_canvas_so_its_check_leaves_the_screenshot_out"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Pages/PageBridgeTests.cs","name":"WeaveFleet.Application.Tests.Pages.PageBridgeTests.No_placement_or_tab_shows_the_page_in_a_tab_as_before"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Pages/PageBridgeTests.cs","name":"WeaveFleet.Application.Tests.Pages.PageBridgeTests.A_placement_Fleet_does_not_know_is_refused_before_anything_is_copied"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Pages/PageBridgeTests.cs","name":"WeaveFleet.Application.Tests.Pages.PageBridgeTests.A_relative_path_is_taken_from_the_session_folder"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Pages/PageBridgeTests.cs","name":"WeaveFleet.Application.Tests.Pages.PageBridgeTests.A_file_that_is_not_there_is_refused"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Pages/PageBridgeTests.cs","name":"WeaveFleet.Application.Tests.Pages.PageBridgeTests.A_file_that_is_not_a_page_points_diagrams_at_the_fleet_diagrams_skill"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Pages/PageBridgeTests.cs","name":"WeaveFleet.Application.Tests.Pages.PageBridgeTests.A_page_in_a_project_folder_is_sent_to_fleet_app_start"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Pages/PageBridgeTests.cs","name":"WeaveFleet.Application.Tests.Pages.PageBridgeTests.A_page_that_loads_source_code_is_sent_to_fleet_app_start"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Pages/PageBridgeTests.cs","name":"WeaveFleet.Application.Tests.Pages.PageBridgeTests.Links_that_will_not_load_are_shown_with_the_page_and_told_to_the_agent"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Pages/PageBridgeTests.cs","name":"WeaveFleet.Application.Tests.Pages.PageBridgeTests.A_copy_Fleet_refuses_opens_no_tab"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Pages/PageBridgeTests.cs","name":"WeaveFleet.Application.Tests.Pages.PageBridgeTests.A_title_taken_by_a_browser_canvas_is_refused_and_the_new_copy_is_dropped"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Pages/PageBridgeTests.cs","name":"WeaveFleet.Application.Tests.Pages.PageBridgeTests.A_call_Fleet_cannot_place_gets_the_same_not_found"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.IntegrationTests/Harnesses/OpenCode2/OpenCode2LiveTests.cs","name":"WeaveFleet.IntegrationTests.Harnesses.OpenCode2.OpenCode2LiveTests.The_agent_shows_a_page_it_wrote_and_is_sent_there_from_a_file_server"}
+   ]
+  },
+  {
+   "id": "tool-walkthrough",
+   "group": "Agent tools",
+   "what": "page tab",
+   "setups": ["D"],
+   "checks": [
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Walkthroughs/WalkthroughBridgeTests.cs","name":"WeaveFleet.Application.Tests.Walkthroughs.WalkthroughBridgeTests.Each_chapter_gets_the_hunks_of_its_files_and_the_page_shows_in_a_page_tab"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Walkthroughs/WalkthroughBridgeTests.cs","name":"WeaveFleet.Application.Tests.Walkthroughs.WalkthroughBridgeTests.A_file_that_isnt_in_the_change_is_refused_with_the_files_that_are"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Walkthroughs/WalkthroughBridgeTests.cs","name":"WeaveFleet.Application.Tests.Walkthroughs.WalkthroughBridgeTests.Also_changed_takes_patterns_and_says_which_matched_nothing"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Walkthroughs/WalkthroughBridgeTests.cs","name":"WeaveFleet.Application.Tests.Walkthroughs.WalkthroughBridgeTests.The_same_title_updates_its_tab"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Walkthroughs/WalkthroughBridgeTests.cs","name":"WeaveFleet.Application.Tests.Walkthroughs.WalkthroughBridgeTests.From_and_to_show_what_a_branch_adds_and_leave_the_folder_out"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Walkthroughs/WalkthroughBridgeTests.cs","name":"WeaveFleet.Application.Tests.Walkthroughs.WalkthroughBridgeTests.A_reference_that_isnt_one_is_refused"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Walkthroughs/WalkthroughBridgeTests.cs","name":"WeaveFleet.Application.Tests.Walkthroughs.WalkthroughBridgeTests.A_guide_that_isnt_ready_says_what_to_fix"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Walkthroughs/WalkthroughBridgeTests.cs","name":"WeaveFleet.Application.Tests.Walkthroughs.WalkthroughBridgeTests.A_guide_sent_as_a_string_of_JSON_is_read"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Walkthroughs/WalkthroughBridgeTests.cs","name":"WeaveFleet.Application.Tests.Walkthroughs.WalkthroughBridgeTests.The_page_data_cant_end_its_script"}
+   ]
+  },
+  {
+   "id": "tool-switches",
+   "group": "Agent tools",
+   "what": "Browser / walkthrough / pageChoice switches",
+   "setups": ["D"],
+   "checks": [
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Endpoints/McpEndpointTests.cs","name":"WeaveFleet.Api.Tests.Endpoints.McpEndpointTests.Each_switch_adds_its_tools_and_Settings_Browser_off_takes_the_browsers_away"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Endpoints/McpEndpointTests.cs","name":"WeaveFleet.Api.Tests.Endpoints.McpEndpointTests.A_tool_whose_switch_is_off_cant_be_called"}
+   ]
+  },
+  {
+   "id": "tool-rows",
+   "group": "Agent tools",
+   "what": "client tool-card rows",
+   "setups": ["D"],
+   "checks": [
+    {"suite":"client","file":"client/src/lib/tools/__tests__/registry.test.ts","name":"categories > fleet: fleet_app_start, fleet_message, fleet_memory_save, fleet_mod_write, fleet_canvas_open"},
+    {"suite":"client","file":"client/src/lib/tools/__tests__/registry.test.ts","name":"categories > flags the tools whose card title is Fleet's answer, and those that drive the browser"},
+    {"suite":"client","file":"client/src/components/session/__tests__/ToolCard.rows.test.ts","name":"ToolCard label and detail > labels a fleet_page_show call Show page"},
+    {"suite":"client","file":"client/src/components/session/__tests__/ToolCard.rows.test.ts","name":"toToolCardItem, which feeds the ToolCard > takes the title Fleet's answer gave for Fleet's own tools only"},
+    {"suite":"client","file":"client/src/components/session/__tests__/ToolCard.rows.test.ts","name":"toToolCardItem, which feeds the ToolCard > reads a kept screenshot and page from the call's metadata"}
+   ]
+  },
+  {
+   "id": "layout-sheet",
+   "group": "Layout and machines",
+   "what": "panel as sheet <480px conversation / phone",
+   "setups": ["D","Br","PW"],
+   "checks": [
+    {"suite":"client","file":"client/src/composables/__tests__/use-sidebar-mobile.test.ts","name":"useSidebarMobile right panel > collapses and expands the column where it fits"},
+    {"suite":"client","file":"client/src/composables/__tests__/use-sidebar-mobile.test.ts","name":"useSidebarMobile right panel > opens and closes the sheet where it doesn't fit, without touching the column setting"},
+    {"suite":"client","file":"client/src/composables/__tests__/use-sidebar-mobile.test.ts","name":"useSidebarMobile right panel > starts with the sheet closed even when the column is open, and closes it when the column fits again"},
+    {"suite":"client","file":"client/src/components/layout/__tests__/RightPanelButton.test.ts","name":"RightPanelButton > opens the sheet where the panel is a sheet"}
+   ]
+  },
+  {
+   "id": "layout-gutter",
+   "group": "Layout and machines",
+   "what": "drag resize min 280; beats review width",
+   "setups": ["D"],
+   "checks": [
+    {"suite":"client","file":"client/src/components/layout/__tests__/AppShell.rightPanelWidth.test.ts","name":"AppShell's right panel width (characterisation) > layout-gutter: the panel starts 360 wide, beside a gutter between it and the conversation"},
+    {"suite":"client","file":"client/src/components/layout/__tests__/AppShell.rightPanelWidth.test.ts","name":"AppShell's right panel width (characterisation) > layout-gutter: dragging the gutter left widens the panel by the distance dragged"},
+    {"suite":"client","file":"client/src/components/layout/__tests__/AppShell.rightPanelWidth.test.ts","name":"AppShell's right panel width (characterisation) > layout-gutter: the panel can't be dragged narrower than 280"},
+    {"suite":"client","file":"client/src/components/layout/__tests__/AppShell.rightPanelWidth.test.ts","name":"AppShell's right panel width (characterisation) > layout-gutter: the panel can't be dragged wider than half the window"},
+    {"suite":"client","file":"client/src/components/layout/__tests__/AppShell.rightPanelWidth.test.ts","name":"AppShell's right panel width (characterisation) > layout-gutter: no gutter while the panel is collapsed"}
+   ]
+  },
+  {
+   "id": "mm-routing",
+   "group": "Layout and machines",
+   "what": "panel keyed by session's machine; apiFetchOn + machine socket",
+   "setups": ["N","MM"],
+   "checks": [
+    {"suite":"client","file":"client/src/composables/__tests__/session-calls-machine.test.ts","name":"session calls go to the session's machine > 'reads the session\\'s canvases' on the machine provided, with its token, while home is live"},
+    {"suite":"client","file":"client/src/composables/__tests__/session-calls-machine.test.ts","name":"session calls go to the session's machine > 'reads the agent\\'s browser' on the machine provided, with its token, while home is live"},
+    {"suite":"client","file":"client/src/composables/__tests__/session-calls-machine.test.ts","name":"session calls go to the session's machine > 'reads the session\\'s canvases' on the live machine when none is provided"},
+    {"suite":"client","file":"client/src/composables/__tests__/session-calls-machine.test.ts","name":"session calls go to the session's machine > 'reads the agent\\'s browser' on the live machine when none is provided"},
+    {"suite":"client","file":"client/src/composables/__tests__/session-calls-machine.test.ts","name":"session calls go to the session's machine > 'reads the session\\'s canvases' at home as before: same origin, its cookie, and the CSRF token on changes"},
+    {"suite":"client","file":"client/src/composables/__tests__/session-calls-machine.test.ts","name":"session calls go to the session's machine > 'reads the agent\\'s browser' at home as before: same origin, its cookie, and the CSRF token on changes"},
+    {"suite":"client","file":"client/src/components/layout/__tests__/MachineScope.test.ts","name":"MachineScope > makes what's inside ask its machine, and rebuilds it when the machine changes"}
+   ]
+  },
+  {
+   "id": "ph-canvas-segment",
+   "group": "Phone",
+   "what": "Canvas segment: page canvases + conversation pages, badge",
+   "setups": ["Ph"],
+   "checks": [
+    {"suite":"mobile","file":"mobile/src/fleet/pages.test.ts","name":"page list > keeps page canvases with a page, oldest first"},
+    {"suite":"mobile","file":"mobile/src/fleet/pages.test.ts","name":"page list > a page shown again moves to the end; a pick settling keeps its place; closing removes it"},
+    {"suite":"mobile","file":"mobile/src/fleet/pages.test.ts","name":"page list > a waiting pick counts only while the session is in its turn"},
+    {"suite":"mobile","file":"mobile/src/fleet/pages.test.ts","name":"page list > pages shown in the conversation come from their calls' metadata"},
+    {"suite":"mobile","file":"mobile/src/fleet/pages.test.ts","name":"page list > url and prompt"},
+    {"suite":"mobile","file":"mobile/src/fleet/session-store.test.ts","name":"SessionStore > starting reads the pages and the asks; the terminals only once a screen has asked for them"}
+   ]
+  },
+  {
+   "id": "ph-page-webview",
+   "group": "Phone",
+   "what": "WebView with shim/theme/bridge; Open in browser",
+   "setups": ["Ph"],
+   "checks": [
+    {"suite":"mobile","file":"mobile/src/fleet/pages.test.ts","name":"page theme > has every variable the desktop sends, from the app's tokens"},
+    {"suite":"mobile","file":"mobile/src/fleet/pages.test.ts","name":"bridge > reads only page messages, checked as the desktop does"},
+    {"suite":"mobile","file":"mobile/src/fleet/pages.test.ts","name":"bridge > names the window with the theme, posts fleet:theme, forwards the page's messages and not the app's"}
+   ]
+  },
+  {
+   "id": "ph-pages-seen",
+   "group": "Phone",
+   "what": "new pages per row",
+   "setups": ["Ph"],
+   "checks": [
+    {"suite":"mobile","file":"mobile/src/fleet/pages-seen.test.ts","name":"newPagesOf > a session with no pages has none new"},
+    {"suite":"mobile","file":"mobile/src/fleet/pages-seen.test.ts","name":"newPagesOf > a session the phone never opened counts pages shown since it started keeping track"},
+    {"suite":"mobile","file":"mobile/src/fleet/pages-seen.test.ts","name":"newPagesOf > after Pages was opened, only pages shown since are new"},
+    {"suite":"mobile","file":"mobile/src/fleet/pages-seen.test.ts","name":"newPagesOf > a page shown again, or one closed and another shown, is still one new page"},
+    {"suite":"mobile","file":"mobile/src/fleet/pages-seen.test.ts","name":"one page at a time > opening one page clears only that page"},
+    {"suite":"mobile","file":"mobile/src/fleet/pages-seen.test.ts","name":"one page at a time > a page shown again after it was opened is new again"},
+    {"suite":"mobile","file":"mobile/src/fleet/pages-seen.test.ts","name":"one page at a time > pages shown before the phone kept track, or before `at`, aren't new"},
+    {"suite":"mobile","file":"mobile/src/fleet/pages-seen.test.ts","name":"one page at a time > the row counts the tabs not opened yet"},
+    {"suite":"mobile","file":"mobile/src/fleet/pages-seen.test.ts","name":"one page at a time > pages opened in the conversation don't come off the row's count of tabs"},
+    {"suite":"mobile","file":"mobile/src/fleet/pages-seen.test.ts","name":"one page at a time > a tab shown again after it was opened counts as new on the row"},
+    {"suite":"mobile","file":"mobile/src/fleet/pages-seen.test.ts","name":"PagesSeenStore > starts keeping track once, and keeps that time"},
+    {"suite":"mobile","file":"mobile/src/fleet/pages-seen.test.ts","name":"PagesSeenStore > reads a session's seen time on demand and tells listeners when it lands"},
+    {"suite":"mobile","file":"mobile/src/fleet/pages-seen.test.ts","name":"PagesSeenStore > opening a page keeps it per machine and session, under a key SecureStore accepts"},
+    {"suite":"mobile","file":"mobile/src/fleet/pages-seen.test.ts","name":"PagesSeenStore > opening a page before the session's record is read keeps what was there"}
+   ]
+  },
+  {
+   "id": "pw-mod-panes",
+   "group": "Phone",
+   "what": "phone web pane sheet",
+   "setups": ["PW"],
+   "checks": [
+    {"suite":"client","file":"client/src/components/phone/session/__tests__/mod-panes.test.ts","name":"Session menu with panes > lists no panes when there are none (today's DOM: SessionMenuSheet.characterise.test.ts)"},
+    {"suite":"client","file":"client/src/components/phone/session/__tests__/mod-panes.test.ts","name":"Session menu with panes > shows each pane's hint: the mod's name, or Off"},
+    {"suite":"client","file":"client/src/components/phone/session/__tests__/mod-panes.test.ts","name":"Session menu with panes > lists each open pane, marks drafts, and emits the pane to open"},
+    {"suite":"client","file":"client/src/components/phone/session/__tests__/mod-panes.test.ts","name":"Pane sheet > draws the pane's tree under its title"},
+    {"suite":"client","file":"client/src/components/phone/session/__tests__/mod-panes.test.ts","name":"Pane sheet > marks a draft pane"},
+    {"suite":"client","file":"client/src/components/phone/session/__tests__/mod-panes.test.ts","name":"Pane sheet > sends actions from the phone"},
+    {"suite":"client","file":"client/src/components/phone/session/__tests__/mod-panes.test.ts","name":"Pane sheet > closes when the pane is removed while open"},
+    {"suite":"client","file":"client/src/components/phone/session/__tests__/mod-panes.test.ts","name":"Pane sheet > draws the pane of the mod it names when two mods use one pane id"},
+    {"suite":"client","file":"client/src/components/phone/session/__tests__/mod-panes.test.ts","name":"Pane sheet > says the mod is off, with Turn on, while its declared pane is off"},
+    {"suite":"client","file":"client/src/components/phone/session/__tests__/mod-panes.test.ts","name":"Pane sheet > draws nothing for another session's pane"},
+    {"suite":"client","file":"client/src/components/phone/session/__tests__/mod-panes.test.ts","name":"Phone composer band > draws on the phone surface and sends actions from it"},
+    {"suite":"client","file":"client/src/components/phone/session/__tests__/mod-panes.test.ts","name":"Phone composer band > renders no element for no contribution, a null tree or an invalid one"},
+    {"suite":"client","file":"client/src/components/phone/session/__tests__/mod-panes.test.ts","name":"Phone session page > draws the band immediately before the composer"}
+   ]
+  },
+  {
+   "id": "mod-pane-open",
+   "group": "Mods",
+   "what": "$.ui.open/close → mod.pane → tab kind \"mod\" id mod:{mod}:{pane}",
+   "setups": ["D","PW"],
+   "checks": [
+    {"suite":"client","file":"client/src/composables/__tests__/use-session-mod-panes.test.ts","name":"useSessionModPanes > opens a tab for the pane a mod opened, brings it forward, and asks that mod to draw it"},
+    {"suite":"client","file":"client/src/composables/__tests__/use-session-mod-panes.test.ts","name":"useSessionModPanes > opens the content panel when it was closed"},
+    {"suite":"client","file":"client/src/composables/__tests__/use-session-mod-panes.test.ts","name":"useSessionModPanes > closes the tab when the mod closes the pane"},
+    {"suite":"client","file":"client/src/composables/__tests__/use-session-mod-panes.test.ts","name":"useSessionModPanes > draws an open pane again on mods.changed, when the first draw came back empty during a reload"},
+    {"suite":"client","file":"client/src/composables/__tests__/use-session-mod-panes.test.ts","name":"useSessionModPanes > draws an open pane again when its mod redraws, but not for another mod's redraw"},
+    {"suite":"client","file":"client/src/lib/mods/__tests__/panes.test.ts","name":"mod panes > registers the mod canvas kind after the core ones"},
+    {"suite":"client","file":"client/src/lib/mods/__tests__/panes.test.ts","name":"mod panes > opens one canvas, activates it, and titles the tab from the pane"},
+    {"suite":"client","file":"client/src/lib/mods/__tests__/panes.test.ts","name":"mod panes > re-opening replaces the view, brings the tab forward and adds no tab"},
+    {"suite":"client","file":"client/src/lib/mods/__tests__/panes.test.ts","name":"mod panes > updating redraws an open pane and its tab title without pulling it forward or adding a tab"},
+    {"suite":"client","file":"client/src/lib/mods/__tests__/panes.test.ts","name":"mod panes > updating a pane whose tab was closed does nothing: no view comes back and no tab opens"},
+    {"suite":"client","file":"client/src/lib/mods/__tests__/panes.test.ts","name":"mod panes > updating a pane that was never opened does nothing"},
+    {"suite":"client","file":"client/src/lib/mods/__tests__/panes.test.ts","name":"mod panes > two mods with the same pane id get two tabs and two views"},
+    {"suite":"client","file":"client/src/lib/mods/__tests__/panes.test.ts","name":"mod panes > closing the tab from the canvas store drops the pane's view (the phone menu stops listing it)"},
+    {"suite":"client","file":"client/src/lib/mods/__tests__/panes.test.ts","name":"mod panes > closing removes the view and the canvas"}
+   ]
+  },
+  {
+   "id": "mod-pane-declared",
+   "group": "Mods",
+   "what": "mod.json panes in + menu (Off/Draft); GET /mods/sites",
+   "setups": ["D"],
+   "checks": [
+    {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.paneMenu.test.ts","name":"CanvasHost + menu: From mods > lists each declared pane with its mod's name, a Draft mark for a draft, and Off for a mod that is off"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.paneMenu.test.ts","name":"CanvasHost + menu: From mods > has no From mods group when no mod declares a pane"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.paneMenu.test.ts","name":"CanvasHost + menu: From mods > opens the pane's tab and asks its mod to draw it; the row then says Open"}
+   ]
+  },
+  {
+   "id": "mod-pane-render",
+   "group": "Mods",
+   "what": "element tree, actions, \"mod is off\" + Turn on, Draft",
+   "setups": ["D"],
+   "checks": [
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ModPaneCanvas.test.ts","name":"ModPaneCanvas > draws the tree"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ModPaneCanvas.test.ts","name":"ModPaneCanvas > waits for the mod when it has no view, and draws once it does"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ModPaneCanvas.test.ts","name":"ModPaneCanvas > is empty for a null tree and for an invalid one"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ModPaneCanvas.test.ts","name":"ModPaneCanvas > sends actions as desktop"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ModPaneCanvas.test.ts","name":"ModPaneCanvas > draws its own mod's pane when two mods use the same pane id"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ModPaneCanvas.test.ts","name":"ModPaneCanvas > does not redraw for another pane's view"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ModPaneCanvas.off.test.ts","name":"ModPaneCanvas for a mod that is off > says the mod is off and turns it on with the Settings switch"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ModPaneCanvas.off.test.ts","name":"ModPaneCanvas for a mod that is off > turns a draft on with the draft's own switch"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ModPaneCanvas.off.test.ts","name":"ModPaneCanvas for a mod that is off > draws the pane once the server says the mod is on"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ModPaneCanvas.off.test.ts","name":"ModPaneCanvas for a mod that is off > judges a pane the mod never declared by the kept mods"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.mods.test.ts","name":"CanvasHost tab strip scroll padding > has no scroll padding without a draft pane (main's strip), and gains it with one"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.mods.test.ts","name":"CanvasHost tabs > shows a mod pane's title in its tab, with the Draft mark only for a draft"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.mods.test.ts","name":"CanvasHost tabs > closing a pane's tab with its × drops the pane's view"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.mods.test.ts","name":"CanvasHost tabs > redrawing a pane with an update keeps the tab where the user is"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.mods.test.ts","name":"CanvasHost tabs > two mods with the same pane id draw their own pane in their own tab"}
+   ]
+  }
+ ]
+}
