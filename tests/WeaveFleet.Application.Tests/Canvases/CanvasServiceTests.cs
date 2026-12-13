@@ -99,6 +99,30 @@ public sealed class CanvasServiceTests
     }
 
     [Fact]
+    public async Task OpenAsync_MovingAnAppsTabToAnotherPageOfTheSameApp_KeepsTheAppId()
+    {
+        var canvas = await OpenShopAsync();
+
+        var moved = await _service.OpenAsync(SessionId, CanvasKinds.Browser, Title, JsonNode.Parse("""{"url":"http://localhost:5173/?doc=a&mode=2d"}"""));
+
+        moved.IsSuccess.ShouldBeTrue(moved.Error?.Message);
+        moved.Value.Canvas.Id.ShouldBe(canvas.Id);
+        var state = BrowserState.Parse(moved.Value.Canvas.StateJson);
+        (state.Url, state.AppId).ShouldBe(("http://localhost:5173/?doc=a&mode=2d", "app_1"));
+    }
+
+    [Fact]
+    public async Task OpenAsync_MovingAnAppsTabToAnotherPort_KeepsTheAppId()
+    {
+        await OpenShopAsync();
+
+        var moved = await _service.OpenAsync(SessionId, CanvasKinds.Browser, Title, JsonNode.Parse("""{"url":"http://localhost:3000/"}"""));
+
+        moved.IsSuccess.ShouldBeTrue(moved.Error?.Message);
+        BrowserState.Parse(moved.Value.Canvas.StateJson).AppId.ShouldBe("app_1");
+    }
+
+    [Fact]
     public async Task OpenAsync_WithAnExistingTitle_ReopensAndRepointsTheCanvas()
     {
         var canvas = await OpenShopAsync();
@@ -216,7 +240,7 @@ public sealed class CanvasServiceTests
 
         var read = await _service.ReadAsync(SessionId, canvas.Id);
 
-        read.Value.ShouldBe($"browser {canvas.Id} \"{Title}\" v2\nurl http://localhost:3000/");
+        read.Value.ShouldBe($"browser {canvas.Id} \"{Title}\" v2\nurl http://localhost:3000/\napp app_1");
     }
 
     [Fact]

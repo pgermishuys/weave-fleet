@@ -116,7 +116,7 @@ public sealed class CanvasAppTests : CanvasE2ETestBase,
         });
     }
 
-    [Fact(Skip = "Known bug, fixed by PR #1236 (an app's browser tab keeps its app when the agent moves it to another page): unskip once it is on main.")]
+    [Fact]
     public async Task app_keeps_strip_after_navigate_when_the_agent_opens_another_page_in_the_same_tab()
     {
         await WithFailureCapture(async () =>

@@ -170,6 +170,14 @@ describe("BrowserCanvas", () => {
     wrapper.unmount();
   });
 
+  it("keeps its Stop/Restart strip when the tab shows a deeper page of the app", async () => {
+    const wrapper = mountCanvas("http://localhost:5173/?doc=a&mode=2d");
+    await flushPromises();
+
+    expect(wrapper.find("[data-testid='browser-canvas-strip']").exists()).toBe(true);
+    wrapper.unmount();
+  });
+
   it("shows why an app exited and its last output", async () => {
     app = { status: "exited", url: null, exitCode: 1 };
     output = ["Error: Cannot find module './routes'"];

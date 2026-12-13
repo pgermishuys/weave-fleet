@@ -91,6 +91,11 @@ public static class CanvasOps
 
         var page = BrowserState.Parse(target.Value.StateJson);
         var shown = BrowserState.Parse(stateJson);
+        // Moving an app's tab to another page keeps it tied to the app (its Stop/Restart strip). The page may sit on
+        // another port (a proxy in front of the app), which Fleet can't tell from an unrelated site, so a move that
+        // names no app keeps the tie. Open another canvas title to leave the app behind.
+        if (page.AppId is null && shown.AppId is not null)
+            page.AppId = shown.AppId;
         IReadOnlyList<CanvasOp> browserOps = shown.Url == page.Url && shown.AppId == page.AppId ? [] : [new SetPageOp(page.Url, page.AppId)];
         return CanvasResult.Ok(browserOps);
     }
