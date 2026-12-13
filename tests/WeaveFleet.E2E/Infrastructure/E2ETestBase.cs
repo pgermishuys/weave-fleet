@@ -28,11 +28,17 @@ public abstract class E2ETestBase : IAsyncLifetime
     /// <summary>The Playwright page for this test (fresh per test via isolated browser context).</summary>
     protected IPage Page { get; private set; } = null!;
 
+    /// <summary>The browser context, for what a page can't do alone (going offline).</summary>
+    protected IBrowserContext Context => _context ?? throw new InvalidOperationException("The test hasn't started.");
+
     /// <summary>The server base URL for this test (e.g. "http://127.0.0.1:54321").</summary>
     protected string ServerUrl => _factory.ServerUrl;
 
     /// <summary>The running server's services, for reaching what the API doesn't expose.</summary>
     protected IServiceProvider ServerServices => _factory.KestrelServices;
+
+    /// <summary>How the scripted agent reaches Fleet's real tools, and what Fleet answered it.</summary>
+    protected TestHarness.TestHarnessBridge Bridge => _factory.TestHarnessRuntime.Bridge;
 
     /// <summary>The TestHarness singleton for configuring mock scenarios.</summary>
     protected TestHarness.TestHarness TestHarness => _factory.TestHarness;

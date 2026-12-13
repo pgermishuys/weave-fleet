@@ -869,6 +869,8 @@ jobs:
           -p:SkipFrontendBuild=true
         env:
           ASPNETCORE_ENVIRONMENT: Test
+          # The canvas tests save a picture of each canvas capability here: {capability-id}-{dark|light|phone}.png.
+          CANVAS_E2E_SCREENS: ${{ github.workspace }}/canvas-e2e-screens
 
       # dotnet test exits 0 when nothing runs, which hid a month of skipped E2E runs.
       - name: Fail if no E2E tests ran
@@ -889,6 +891,15 @@ jobs:
             test-results/
             tests/WeaveFleet.E2E/bin/Release/net10.0/test-results/
           retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Upload canvas screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: canvas-e2e-screens
+          path: canvas-e2e-screens/
+          retention-days: 14
           if-no-files-found: ignore
 
       - name: Report E2E test results
