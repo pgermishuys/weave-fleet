@@ -16,8 +16,6 @@ export interface ServerCanvasSnapshot {
   state: unknown;
 }
 
-export type ServerCanvasKind = "browser" | "page";
-
 /** A browser canvas: a page on this machine, and the app Fleet runs for it, if any. */
 export interface BrowserPage {
   url: string;
@@ -40,10 +38,6 @@ export interface ShownPage {
   label?: string;
   /** Set when the agent waits for a pick on the page (`waitForChoice`), and then says how it went. */
   choice?: PageChoice;
-}
-
-export function isServerCanvasKind(kind: string): kind is ServerCanvasKind {
-  return kind === "browser" || kind === "page";
 }
 
 export function shownPage(state: unknown): ShownPage {

@@ -19,12 +19,13 @@ import { closeServerCanvas } from "@/composables/use-server-canvases";
 import { useMachineTarget } from "@/lib/machine-target";
 import {
   canvasType,
+  canvasTypes,
   canvasIcon,
   canvasTitle,
+  isCanvasClosable,
   type CanvasTabBadge,
 } from "@/lib/canvas-registry";
 import {
-  isCanvasClosable,
   useCanvasesStore,
   type CanvasInstance,
 } from "@/stores/canvases";
@@ -32,7 +33,6 @@ import { isDraftView, modPanes, modPaneViewId } from "@/lib/mods/points";
 import { useCanvasLauncher } from "@/composables/use-canvas-launcher";
 import CanvasLauncher from "@/components/canvas/CanvasLauncher.vue";
 import { hasExtraTabs } from "@/lib/panel-content";
-import { useFileBuffersStore } from "@/stores/file-buffers";
 
 const props = withDefaults(defineProps<{
   sessionId: string;
@@ -46,7 +46,6 @@ const props = withDefaults(defineProps<{
 
 const machine = useMachineTarget();
 const store = useCanvasesStore();
-const fileBuffers = useFileBuffersStore();
 const sharedDiffs = inject<UseDiffsResult | null>("sharedDiffs", null);
 
 const state = computed(() => store.sessionCanvases(props.sessionId));
@@ -147,7 +146,7 @@ function isDraftModPane(canvas: CanvasInstance): boolean {
 const hasDraftTab = computed(() => canvases.value.some(isDraftModPane));
 
 function isUnsaved(canvas: CanvasInstance): boolean {
-  return !!canvas.file && fileBuffers.isDirty(props.sessionId, canvas.file.path);
+  return canvasTypes.get(canvas.kind)?.isDirty?.(props.sessionId, canvas) ?? false;
 }
 
 // Closing a file with unsaved changes asks first.
@@ -261,25 +260,7 @@ onBeforeUnmount(() => {
 
 const activeProps = computed(() => {
   const canvas = activeCanvas.value;
-  if (canvas.kind === "file" && canvas.file) {
-    return { sessionId: props.sessionId, path: canvas.file.path, view: canvas.file.view };
-  }
-  if (canvas.kind === "browser" && canvas.browser && canvas.server) {
-    return {
-      sessionId: props.sessionId,
-      canvasId: canvas.server.canvasId,
-      url: canvas.browser.url,
-      appId: canvas.browser.appId,
-    };
-  }
-  if (canvas.kind === "mod" && canvas.modPane) {
-    return { sessionId: props.sessionId, paneId: canvas.modPane.paneId, mod: canvas.modPane.mod };
-  }
-  if (canvas.kind === "page" && canvas.page) {
-    return { sessionId: props.sessionId, page: canvas.page };
-  }
-  if (canvas.kind !== "visual" || !canvas.payload) return { sessionId: props.sessionId };
-  return { payload: canvas.payload };
+  return canvasType(canvas.kind).props?.(canvas, props.sessionId) ?? { sessionId: props.sessionId };
 });
 </script>
 

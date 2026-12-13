@@ -1,11 +1,11 @@
 import { computed, ref, watch, type Component, type MaybeRefOrGetter, toValue } from "vue";
 import { Globe, Puzzle } from "lucide-vue-next";
 import { useMachineTarget } from "@/lib/machine-target";
-import { canvasType, PICKABLE_CANVAS_KINDS, visualIcon } from "@/lib/canvas-registry";
+import { pickableCanvasTypes, visualIcon } from "@/lib/canvas-registry";
 import { modIcon } from "@/components/mods/mod-icons";
 import { openAndDrawModPane } from "@/lib/mods/pane-renders";
 import { declaredModPanes, watchModSession } from "@/lib/mods/renders";
-import { modPaneCanvasId, useCanvasesStore, visualCanvasId, visualCanvasTitle } from "@/stores/canvases";
+import { type BuiltInCanvasKind, modPaneCanvasId, useCanvasesStore, visualCanvasId, visualCanvasTitle } from "@/stores/canvases";
 import type { VisualPayload } from "@/lib/visual-payload";
 
 export interface CanvasLauncherItem {
@@ -63,12 +63,12 @@ export function useCanvasLauncher(sessionId: MaybeRefOrGetter<string>) {
         id: "built-in",
         label: "Built in",
         items: [
-          ...PICKABLE_CANVAS_KINDS.map((kind): CanvasLauncherItem => ({
-            key: kind,
-            label: canvasType(kind).label,
-            icon: canvasType(kind).icon,
-            hint: openIds.value.has(kind) ? "Open" : undefined,
-            select: () => store.open(id, kind),
+          ...pickableCanvasTypes().map((type): CanvasLauncherItem => ({
+            key: type.kind,
+            label: type.label,
+            icon: type.icon,
+            hint: openIds.value.has(type.kind) ? "Open" : undefined,
+            select: () => store.open(id, type.kind as BuiltInCanvasKind),
           })),
           {
             key: "browser",
