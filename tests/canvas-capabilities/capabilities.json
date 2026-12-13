@@ -1655,7 +1655,7 @@
    "setups": ["D","N","Br"],
    "checks": [
     {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/DeclaredCanvasTests.cs","name":"WeaveFleet.Application.Tests.Canvases.DeclaredCanvasTests.With_the_switch_off_none_of_the_three_tools_answers"},
-    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Endpoints/McpEndpointTests.cs","name":"WeaveFleet.Api.Tests.Endpoints.McpEndpointTests.Canvas_kinds_adds_its_three_tools_when_it_is_on_and_takes_them_away_when_it_is_off"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Endpoints/McpEndpointTests.cs","name":"WeaveFleet.Api.Tests.Endpoints.McpEndpointTests.Canvas_kinds_adds_its_tools_when_it_is_on_and_takes_them_away_when_it_is_off"},
     {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Endpoints/CanvasEndpointTests.cs","name":"WeaveFleet.Api.Tests.Endpoints.CanvasEndpointTests.With_Canvas_kinds_off_the_kind_list_is_empty_and_a_user_write_is_not_found"},
     {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/DeclaredCanvasTests.cs","name":"WeaveFleet.Application.Tests.Canvases.DeclaredCanvasTests.The_existing_kinds_error_text_does_not_mention_the_declared_ones"},
     {"suite":"e2e","file":"tests/WeaveFleet.E2E/Tests/CanvasPlanTests.cs","name":"WeaveFleet.E2E.Tests.CanvasPlanTests.canvas_kinds_off_the_agent_has_no_tools_and_nothing_asks_for_kinds"},
