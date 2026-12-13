@@ -8,7 +8,8 @@
    "checks": [
     {"suite":"client","file":"client/src/stores/__tests__/canvases.test.ts","name":"useCanvasesStore > starts every session with Changes and Files, Changes active"},
     {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.test.ts","name":"CanvasHost > shows Changes and Files tabs with Changes active and its change count"},
-    {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.characterise.test.ts","name":"CanvasHost tabs > draws the tabs as they always did"}
+    {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.characterise.test.ts","name":"CanvasHost tabs > draws the tabs as they always did"},
+    {"suite":"e2e","file":"tests/WeaveFleet.E2E/Tests/Canvas/CanvasPanelTests.cs","name":"WeaveFleet.E2E.Tests.Canvas.CanvasPanelTests.host_default_a_session_starts_with_Changes_and_Files_and_Changes_active"}
    ]
   },
   {
@@ -26,7 +27,8 @@
    "what": "click activates",
    "setups": ["D","Br"],
    "checks": [
-    {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.test.ts","name":"CanvasHost > switches canvases when a tab is clicked"}
+    {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.test.ts","name":"CanvasHost > switches canvases when a tab is clicked"},
+    {"suite":"e2e","file":"tests/WeaveFleet.E2E/Tests/Canvas/CanvasPanelTests.cs","name":"WeaveFleet.E2E.Tests.Canvas.CanvasPanelTests.host_activate_clicking_a_tab_shows_its_canvas"}
    ]
   },
   {
@@ -39,7 +41,8 @@
     {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.strip.test.ts","name":"CanvasHost tab strip (characterisation) > host-keys: Home, End, Delete > host-keys: Home activates the first tab and moves focus to it"},
     {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.strip.test.ts","name":"CanvasHost tab strip (characterisation) > host-keys: Home, End, Delete > host-keys: End activates the last tab and moves focus to it"},
     {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.strip.test.ts","name":"CanvasHost tab strip (characterisation) > host-keys: Home, End, Delete > host-keys: Delete closes the active tab, the left neighbour takes over and keeps focus"},
-    {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.strip.test.ts","name":"CanvasHost tab strip (characterisation) > host-keys: Home, End, Delete > host-keys: Delete does nothing on Changes, which can't be closed"}
+    {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.strip.test.ts","name":"CanvasHost tab strip (characterisation) > host-keys: Home, End, Delete > host-keys: Delete does nothing on Changes, which can't be closed"},
+    {"suite":"e2e","file":"tests/WeaveFleet.E2E/Tests/Canvas/CanvasPanelTests.cs","name":"WeaveFleet.E2E.Tests.Canvas.CanvasPanelTests.host_keys_arrows_Home_End_and_Delete_move_and_close_tabs"}
    ]
   },
   {
@@ -51,7 +54,8 @@
     {"suite":"client","file":"client/src/stores/__tests__/canvases.test.ts","name":"useCanvasesStore > closing the active canvas activates its left neighbour"},
     {"suite":"client","file":"client/src/stores/__tests__/canvases.test.ts","name":"useCanvasesStore > never closes Changes"},
     {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.test.ts","name":"CanvasHost > adds a tab for a document the agent rendered and closes it again"},
-    {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.test.ts","name":"CanvasHost > does not offer to close Changes"}
+    {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.test.ts","name":"CanvasHost > does not offer to close Changes"},
+    {"suite":"e2e","file":"tests/WeaveFleet.E2E/Tests/Canvas/CanvasPanelTests.cs","name":"WeaveFleet.E2E.Tests.Canvas.CanvasPanelTests.host_close_the_x_and_middle_click_close_and_the_left_neighbour_takes_over"}
    ]
   },
   {
@@ -117,7 +121,8 @@
    "checks": [
     {"suite":"client","file":"client/src/stores/__tests__/canvases.test.ts","name":"useCanvasesStore > persists Widen across reloads"},
     {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.test.ts","name":"CanvasHost > toggles Widen"},
-    {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.test.ts","name":"CanvasHost > has no Widen where the panel already fills the screen"}
+    {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.test.ts","name":"CanvasHost > has no Widen where the panel already fills the screen"},
+    {"suite":"e2e","file":"tests/WeaveFleet.E2E/Tests/Canvas/CanvasPanelTests.cs","name":"WeaveFleet.E2E.Tests.Canvas.CanvasPanelTests.host_widen_the_widen_button_toggles_the_panel_and_the_choice_survives_a_reload"}
    ]
   },
   {
@@ -174,7 +179,8 @@
     {"suite":"client","file":"client/src/lib/__tests__/canvas-registry.test.ts","name":"canvas kinds > offers these in the + menu, in this order"},
     {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.paneMenu.test.ts","name":"CanvasHost + menu: From mods > lists each declared pane with its mod's name, a Draft mark for a draft, and Off for a mod that is off"},
     {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.paneMenu.test.ts","name":"CanvasHost + menu: From mods > has no From mods group when no mod declares a pane"},
-    {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.paneMenu.test.ts","name":"CanvasHost + menu: From mods > opens the pane's tab and asks its mod to draw it; the row then says Open"}
+    {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.paneMenu.test.ts","name":"CanvasHost + menu: From mods > opens the pane's tab and asks its mod to draw it; the row then says Open"},
+    {"suite":"e2e","file":"tests/WeaveFleet.E2E/Tests/Canvas/CanvasPanelTests.cs","name":"WeaveFleet.E2E.Tests.Canvas.CanvasPanelTests.launch_plus_the_menu_lists_the_built_in_canvases_and_opens_Context_Progress_Turns_and_Agents"}
    ]
   },
   {
@@ -183,7 +189,8 @@
    "what": "launcher body when only Changes+Files, 0 changes (#1218)",
    "setups": ["D"],
    "checks": [
-    {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasLauncher.test.ts","name":"CanvasLauncher > lists the same rows as the + menu's list, in the same order"}
+    {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasLauncher.test.ts","name":"CanvasLauncher > lists the same rows as the + menu's list, in the same order"},
+    {"suite":"e2e","file":"tests/WeaveFleet.E2E/Tests/Canvas/CanvasPanelTests.cs","name":"WeaveFleet.E2E.Tests.Canvas.CanvasPanelTests.launch_empty_panel_with_nothing_to_show_the_panel_is_a_launcher"}
    ]
   },
   {
@@ -303,7 +310,9 @@
     {"suite":"client","file":"client/src/components/canvas/__tests__/ChangesCanvas.test.ts","name":"ChangesCanvas > says it is loading, not empty, until the first answer arrives"},
     {"suite":"client","file":"client/src/components/canvas/__tests__/ChangesCanvas.test.ts","name":"ChangesCanvas > says a branch is compared with where it left main"},
     {"suite":"client","file":"client/src/components/canvas/__tests__/ChangesCanvas.test.ts","name":"ChangesCanvas > says a folder off any branch is compared with the session start"},
-    {"suite":"client","file":"client/src/components/canvas/__tests__/ChangesCanvas.test.ts","name":"ChangesCanvas > leaves the base line out when changes show: the scope select carries it"}
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ChangesCanvas.test.ts","name":"ChangesCanvas > leaves the base line out when changes show: the scope select carries it"},
+    {"suite":"e2e","file":"tests/WeaveFleet.E2E/Tests/Canvas/CanvasChangesAndLayoutTests.cs","name":"WeaveFleet.E2E.Tests.Canvas.CanvasChangesAndLayoutTests.changes_states_changes_review_mode_and_changes_to_file_an_edited_file_is_listed_widens_the_panel_and_opens_as_a_file_tab"},
+    {"suite":"e2e","file":"tests/WeaveFleet.E2E/Tests/Canvas/CanvasChangesAndLayoutTests.cs","name":"WeaveFleet.E2E.Tests.Canvas.CanvasChangesAndLayoutTests.changes_states_a_clean_folder_says_there_are_no_changes"}
    ]
   },
   {
@@ -316,7 +325,8 @@
     {"suite":"client","file":"client/src/stores/__tests__/canvases.test.ts","name":"useCanvasesStore file tabs > leaving Changes ends the review; clicking its tab again starts it"},
     {"suite":"client","file":"client/src/components/layout/__tests__/AppShell.rightPanelWidth.test.ts","name":"AppShell's right panel width (characterisation) > changes-review-mode: opening Changes for review gives the panel about 60% of the room beside the conversation"},
     {"suite":"client","file":"client/src/components/layout/__tests__/AppShell.rightPanelWidth.test.ts","name":"AppShell's right panel width (characterisation) > changes-review-mode: the review width never leaves the conversation less than 480"},
-    {"suite":"client","file":"client/src/components/layout/__tests__/AppShell.rightPanelWidth.test.ts","name":"AppShell's right panel width (characterisation) > changes-review-mode: dragging the gutter once wins over the review width, starting from the width on screen"}
+    {"suite":"client","file":"client/src/components/layout/__tests__/AppShell.rightPanelWidth.test.ts","name":"AppShell's right panel width (characterisation) > changes-review-mode: dragging the gutter once wins over the review width, starting from the width on screen"},
+    {"suite":"e2e","file":"tests/WeaveFleet.E2E/Tests/Canvas/CanvasChangesAndLayoutTests.cs","name":"WeaveFleet.E2E.Tests.Canvas.CanvasChangesAndLayoutTests.changes_states_changes_review_mode_and_changes_to_file_an_edited_file_is_listed_widens_the_panel_and_opens_as_a_file_tab"}
    ]
   },
   {
@@ -371,7 +381,8 @@
    "setups": ["D"],
    "checks": [
     {"suite":"client","file":"client/src/components/canvas/__tests__/ChangesReview.test.ts","name":"ChangesReview > opens a changed file in a file tab on Diff from its header"},
-    {"suite":"client","file":"client/src/components/canvas/__tests__/ChangesReview.test.ts","name":"ChangesReview > offers Rendered for a markdown file only"}
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ChangesReview.test.ts","name":"ChangesReview > offers Rendered for a markdown file only"},
+    {"suite":"e2e","file":"tests/WeaveFleet.E2E/Tests/Canvas/CanvasChangesAndLayoutTests.cs","name":"WeaveFleet.E2E.Tests.Canvas.CanvasChangesAndLayoutTests.changes_states_changes_review_mode_and_changes_to_file_an_edited_file_is_listed_widens_the_panel_and_opens_as_a_file_tab"}
    ]
   },
   {
@@ -439,7 +450,8 @@
     {"suite":"client","file":"client/src/components/session/__tests__/FileBrowserPanel.test.ts","name":"FileBrowserPanel > Find in files > says_when_the_results_hit_the_cap_or_the_folder_is_not_a_git_repository"},
     {"suite":"client","file":"client/src/components/session/__tests__/FileBrowserPanel.test.ts","name":"FileBrowserPanel > Find in files > keeps_the_query_and_results_when_switching_back_and_forth"},
     {"suite":"client","file":"client/src/components/session/__tests__/FileBrowserPanel.test.ts","name":"FileBrowserPanel > Find in files > switches_to_contents_and_focuses_the_field_when_ctrl_shift_f_asks"},
-    {"suite":"client","file":"client/src/components/session/__tests__/FileBrowserPanel.test.ts","name":"FileBrowserPanel > Find in files > leaves_a_request_for_another_session_alone"}
+    {"suite":"client","file":"client/src/components/session/__tests__/FileBrowserPanel.test.ts","name":"FileBrowserPanel > Find in files > leaves_a_request_for_another_session_alone"},
+    {"suite":"e2e","file":"tests/WeaveFleet.E2E/Tests/Canvas/CanvasFileTests.cs","name":"WeaveFleet.E2E.Tests.Canvas.CanvasFileTests.files_tree_file_preview_and_file_pin_a_click_previews_a_double_click_keeps_and_the_next_click_replaces_the_preview"}
    ]
   },
   {
@@ -463,7 +475,8 @@
     {"suite":"client","file":"client/src/stores/__tests__/canvases.test.ts","name":"useCanvasesStore file tabs > keeps a preview with unsaved changes and opens the next file beside it"},
     {"suite":"client","file":"client/src/stores/__tests__/canvases.test.ts","name":"useCanvasesStore file tabs > a kept open doesn't replace the preview"},
     {"suite":"client","file":"client/src/stores/__tests__/canvases.test.ts","name":"useCanvasesStore file tabs > focuses a file that's open already instead of opening it twice"},
-    {"suite":"client","file":"client/src/stores/__tests__/canvases.test.ts","name":"useCanvasesStore file tabs > opening a preview again with keep keeps it"}
+    {"suite":"client","file":"client/src/stores/__tests__/canvases.test.ts","name":"useCanvasesStore file tabs > opening a preview again with keep keeps it"},
+    {"suite":"e2e","file":"tests/WeaveFleet.E2E/Tests/Canvas/CanvasFileTests.cs","name":"WeaveFleet.E2E.Tests.Canvas.CanvasFileTests.files_tree_file_preview_and_file_pin_a_click_previews_a_double_click_keeps_and_the_next_click_replaces_the_preview"}
    ]
   },
   {
@@ -478,7 +491,8 @@
     {"suite":"client","file":"client/src/stores/__tests__/canvases.test.ts","name":"useCanvasesStore file tabs > unpinFile > turns a kept tab into the preview, so the next click replaces it"},
     {"suite":"client","file":"client/src/stores/__tests__/canvases.test.ts","name":"useCanvasesStore file tabs > unpinFile > closes the previous clean preview, since there's one preview"},
     {"suite":"client","file":"client/src/stores/__tests__/canvases.test.ts","name":"useCanvasesStore file tabs > unpinFile > keeps the previous preview when it has unsaved changes"},
-    {"suite":"client","file":"client/src/stores/__tests__/canvases.test.ts","name":"useCanvasesStore file tabs > unpinFile > leaves a preview alone"}
+    {"suite":"client","file":"client/src/stores/__tests__/canvases.test.ts","name":"useCanvasesStore file tabs > unpinFile > leaves a preview alone"},
+    {"suite":"e2e","file":"tests/WeaveFleet.E2E/Tests/Canvas/CanvasFileTests.cs","name":"WeaveFleet.E2E.Tests.Canvas.CanvasFileTests.files_tree_file_preview_and_file_pin_a_click_previews_a_double_click_keeps_and_the_next_click_replaces_the_preview"}
    ]
   },
   {
@@ -498,7 +512,8 @@
    "checks": [
     {"suite":"client","file":"client/src/components/canvas/__tests__/FileCanvas.test.ts","name":"FileCanvas > Markdown opens rendered from the buffer, annotatable, with Source and Diff beside it"},
     {"suite":"client","file":"client/src/components/canvas/__tests__/FileCanvas.test.ts","name":"FileCanvas > Diff shows the git base against the buffer, editable"},
-    {"suite":"client","file":"client/src/stores/__tests__/canvases.test.ts","name":"useCanvasesStore file tabs > opens a file as an active preview tab, in Edit, or Rendered for Markdown and HTML"}
+    {"suite":"client","file":"client/src/stores/__tests__/canvases.test.ts","name":"useCanvasesStore file tabs > opens a file as an active preview tab, in Edit, or Rendered for Markdown and HTML"},
+    {"suite":"e2e","file":"tests/WeaveFleet.E2E/Tests/Canvas/CanvasFileTests.cs","name":"WeaveFleet.E2E.Tests.Canvas.CanvasFileTests.file_views_a_markdown_file_has_Rendered_Source_and_Diff"}
    ]
   },
   {
@@ -508,7 +523,8 @@
    "setups": ["D","N"],
    "checks": [
     {"suite":"client","file":"client/src/components/canvas/__tests__/FileCanvas.test.ts","name":"FileCanvas > shows Unsaved after typing, and saves with the hash it read"},
-    {"suite":"client","file":"client/src/components/canvas/__tests__/FileCanvas.test.ts","name":"FileCanvas > Ctrl S saves through the editor's keymap"}
+    {"suite":"client","file":"client/src/components/canvas/__tests__/FileCanvas.test.ts","name":"FileCanvas > Ctrl S saves through the editor's keymap"},
+    {"suite":"e2e","file":"tests/WeaveFleet.E2E/Tests/Canvas/CanvasFileTests.cs","name":"WeaveFleet.E2E.Tests.Canvas.CanvasFileTests.file_save_typing_shows_Unsaved_and_Save_writes_the_file_to_the_folder"}
    ]
   },
   {
@@ -542,7 +558,9 @@
     {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.test.ts","name":"CanvasHost > file tabs > closes a clean file straight away"},
     {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.test.ts","name":"CanvasHost > file tabs > asks before closing a file with unsaved changes, and can close without saving"},
     {"suite":"client","file":"client/src/components/canvas/__tests__/CanvasHost.test.ts","name":"CanvasHost > file tabs > saves and closes, or keeps the tab open when the save hits a conflict"},
-    {"suite":"client","file":"client/src/stores/__tests__/canvases.test.ts","name":"useCanvasesStore file tabs > closing a file tab drops its buffer"}
+    {"suite":"client","file":"client/src/stores/__tests__/canvases.test.ts","name":"useCanvasesStore file tabs > closing a file tab drops its buffer"},
+    {"suite":"e2e","file":"tests/WeaveFleet.E2E/Tests/Canvas/CanvasFileTests.cs","name":"WeaveFleet.E2E.Tests.Canvas.CanvasFileTests.file_unsaved_close_closing_a_file_with_unsaved_changes_asks_and_Save_writes_it_and_Discard_does_not"},
+    {"suite":"e2e","file":"tests/WeaveFleet.E2E/Tests/Canvas/CanvasFileTests.cs","name":"WeaveFleet.E2E.Tests.Canvas.CanvasFileTests.file_unsaved_close_Save_and_close_writes_the_file_then_closes_the_tab"}
    ]
   },
   {
@@ -590,7 +608,8 @@
     {"suite":"client","file":"client/src/components/canvas/__tests__/GoToFileDialog.test.ts","name":"GoToFileDialog > filters to files as you type, leaving out folders"},
     {"suite":"client","file":"client/src/components/canvas/__tests__/GoToFileDialog.test.ts","name":"GoToFileDialog > says the search failed instead of saying no file matches"},
     {"suite":"client","file":"client/src/components/canvas/__tests__/GoToFileDialog.test.ts","name":"GoToFileDialog > Enter opens the chosen file as a kept tab and closes"},
-    {"suite":"client","file":"client/src/components/canvas/__tests__/GoToFileDialog.test.ts","name":"GoToFileDialog > says so when nothing matches"}
+    {"suite":"client","file":"client/src/components/canvas/__tests__/GoToFileDialog.test.ts","name":"GoToFileDialog > says so when nothing matches"},
+    {"suite":"e2e","file":"tests/WeaveFleet.E2E/Tests/Canvas/CanvasFileTests.cs","name":"WeaveFleet.E2E.Tests.Canvas.CanvasFileTests.go_to_file_the_shortcut_finds_a_file_by_name_and_opens_it_as_a_kept_tab"}
    ]
   },
   {
@@ -900,7 +919,10 @@
    "what": "An app's tab keeps its Start/Restart/Stop/Output strip after the page navigates (the browser canvas ops setPage/Replace must keep appId)",
    "setups": ["D","N"],
    "checks": [
-    {"suite":"e2e","file":"tests/WeaveFleet.E2E/Tests/CanvasAppTests.cs","name":"WeaveFleet.E2E.Tests.CanvasAppTests.app_keeps_strip_after_navigate_when_the_agent_opens_another_page_in_the_same_tab"}
+    {"suite":"e2e","file":"tests/WeaveFleet.E2E/Tests/CanvasAppTests.cs","name":"WeaveFleet.E2E.Tests.CanvasAppTests.app_keeps_strip_after_navigate_when_the_agent_opens_another_page_in_the_same_tab"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/CanvasServiceTests.cs","name":"WeaveFleet.Application.Tests.Canvases.CanvasServiceTests.OpenAsync_MovingAnAppsTabToAnotherPageOfTheSameApp_KeepsTheAppId"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/CanvasServiceTests.cs","name":"WeaveFleet.Application.Tests.Canvases.CanvasServiceTests.OpenAsync_MovingAnAppsTabToAnotherPort_KeepsTheAppId"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.test.ts","name":"BrowserCanvas > keeps its Stop/Restart strip when the tab shows a deeper page of the app"}
    ]
   },
   {
@@ -1450,7 +1472,8 @@
     {"suite":"client","file":"client/src/composables/__tests__/use-sidebar-mobile.test.ts","name":"useSidebarMobile right panel > collapses and expands the column where it fits"},
     {"suite":"client","file":"client/src/composables/__tests__/use-sidebar-mobile.test.ts","name":"useSidebarMobile right panel > opens and closes the sheet where it doesn't fit, without touching the column setting"},
     {"suite":"client","file":"client/src/composables/__tests__/use-sidebar-mobile.test.ts","name":"useSidebarMobile right panel > starts with the sheet closed even when the column is open, and closes it when the column fits again"},
-    {"suite":"client","file":"client/src/components/layout/__tests__/RightPanelButton.test.ts","name":"RightPanelButton > opens the sheet where the panel is a sheet"}
+    {"suite":"client","file":"client/src/components/layout/__tests__/RightPanelButton.test.ts","name":"RightPanelButton > opens the sheet where the panel is a sheet"},
+    {"suite":"e2e","file":"tests/WeaveFleet.E2E/Tests/Canvas/CanvasChangesAndLayoutTests.cs","name":"WeaveFleet.E2E.Tests.Canvas.CanvasChangesAndLayoutTests.layout_sheet_on_a_phone_the_panel_is_a_closed_sheet_the_header_button_opens_and_navigating_closes"}
    ]
   },
   {
@@ -1463,7 +1486,8 @@
     {"suite":"client","file":"client/src/components/layout/__tests__/AppShell.rightPanelWidth.test.ts","name":"AppShell's right panel width (characterisation) > layout-gutter: dragging the gutter left widens the panel by the distance dragged"},
     {"suite":"client","file":"client/src/components/layout/__tests__/AppShell.rightPanelWidth.test.ts","name":"AppShell's right panel width (characterisation) > layout-gutter: the panel can't be dragged narrower than 280"},
     {"suite":"client","file":"client/src/components/layout/__tests__/AppShell.rightPanelWidth.test.ts","name":"AppShell's right panel width (characterisation) > layout-gutter: the panel can't be dragged wider than half the window"},
-    {"suite":"client","file":"client/src/components/layout/__tests__/AppShell.rightPanelWidth.test.ts","name":"AppShell's right panel width (characterisation) > layout-gutter: no gutter while the panel is collapsed"}
+    {"suite":"client","file":"client/src/components/layout/__tests__/AppShell.rightPanelWidth.test.ts","name":"AppShell's right panel width (characterisation) > layout-gutter: no gutter while the panel is collapsed"},
+    {"suite":"e2e","file":"tests/WeaveFleet.E2E/Tests/Canvas/CanvasChangesAndLayoutTests.cs","name":"WeaveFleet.E2E.Tests.Canvas.CanvasChangesAndLayoutTests.layout_gutter_dragging_the_gutter_resizes_the_panel_and_the_width_is_kept"}
    ]
   },
   {

@@ -1130,8 +1130,6 @@ jobs:
           [ -d screens ] && args+=(--screens screens)
           [ -f main-proof/proof.json ] && args+=(--compare main-proof/proof.json --compare-label main)
           if [ "${#skipped[@]}" -gt 0 ]; then args+=(--not-run "$(IFS=,; echo "${skipped[*]}")"); fi
-          # Capabilities without a check yet only warn until the unit and E2E pieces of the canvas work have landed.
-          args+=(--allow-uncovered)
           node scripts/canvas-capabilities/proof.mjs "${args[@]}"
 
       - name: Upload the proof
