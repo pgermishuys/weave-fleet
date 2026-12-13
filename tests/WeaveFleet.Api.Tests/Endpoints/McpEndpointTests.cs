@@ -222,9 +222,9 @@ public sealed class McpEndpointTests : IClassFixture<McpEndpointTests.Server>, I
     }
 
     [Fact]
-    public async Task Canvas_kinds_adds_its_three_tools_when_it_is_on_and_takes_them_away_when_it_is_off()
+    public async Task Canvas_kinds_adds_its_tools_when_it_is_on_and_takes_them_away_when_it_is_off()
     {
-        string[] kindTools = ["fleet_canvas_kinds", "fleet_canvas_open", "fleet_canvas_write"];
+        string[] kindTools = ["fleet_canvas_kinds", "fleet_canvas_open", "fleet_canvas_write", "fleet_canvas_act"];
         try
         {
             await SetPreferencesAsync((CanvasKindsFeature.PreferenceKey, "true"));

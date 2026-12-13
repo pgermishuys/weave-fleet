@@ -1655,7 +1655,7 @@
    "setups": ["D","N","Br"],
    "checks": [
     {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/DeclaredCanvasTests.cs","name":"WeaveFleet.Application.Tests.Canvases.DeclaredCanvasTests.With_the_switch_off_none_of_the_three_tools_answers"},
-    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Endpoints/McpEndpointTests.cs","name":"WeaveFleet.Api.Tests.Endpoints.McpEndpointTests.Canvas_kinds_adds_its_three_tools_when_it_is_on_and_takes_them_away_when_it_is_off"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Endpoints/McpEndpointTests.cs","name":"WeaveFleet.Api.Tests.Endpoints.McpEndpointTests.Canvas_kinds_adds_its_tools_when_it_is_on_and_takes_them_away_when_it_is_off"},
     {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Endpoints/CanvasEndpointTests.cs","name":"WeaveFleet.Api.Tests.Endpoints.CanvasEndpointTests.With_Canvas_kinds_off_the_kind_list_is_empty_and_a_user_write_is_not_found"},
     {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/DeclaredCanvasTests.cs","name":"WeaveFleet.Application.Tests.Canvases.DeclaredCanvasTests.The_existing_kinds_error_text_does_not_mention_the_declared_ones"},
     {"suite":"e2e","file":"tests/WeaveFleet.E2E/Tests/CanvasPlanTests.cs","name":"WeaveFleet.E2E.Tests.CanvasPlanTests.canvas_kinds_off_the_agent_has_no_tools_and_nothing_asks_for_kinds"},
@@ -1746,6 +1746,67 @@
    "setups": ["D","N","Br"],
    "checks": [
     {"suite":"e2e","file":"tests/WeaveFleet.E2E/Tests/CanvasPlanTests.cs","name":"WeaveFleet.E2E.Tests.CanvasPlanTests.plan_frame_sandbox_has_no_Fleet_origin_and_the_phone_shows_it_in_the_sheet"}
+   ]
+  },
+  {
+   "id": "app-strip-declared",
+   "group": "Declared actions",
+   "what": "the app strip's Start/Restart/Stop/Output are the Browser kind's declared actions, drawn in the declared order from GET /api/canvas-actions (served with Labs off); the user's click takes the same action route and never asks",
+   "setups": ["D","N","Br"],
+   "checks": [
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/CanvasActionTests.cs","name":"WeaveFleet.Application.Tests.Canvases.CanvasActionTests.The_Browser_kind_declares_the_strips_buttons_in_the_order_it_draws_them"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/CanvasActionTests.cs","name":"WeaveFleet.Application.Tests.Canvases.CanvasActionTests.A_running_app_offers_restart_stop_and_output_and_a_stopped_one_start_and_output"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/CanvasActionTests.cs","name":"WeaveFleet.Application.Tests.Canvases.CanvasActionTests.The_users_click_runs_the_same_action_and_never_asks"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Endpoints/CanvasEndpointTests.cs","name":"WeaveFleet.Api.Tests.Endpoints.CanvasEndpointTests.The_declared_actions_are_served_with_Canvas_kinds_off_because_the_app_strip_draws_them"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.test.ts","name":"BrowserCanvas > draws the strip's buttons from the kind's declared actions, in the order it declares them"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/BrowserCanvas.test.ts","name":"BrowserCanvas > draws the declared buttons that apply to the app: Restart and Stop while it runs, Start once it stopped"},
+    {"suite":"client","file":"client/src/stores/__tests__/canvas-actions.test.ts","name":"canvas actions store > has nothing until the machine's declarations load, then each kind's actions in the order declared"}
+   ]
+  },
+  {
+   "id": "app-act-agent",
+   "group": "Declared actions",
+   "what": "the agent restarts an app's canvas with fleet_canvas_act; the app restarts and the card shows the action",
+   "setups": ["D","N"],
+   "checks": [
+    {"suite":"e2e","file":"tests/WeaveFleet.E2E/Tests/CanvasAppTests.cs","name":"WeaveFleet.E2E.Tests.CanvasAppTests.app_act_agent_restarts_the_app_through_fleet_canvas_act"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/CanvasActionTests.cs","name":"WeaveFleet.Application.Tests.Canvases.CanvasActionTests.The_agent_restarts_the_app_with_fleet_canvas_act"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/CanvasActionTests.cs","name":"WeaveFleet.Application.Tests.Canvases.CanvasActionTests.Stop_stops_the_app_and_output_reads_what_it_printed"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/CanvasActionTests.cs","name":"WeaveFleet.Application.Tests.Canvases.CanvasActionTests.The_agents_read_lists_the_actions_it_has"}
+   ]
+  },
+  {
+   "id": "canvas-act-asks",
+   "group": "Declared actions",
+   "what": "an action that declares asks raises a permission ask in the conversation before an agent's call runs: Allow runs it, Deny refuses it with words for the agent, Always stops the asking",
+   "setups": ["D","N"],
+   "checks": [
+    {"suite":"e2e","file":"tests/WeaveFleet.E2E/Tests/CanvasActionAskTests.cs","name":"WeaveFleet.E2E.Tests.CanvasActionAskTests.canvas_act_asks_before_it_runs_and_Allow_runs_it"},
+   {"suite":"e2e","file":"tests/WeaveFleet.E2E/Tests/CanvasActionAskTests.cs","name":"WeaveFleet.E2E.Tests.CanvasActionAskTests.canvas_act_asks_and_Deny_refuses_it_so_nothing_runs"},
+   {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/CanvasActionTests.cs","name":"WeaveFleet.Application.Tests.Canvases.CanvasActionTests.An_action_that_asks_waits_for_the_user_and_Allow_runs_it"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/CanvasActionTests.cs","name":"WeaveFleet.Application.Tests.Canvases.CanvasActionTests.Deny_refuses_the_action_with_words_for_the_agent"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/CanvasActionTests.cs","name":"WeaveFleet.Application.Tests.Canvases.CanvasActionTests.A_call_made_again_while_the_ask_waits_finds_the_same_ask_and_Always_stops_the_asking"}
+   ]
+  },
+  {
+   "id": "canvas-act-off",
+   "group": "Declared actions",
+   "what": "Labs \u2192 Canvas kinds off: the agent has no fleet_canvas_act, the user's strip still works",
+   "setups": ["D","N","Br"],
+   "checks": [
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/CanvasActionTests.cs","name":"WeaveFleet.Application.Tests.Canvases.CanvasActionTests.With_canvas_kinds_off_the_agent_has_no_act_but_the_user_still_has_the_actions"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Endpoints/McpEndpointTests.cs","name":"WeaveFleet.Api.Tests.Endpoints.McpEndpointTests.Canvas_kinds_adds_its_tools_when_it_is_on_and_takes_them_away_when_it_is_off"}
+   ]
+  },
+  {
+   "id": "canvas-act-unavailable",
+   "group": "Declared actions",
+   "what": "a canvas with no app has no actions, and an action that doesn't apply now is refused with text naming what does",
+   "setups": ["D","N","Br"],
+   "checks": [
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/CanvasActionTests.cs","name":"WeaveFleet.Application.Tests.Canvases.CanvasActionTests.A_browser_canvas_without_an_app_has_no_actions_and_the_agent_is_told_so"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/CanvasActionTests.cs","name":"WeaveFleet.Application.Tests.Canvases.CanvasActionTests.An_action_that_doesnt_apply_now_is_refused_with_what_does"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Endpoints/CanvasEndpointTests.cs","name":"WeaveFleet.Api.Tests.Endpoints.CanvasEndpointTests.A_click_on_an_action_the_canvas_does_not_have_now_is_refused_with_words"}
    ]
   }
  ]

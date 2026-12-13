@@ -1,3 +1,4 @@
+import { BROWSER_ACTIONS } from "./canvas-actions-fixture";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { createPinia, setActivePinia } from "pinia";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -27,11 +28,12 @@ let output: string[];
 
 function serve(): void {
   apiFetchMock.mockImplementation((path: string) => {
+    if (path === "/api/canvas-actions") return Promise.resolve(jsonResponse(BROWSER_ACTIONS));
     if (path.endsWith("/browser/proxy")) return Promise.resolve(jsonResponse({ origin: PREVIEW }));
     if (path.includes("/output")) return Promise.resolve(jsonResponse({ lines: output, next: output.length }));
-    if (path.endsWith("/restart")) {
+    if (path.includes("/actions/")) {
       app = { status: "starting", url: null, exitCode: null };
-      return Promise.resolve(jsonResponse({ id: "app_1", command: "npm run dev", ports: [], ...app }));
+      return Promise.resolve(jsonResponse({ summary: "Started.", app: { id: "app_1", command: "npm run dev", ports: [], ...app } }));
     }
     return Promise.resolve(jsonResponse({ id: "app_1", command: "npm run dev", ports: [5173], ...app }));
   });
@@ -162,7 +164,7 @@ describe("BrowserCanvas", () => {
     await panel.find("button").trigger("click");
     await flushPromises();
 
-    expect(apiFetchMock).toHaveBeenCalledWith("/api/sessions/s1/apps/app_1/restart", { method: "POST" });
+    expect(apiFetchMock).toHaveBeenCalledWith("/api/sessions/s1/canvases/cv_1/actions/start", { method: "POST" });
     const starting = wrapper.find("[data-testid='browser-canvas-panel']").text();
     expect(starting).toContain("Starting");
     expect(starting).toContain("> vite");
@@ -175,6 +177,35 @@ describe("BrowserCanvas", () => {
     await flushPromises();
 
     expect(wrapper.find("[data-testid='browser-canvas-strip']").exists()).toBe(true);
+    wrapper.unmount();
+  });
+
+  it("draws the strip's buttons from the kind's declared actions, in the order it declares them", async () => {
+    const served = apiFetchMock.getMockImplementation()!;
+    const declared = BROWSER_ACTIONS[0]!.actions;
+    apiFetchMock.mockImplementation((path: string, init?: RequestInit) => path === "/api/canvas-actions"
+      ? Promise.resolve(jsonResponse([{ kind: "browser", actions: [declared[3], declared[2]] }]))
+      : served(path, init));
+    const wrapper = mountCanvas();
+    await flushPromises();
+
+    const labels = wrapper.findAll("[data-testid='browser-canvas-strip'] button").map((button) => button.attributes("aria-label"));
+    expect(labels).toEqual(["Output", "Stop"]);
+    wrapper.unmount();
+  });
+
+  it("draws the declared buttons that apply to the app: Restart and Stop while it runs, Start once it stopped", async () => {
+    let wrapper = mountCanvas();
+    await flushPromises();
+    const buttons = () => wrapper.findAll("[data-testid='browser-canvas-strip'] button").map((button) => button.attributes("aria-label"));
+    expect(buttons()).toEqual(["Restart", "Stop", "Output"]);
+    wrapper.unmount();
+
+    setActivePinia(createPinia());
+    app = { status: "stopped", url: null, exitCode: null };
+    wrapper = mountCanvas();
+    await flushPromises();
+    expect(buttons()).toEqual(["Start", "Output"]);
     wrapper.unmount();
   });
 

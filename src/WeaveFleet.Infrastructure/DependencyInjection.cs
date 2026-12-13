@@ -264,6 +264,8 @@ public static class DependencyInjection
         services.AddSingleton(CanvasKindRegistry.Default);
         services.AddScoped<WeaveFleet.Application.Canvases.CanvasKindsFeature>();
         services.AddScoped<CanvasBridge>();
+        services.AddScoped<CanvasActionService>();
+        services.AddScoped<CanvasActionGate>();
         services.AddScoped<SessionMessagesFeature>();
         services.AddSingleton<WeaveFleet.Application.Memory.IMemoryStore, WeaveFleet.Infrastructure.Memory.FileMemoryStore>();
         services.AddScoped<WeaveFleet.Application.Memory.AgentMemoryFeature>();

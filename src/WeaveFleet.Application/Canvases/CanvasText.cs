@@ -20,6 +20,12 @@ public static class CanvasText
         return text.ToString();
     }
 
+    /// <summary>The lines <c>fleet_canvas_read</c> adds for what the agent can do with <c>fleet_canvas_act</c>; empty when nothing.</summary>
+    public static string RenderActions(IReadOnlyList<CanvasAction> actions)
+        => actions.Count == 0
+            ? ""
+            : "\nactions " + string.Join(", ", actions.Select(action => action.Name + (action.Asks ? " (asks the user first)" : "")));
+
     /// <summary>One line for <c>fleet_canvas_list</c>.</summary>
     public static string RenderListLine(Canvas canvas)
         => $"{canvas.Id} {canvas.Kind} {Quote(canvas.Title)} v{canvas.Version}";

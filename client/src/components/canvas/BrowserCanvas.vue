@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from "vue";
+import { computed, nextTick, type Component, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from "vue";
 import { ArrowLeft, ArrowRight, Bot, ExternalLink, Info, Play, RotateCcw, RotateCw, ScrollText, Square } from "lucide-vue-next";
 import AgentTabView from "@/components/canvas/AgentTabView.vue";
 import { apiFetchOn } from "@/lib/api-client";
@@ -12,6 +12,7 @@ import { appAddress, navMessage, readBridgeMessage, type NavAction, type Preview
 import { addressForPort, currentRunLines, useAppRunsStore } from "@/stores/app-runs";
 import { serverCanvasTabId, useCanvasesStore } from "@/stores/canvases";
 import { useAgentBrowserStore } from "@/stores/agent-browser";
+import { useCanvasActionsStore, type CanvasAction } from "@/stores/canvas-actions";
 
 /**
  * A page of a web app running on Fleet's machine, framed through Fleet's preview gateway. The preview is its own
@@ -285,12 +286,31 @@ async function loadApp(): Promise<void> {
   }
 }
 
-async function appAction(action: "restart" | "stop"): Promise<void> {
+/** The icons a declared action can name. */
+const ACTION_ICONS: Record<string, Component> = { play: Play, "rotate-ccw": RotateCcw, square: Square, "scroll-text": ScrollText };
+
+const canvasActions = useCanvasActionsStore();
+void canvasActions.load(machine);
+
+/** The Browser kind's declared actions that apply to the app as it is: the strip's buttons, in the order the kind declares them. */
+const stripActions = computed(() => canvasActions.actionsFor(machine, "browser").filter((action) => {
+  if (action.when === "live") return isLive.value;
+  if (action.when === "notLive") return !isLive.value;
+  return true;
+}));
+
+function onAction(action: CanvasAction): void {
+  if (action.toggle) toggleLogs();
+  else void appAction(action.name);
+}
+
+/** Does a declared action through the route the agent's `fleet_canvas_act` takes, as the user. */
+async function appAction(action: string): Promise<void> {
   if (!props.appId || busy.value) return;
   busy.value = true;
   setActionError(null);
   try {
-    setActionError(await appRuns.act(machine, props.sessionId, props.appId, action));
+    setActionError(await appRuns.actOnCanvas(machine, props.sessionId, props.canvasId, props.appId, action));
   } finally {
     busy.value = false;
   }
@@ -577,7 +597,7 @@ onBeforeUnmount(() => {
           type="button"
           class="browser-canvas__start"
           :disabled="busy"
-          @click="appAction('restart')"
+          @click="appAction('start')"
         >
           <Play :size="13" />
           Start
@@ -633,46 +653,22 @@ onBeforeUnmount(() => {
           :class="{ 'browser-canvas__status--failed': app.status === 'build-failed' }"
         >{{ statusLabel }}</span>
         <button
+          v-for="action in stripActions"
+          :key="action.name"
           type="button"
           class="browser-canvas__text-btn"
-          :disabled="busy"
-          :title="isLive ? 'Restart' : 'Start'"
-          :aria-label="isLive ? 'Restart' : 'Start'"
-          @click="appAction('restart')"
+          :class="{ 'browser-canvas__text-btn--on': action.toggle && showLogs }"
+          :disabled="!action.toggle && busy"
+          :aria-pressed="action.toggle ? showLogs : undefined"
+          :title="action.title"
+          :aria-label="action.title"
+          @click="onAction(action)"
         >
-          <RotateCcw
-            v-if="isLive"
-            :size="13"
+          <component
+            :is="ACTION_ICONS[action.icon] ?? Play"
+            :size="action.icon === 'square' ? 12 : 13"
           />
-          <Play
-            v-else
-            :size="13"
-          />
-          <span class="browser-canvas__btn-label">{{ isLive ? "Restart" : "Start" }}</span>
-        </button>
-        <button
-          v-if="isLive"
-          type="button"
-          class="browser-canvas__text-btn"
-          :disabled="busy"
-          title="Stop"
-          aria-label="Stop"
-          @click="appAction('stop')"
-        >
-          <Square :size="12" />
-          <span class="browser-canvas__btn-label">Stop</span>
-        </button>
-        <button
-          type="button"
-          class="browser-canvas__text-btn"
-          :class="{ 'browser-canvas__text-btn--on': showLogs }"
-          :aria-pressed="showLogs"
-          title="Output"
-          aria-label="Output"
-          @click="toggleLogs"
-        >
-          <ScrollText :size="13" />
-          <span class="browser-canvas__btn-label">Output</span>
+          <span class="browser-canvas__btn-label">{{ action.title }}</span>
         </button>
       </div>
     </div>

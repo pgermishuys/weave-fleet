@@ -1,7 +1,7 @@
 {
   "rules": {
     "RAW_BUTTON": {
-      "total": 667,
+      "total": 665,
       "files": {
         "src/components/analytics/AnalyticsFilters.vue": 1,
         "src/components/analytics/AnalyticsNavPanel.vue": 1,
@@ -20,7 +20,7 @@
         "src/components/canvas/AgentDetail.vue": 1,
         "src/components/canvas/AgentsCanvas.vue": 1,
         "src/components/canvas/AgentsCanvasRow.vue": 1,
-        "src/components/canvas/BrowserCanvas.vue": 11,
+        "src/components/canvas/BrowserCanvas.vue": 9,
         "src/components/canvas/BrowserOpenDialog.vue": 1,
         "src/components/canvas/CanvasHost.vue": 3,
         "src/components/canvas/ChangesCanvas.vue": 1,

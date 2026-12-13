@@ -14,7 +14,7 @@ namespace WeaveFleet.Api.Endpoints;
 /// </summary>
 public static class BrowserEndpoints
 {
-    private const int LogLines = 200;
+    internal const int LogLines = 200;
 
     public static IEndpointRouteBuilder MapBrowserEndpoints(this IEndpointRouteBuilder app)
     {
@@ -180,7 +180,7 @@ public static class BrowserEndpoints
 
     private static IResult AppNotFound(string appId) => Results.NotFound(new ErrorResponse($"App {appId} not found."));
 
-    private static AppRunResponse ToResponse(AppRunSnapshot run, IReadOnlyList<string> logs)
+    internal static AppRunResponse ToResponse(AppRunSnapshot run, IReadOnlyList<string> logs)
         => new(
             run.Id,
             run.Command,

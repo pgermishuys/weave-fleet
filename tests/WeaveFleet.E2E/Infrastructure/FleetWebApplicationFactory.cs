@@ -104,7 +104,13 @@ public class FleetWebApplicationFactory : WebApplicationFactory<Program>, IAsync
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         // No Bun for the mod host, whatever this machine has installed: tests never start a real one here.
-        builder.ConfigureTestServices(services => services.AddSingleton<WeaveFleet.Application.Mods.Host.IModHostBun, WeaveFleet.Testing.Fakes.NoModHostBun>());
+        builder.ConfigureTestServices(services =>
+        {
+            services.AddSingleton<WeaveFleet.Application.Mods.Host.IModHostBun, WeaveFleet.Testing.Fakes.NoModHostBun>();
+            // Fleet's kinds and one that asks before an action, which no shipped kind does yet (CanvasActionAskTests).
+            services.AddSingleton(new WeaveFleet.Application.Canvases.CanvasKindRegistry(
+                [.. WeaveFleet.Application.Canvases.CanvasKindRegistry.Default.All, new E2EAskingKind()]));
+        });
         builder.UseEnvironment("Testing");
 
         builder.ConfigureServices(services =>

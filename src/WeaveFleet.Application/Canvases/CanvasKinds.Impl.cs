@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using WeaveFleet.Application.Browser;
 using WeaveFleet.Application.Pages;
 using WeaveFleet.Domain.Entities;
 
@@ -65,6 +66,56 @@ public sealed class BrowserCanvasKind : ICanvasKind
         => BrowserState.Parse(canvas.StateJson).Url is { Length: > 0 } shown && LoopbackUrl.TryParse(shown, out var page) ? page.Port : null;
 
     public string? FleetPagePath(Canvas canvas) => null;
+
+    // The app strip's buttons, in the order it draws them. Start and Restart share a place: only one applies at a time.
+    public IReadOnlyList<CanvasAction> Actions { get; } =
+    [
+        new("start", "Start", "Starts the app again; it isn't running.", "play", CanvasActionWhen.NotLive),
+        new("restart", "Restart", "Restarts the app Fleet runs for this canvas.", "rotate-ccw", CanvasActionWhen.Live),
+        new("stop", "Stop", "Stops the app and its whole process tree.", "square", CanvasActionWhen.Live),
+        new("output", "Output", "Reads the app's recent output. In the app strip it shows or hides the output panel.", "scroll-text", CanvasActionWhen.Always, Toggle: true),
+    ];
+
+    public async Task<IReadOnlyList<CanvasAction>> AvailableAsync(Canvas canvas, string sessionId, CanvasActionContext context)
+    {
+        if (AppId(canvas) is not { } appId || await context.Apps.GetAsync(sessionId, appId) is not { } app)
+            return [];
+        var live = app.Status is AppRunStatus.Starting or AppRunStatus.Running;
+        return [.. Actions.Where(action => action.When switch
+        {
+            CanvasActionWhen.Live => live,
+            CanvasActionWhen.NotLive => !live,
+            _ => true,
+        })];
+    }
+
+    public async Task<CanvasResult<CanvasActionOutcome>> ActAsync(
+        Canvas canvas, string sessionId, CanvasAction action, JsonNode? input, CanvasActor actor, CanvasActionContext context)
+    {
+        if (AppId(canvas) is not { } appId)
+            return CanvasResult.Fail<CanvasActionOutcome>(CanvasErrorKind.Invalid, "This canvas has no app.");
+
+        switch (action.Name)
+        {
+            case "start" or "restart":
+                var started = await context.Apps.RestartAsync(sessionId, appId);
+                return started.App is { } run
+                    ? CanvasResult.Ok(new CanvasActionOutcome($"{(action.Name == "start" ? "Started" : "Restarted")} `{run.Command}`: {run.Status.ToString().ToLowerInvariant()}.", run))
+                    : CanvasResult.Fail<CanvasActionOutcome>(
+                        started.IsNotFound ? CanvasErrorKind.NotFound : CanvasErrorKind.Refused, started.Problem ?? "The app couldn't be started.");
+            case "stop":
+                if (!await context.Apps.StopAsync(sessionId, appId))
+                    return CanvasResult.Fail<CanvasActionOutcome>(CanvasErrorKind.NotFound, $"App {appId} not found.");
+                return CanvasResult.Ok(new CanvasActionOutcome($"Stopped app {appId}.", await context.Apps.GetAsync(sessionId, appId)));
+            case "output":
+                var lines = context.Apps.Logs(appId, OutputLines);
+                return CanvasResult.Ok(new CanvasActionOutcome(lines.Count == 0 ? "No output yet." : string.Join('\n', lines)));
+            default:
+                return CanvasResult.Fail<CanvasActionOutcome>(CanvasErrorKind.Invalid, $"A browser canvas has no action \"{action.Name}\".");
+        }
+    }
+
+    private const int OutputLines = 40;
 }
 
 public sealed class PageCanvasKind : ICanvasKind

@@ -64,6 +64,44 @@ public sealed class CanvasAppTests : CanvasE2ETestBase,
         });
     }
 
+    // Labs → Canvas kinds: fleet_canvas_act answers only while it's on.
+    private async Task SetCanvasKindsAsync(bool on)
+    {
+        var response = await Context.APIRequest.PutAsync("/api/preferences/CanvasKinds", new() { DataObject = new { value = on ? "true" : "false" } });
+        Assert.True(response.Ok, await response.TextAsync());
+    }
+
+    [Fact]
+    public async Task app_act_agent_restarts_the_app_through_fleet_canvas_act()
+    {
+        await WithFailureCapture(async () =>
+        {
+            await SetCanvasKindsAsync(true);
+            try
+            {
+                var folder = NewFolder();
+                File.WriteAllText(Path.Combine(folder, "server.js"), Server);
+                ConfigureScenario(b => b.WithFleetToolCalls(
+                    new TestHarness.FleetToolCall("fleet_app_start", Args(new { command = "node server.js", title = "Tiny app" })),
+                    new TestHarness.FleetToolCall("fleet_canvas_act", Args(new { canvasId = "title:Tiny app", action = "restart" }))));
+                await CreateSessionAsync("Agent restarts the app", folder);
+                await SendPromptAsync("Run the app, then restart it");
+                await Assertions.Expect(Strip).ToBeVisibleAsync(new() { Timeout = 60_000 });
+                await ExpectTurnIdleAsync(90_000);
+
+                // Fleet writes this line into the app's output when a live app starts again.
+                await Strip.GetByRole(AriaRole.Button, new() { Name = "Output" }).ClickAsync();
+                await Assertions.Expect(Page.GetByLabel("Output", new() { Exact = true }).Filter(new() { HasText = "restarted by Fleet" }))
+                    .ToBeVisibleAsync(new() { Timeout = 30_000 });
+                await ShootAsync("app-act-agent");
+            }
+            finally
+            {
+                await SetCanvasKindsAsync(false);
+            }
+        });
+    }
+
     [Fact]
     public async Task app_panel_says_the_app_is_stopped_and_starts_it_again()
     {

@@ -133,11 +133,11 @@ function openRoute(path: string): void {
         id="canvas-kinds"
         title="Canvas kinds"
         summary="The agent can open a Plan beside the chat that you tick off and edit together."
-        :adds="addsWhenOn(canvasKinds.enabled.value, 'Three tools for the agent: list kinds, open a canvas, write to it')"
+        :adds="addsWhenOn(canvasKinds.enabled.value, 'Four tools for the agent: list kinds, open a canvas, write to it, do one of its actions')"
         no-open
       >
         <template #more>
-          Gives the agent fleet_canvas_kinds, fleet_canvas_open and fleet_canvas_write. A Plan is a checklist you and the
+          Gives the agent fleet_canvas_kinds, fleet_canvas_open, fleet_canvas_write and fleet_canvas_act (restart or stop an app, read its output; an action that asks waits for your answer). A Plan is a checklist you and the
           agent both change; when the agent reads it again it hears what you changed. Takes effect on the agent's next
           session or restart of its server. Off: nothing is added and nothing is fetched.
         </template>

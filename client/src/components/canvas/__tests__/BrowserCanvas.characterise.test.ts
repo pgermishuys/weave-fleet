@@ -1,3 +1,4 @@
+import { BROWSER_ACTIONS } from "./canvas-actions-fixture";
 import { flushPromises, mount, type VueWrapper } from "@vue/test-utils";
 import { defineComponent, h, KeepAlive, ref } from "vue";
 import { createPinia, setActivePinia } from "pinia";
@@ -41,6 +42,7 @@ let runStatus: string;
 
 function serve(): void {
   apiFetchMock.mockImplementation((path: string) => {
+    if (path === "/api/canvas-actions") return Promise.resolve(jsonResponse(BROWSER_ACTIONS));
     if (path.endsWith("/browser/proxy")) return Promise.resolve(jsonResponse({ origin: PREVIEW }));
     if (path.includes("/output")) return Promise.resolve(jsonResponse({ lines: [], next: 0 }));
     return Promise.resolve(jsonResponse({
@@ -292,7 +294,7 @@ describe("Browser canvas (characterisation)", () => {
       await wrapper.get("button[aria-label='Restart']").trigger("click");
       await flushPromises();
 
-      expect(apiFetchMock).toHaveBeenCalledWith("/api/sessions/s1/apps/app_1/restart", { method: "POST" });
+      expect(apiFetchMock).toHaveBeenCalledWith("/api/sessions/s1/canvases/cv_1/actions/restart", { method: "POST" });
       wrapper.unmount();
     });
 
@@ -304,7 +306,7 @@ describe("Browser canvas (characterisation)", () => {
       await wrapper.get("button[aria-label='Stop']").trigger("click");
       await flushPromises();
 
-      expect(apiFetchMock).toHaveBeenCalledWith("/api/sessions/s1/apps/app_1/stop", { method: "POST" });
+      expect(apiFetchMock).toHaveBeenCalledWith("/api/sessions/s1/canvases/cv_1/actions/stop", { method: "POST" });
       wrapper.unmount();
     });
 
@@ -330,7 +332,7 @@ describe("Browser canvas (characterisation)", () => {
       await flushPromises();
       const served = apiFetchMock.getMockImplementation()!;
       apiFetchMock.mockImplementation((path: string, init?: RequestInit) => {
-        if (path.endsWith("/stop")) return Promise.resolve(jsonResponse({ error: "Already stopping." }, 409));
+        if (path.endsWith("/actions/stop")) return Promise.resolve(jsonResponse({ error: "Already stopping." }, 409));
         return served(path, init);
       });
 

@@ -71,6 +71,7 @@ public sealed class TestHarnessBridge
         "fleet_canvas_kinds" => "/api/bridge/canvas/kinds",
         "fleet_canvas_open" => "/api/bridge/canvas/open",
         "fleet_canvas_write" => "/api/bridge/canvas/write",
+        "fleet_canvas_act" => "/api/bridge/canvas/act",
         "fleet_app_start" => "/api/bridge/canvas/app-start",
         "fleet_browser_open" => "/api/bridge/canvas/browser-open",
         "fleet_browser_screenshot" => "/api/bridge/canvas/screenshot",
@@ -109,6 +110,11 @@ public sealed class TestHarnessBridge
         }
 
         var (answer, error) = await PostAsync(baseUrl + route, body, ct).ConfigureAwait(false);
+        // An action that asks the user first holds each round, and the plugin calls the same tool again until they answer.
+        while (answer is not null && call.ToolName == "fleet_canvas_act"
+               && answer["metadata"]?["choice"]?["waiting"]?.GetValue<bool>() == true)
+            (answer, error) = await PostAsync(baseUrl + route, body, ct).ConfigureAwait(false);
+
         while (answer is not null
                && answer["metadata"]?["choice"]?["waiting"]?.GetValue<bool>() == true
                && answer["metadata"]?["canvasId"]?.GetValue<string>() is { } canvasId)

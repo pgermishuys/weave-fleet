@@ -354,6 +354,18 @@ public sealed record CanvasResponse(
 /// <summary>A kind of canvas a package declares (<c>GET /api/canvas-kinds</c>), for the client's registry.</summary>
 public sealed record CanvasKindResponse(string Id, int Version, string Title, string Icon, string Description);
 
+/// <summary>One declared action of a canvas kind (<c>GET /api/canvas-actions</c>): what the app strip draws as a button.</summary>
+public sealed record CanvasActionResponse(string Name, string Title, string Description, string Icon, string When, bool Toggle, bool Asks);
+
+/// <summary>The actions a kind declares, in the order the strip draws them.</summary>
+public sealed record CanvasKindActionsResponse(string Kind, List<CanvasActionResponse> Actions);
+
+/// <summary>The user's click on an action: its input, if it takes one.</summary>
+public sealed record CanvasActRequest(JsonElement? Input = null);
+
+/// <summary>What an action did, and the app it changed, if any (the same shape as the app routes answer).</summary>
+public sealed record CanvasActResponse(string Summary, AppRunResponse? App);
+
 /// <summary>A change the user sends to a declared canvas: a JSON Patch, and the version it was made against.</summary>
 public sealed record CanvasPatchRequest(JsonElement Patch, int IfVersion);
 
@@ -382,7 +394,8 @@ public sealed record CanvasBridgeRequest(
     string? Kind = null,
     JsonElement? Input = null,
     JsonElement? Patch = null,
-    int? IfVersion = null);
+    int? IfVersion = null,
+    string? Action = null);
 
 /// <summary>
 /// Body of a <c>fleet_message</c> call from a harness process: the harness's own id for the calling session, and the

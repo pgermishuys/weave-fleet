@@ -605,7 +605,7 @@ public static class SessionEndpoints
                     return Results.BadRequest(new ErrorResponse("Answer once, always or reject."));
                 if (handoffAsks.Answer(id, requestId, request.Reply) is not { } machine)
                     return Results.NotFound(new ErrorResponse("That ask doesn't wait any more."));
-                if (MachineHandoffAsks.SettingFor(request.Reply) is { } setting)
+                if (!MachineHandoffAsks.IsCanvasAction(requestId) && MachineHandoffAsks.SettingFor(request.Reply) is { } setting)
                     await machines.UpdateAsync(machine.MachineId, null, null, null, ct, setting);
                 return Results.NoContent();
             }
