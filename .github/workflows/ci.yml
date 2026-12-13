@@ -779,7 +779,11 @@ jobs:
 
       # The JUnit file is what the Canvas proof job reads for the phone app's page checks.
       - name: Tests
-        run: bun test src scripts --reporter=junit --reporter-outfile=test-results/mobile-results.xml
+        run: |
+          # bun doesn't create the report's folder, and only prints a warning when it can't write it.
+          mkdir -p test-results
+          bun test src scripts --reporter=junit --reporter-outfile=test-results/mobile-results.xml
+          test -s test-results/mobile-results.xml
         working-directory: mobile
 
       - name: Upload test results
