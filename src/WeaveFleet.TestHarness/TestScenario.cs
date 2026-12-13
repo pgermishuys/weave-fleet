@@ -47,6 +47,12 @@ public sealed record ScenarioEvent
 
     /// <summary>Optional gate: the event is held back until this task completes (deterministic "turn stays busy until the test says so").</summary>
     public Task? Gate { get; init; }
+
+    /// <summary>
+    /// A real Fleet tool call instead of a canned event: the session emits the running tool card, calls the tool through
+    /// Fleet's bridge endpoints, then emits the finished card with what Fleet answered. <see cref="Event"/> is unused then.
+    /// </summary>
+    public FleetToolCall? FleetCall { get; init; }
 }
 
 internal static class TestHarnessPromptTokens
@@ -282,6 +288,26 @@ public sealed class TestScenarioBuilder
         );
     }
 
+    /// <summary>
+    /// Enqueue a turn in which the scripted agent calls Fleet's real tools, in order (<c>fleet_page_show</c>,
+    /// <c>fleet_app_start</c>, <c>fleet_canvas_focus</c>, …). Each call goes through the bridge endpoints with a bridge token, as
+    /// a harness's does, and shows as a tool card in the conversation. The turn ends when the last call has answered; a
+    /// page shown with <c>waitForChoice</c> keeps it busy until the user picks.
+    /// </summary>
+    public TestScenarioBuilder WithFleetToolCalls(params FleetToolCall[] calls)
+        => WithPromptResponse(b =>
+        {
+            b.AddEvent(MakeEvent("_placeholder_", "session.status", new { sessionId = "_placeholder_", status = new { type = "busy" } }));
+            foreach (var call in calls)
+                b.AddFleetToolCall(call);
+            b.AddEvent(MakeEvent("_placeholder_", "session.status", new { sessionId = "_placeholder_", status = new { type = "idle" } }), TimeSpan.FromMilliseconds(50));
+            b.AddEvent(MakeEvent("_placeholder_", "session.idle", new { sessionId = "_placeholder_" }), TimeSpan.FromMilliseconds(20));
+        });
+
+    /// <summary>One call of <see cref="WithFleetToolCalls"/>, for the common case.</summary>
+    public TestScenarioBuilder WithFleetToolCall(string toolName, string argsJson = "{}", string? callId = null)
+        => WithFleetToolCalls(new FleetToolCall(toolName, argsJson, callId));
+
     // ── Error scenarios ──────────────────────────────────────────────────────
 
     /// <summary>Configure the harness to throw when <c>SpawnAsync</c> is called.</summary>
@@ -349,6 +375,17 @@ public sealed class PromptResponseBuilder
             Event = evt,
             Delay = delay ?? TimeSpan.Zero,
             Gate = gate
+        });
+        return this;
+    }
+
+    /// <summary>A real Fleet tool call at this point of the turn; see <see cref="ScenarioEvent.FleetCall"/>.</summary>
+    public PromptResponseBuilder AddFleetToolCall(FleetToolCall call)
+    {
+        _events.Add(new ScenarioEvent
+        {
+            Event = new HarnessEvent { Type = "fleet.call", SessionId = "_placeholder_", Timestamp = DateTimeOffset.UtcNow },
+            FleetCall = call,
         });
         return this;
     }

@@ -13,6 +13,9 @@ public sealed class TestHarnessRuntime : IHarnessRuntime
     private TestScenario _scenario = new();
     private IServiceScopeFactory? _scopeFactory;
 
+    /// <summary>How a scripted turn reaches Fleet's real tools; see <see cref="TestHarnessBridge"/>.</summary>
+    public TestHarnessBridge Bridge { get; } = new();
+
     // ── IHarnessRuntime ──────────────────────────────────────────────────────
 
     /// <inheritdoc/>
@@ -38,7 +41,8 @@ public sealed class TestHarnessRuntime : IHarnessRuntime
             scenario: scenario,
             fleetSessionId: options.SessionId,
             scopeFactory: _scopeFactory,
-            ownerUserId: options.OwnerUserId);
+            ownerUserId: options.OwnerUserId,
+            bridge: Bridge);
 
         return Task.FromResult(instance);
     }
@@ -56,7 +60,8 @@ public sealed class TestHarnessRuntime : IHarnessRuntime
             scenario: _scenario,
             fleetSessionId: options.SessionId,
             scopeFactory: _scopeFactory,
-            ownerUserId: options.OwnerUserId);
+            ownerUserId: options.OwnerUserId,
+            bridge: Bridge);
 
         return Task.FromResult(instance);
     }

@@ -45,13 +45,18 @@ public sealed class TestHarnessSession : IHarnessSession
     {
     }
 
+    private readonly TestHarnessBridge? _bridge;
+
     public TestHarnessSession(
         string instanceId,
         TestScenario scenario,
         string fleetSessionId,
         IServiceScopeFactory? scopeFactory,
-        string? ownerUserId)
+        string? ownerUserId,
+        TestHarnessBridge? bridge = null)
     {
+        _bridge = bridge;
+        bridge?.Register(fleetSessionId, ownerUserId);
         InstanceId = instanceId;
         HarnessType = "opencode";
         _scenario = scenario;
@@ -334,6 +339,12 @@ public sealed class TestHarnessSession : IHarnessSession
                 if (scenarioEvent.Gate is { } gate)
                     await gate.WaitAsync(ct).ConfigureAwait(false);
 
+                if (scenarioEvent.FleetCall is { } fleetCall)
+                {
+                    await RunFleetToolCallAsync(fleetCall, ct).ConfigureAwait(false);
+                    continue;
+                }
+
                 // Persist durable events for assistant messages so tool parts are
                 // available via REST. Skip user message echoes — those are already
                 // persisted by PersistUserPromptAsync.
@@ -357,6 +368,54 @@ public sealed class TestHarnessSession : IHarnessSession
         {
             _status = HarnessSessionStatus.Idle;
         }
+    }
+
+    /// <summary>
+    /// The scripted agent calls one Fleet tool: an assistant message with a running tool card, the call itself through
+    /// Fleet's bridge endpoints, then the card finished with Fleet's answer (title, output, metadata) or its error, as the
+    /// harness's plugin reports it.
+    /// </summary>
+    [UnconditionalSuppressMessage("AOT", "IL2026", Justification = "Test infrastructure only")]
+    [UnconditionalSuppressMessage("AOT", "IL3050", Justification = "Test infrastructure only")]
+    private async Task RunFleetToolCallAsync(FleetToolCall call, CancellationToken ct)
+    {
+        var bridge = _bridge ?? throw new InvalidOperationException("This session has no bridge: register it with TestHarnessRuntime.Bridge.");
+        var messageId = $"msg-fleet-{call.Id}";
+        var input = System.Text.Json.Nodes.JsonNode.Parse(call.ArgsJson);
+
+        HarnessEvent Event(string type, object payload) => new()
+        {
+            Type = type,
+            SessionId = _fleetSessionId,
+            FleetSessionId = _fleetSessionId,
+            Timestamp = DateTimeOffset.UtcNow,
+            Payload = JsonSerializer.SerializeToElement(payload),
+        };
+
+        object Part(object state) => new
+        {
+            sessionID = _fleetSessionId,
+            part = new { type = "tool", id = call.Id, callID = call.Id, tool = call.ToolName, sessionID = _fleetSessionId, messageID = messageId, state },
+        };
+
+        await PushEventCoreAsync(Event("message.updated", new
+        {
+            info = new { id = messageId, sessionID = _fleetSessionId, role = "assistant", time = new { created = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() } },
+        }), ct).ConfigureAwait(false);
+        await PushEventCoreAsync(Event("message.part.updated", Part(new { status = "running", input })), ct).ConfigureAwait(false);
+
+        var (answer, error) = await bridge.CallAsync(call, _fleetSessionId, ct).ConfigureAwait(false);
+        object finished = answer is null
+            ? new { status = "error", input, error }
+            : new
+            {
+                status = "completed",
+                input,
+                output = answer["output"]?.GetValue<string>() ?? "",
+                title = answer["title"]?.GetValue<string>() ?? call.ToolName,
+                metadata = answer["metadata"],
+            };
+        await PushEventCoreAsync(Event("message.part.updated", Part(finished)), ct).ConfigureAwait(false);
     }
 
     /// <summary>

@@ -135,6 +135,13 @@ public class FleetWebApplicationFactory : WebApplicationFactory<Program>, IAsync
                 return TestHarnessRuntime;
             });
 
+            // The scripted agent calls Fleet's real canvas tools: Fleet has to place its calls like a harness's. The production
+            // resolvers and token lists belong to harness runtimes removed above, so they go too.
+            foreach (var d in services.Where(d => d.ServiceType == typeof(WeaveFleet.Application.Canvases.IHarnessCanvasCallerResolver)
+                                                  || d.ServiceType == typeof(WeaveFleet.Application.Sessions.IHarnessBridgeTokens)).ToList())
+                services.Remove(d);
+            TestHarnessRuntime.Bridge.AddTo(services);
+
             // ── Remove PortAllocator (not needed without OpenCode) ────────────
             var portAllocatorDescriptors = services
                 .Where(d => d.ServiceType.Name == "PortAllocator")
@@ -276,6 +283,7 @@ public class FleetWebApplicationFactory : WebApplicationFactory<Program>, IAsync
         _kestrelUrl = addressFeature.Addresses.FirstOrDefault()
             ?? throw new InvalidOperationException(
                 "Kestrel did not report any listening addresses.");
+        TestHarnessRuntime.Bridge.BaseUrl = _kestrelUrl;
 
         return _host;
     }
