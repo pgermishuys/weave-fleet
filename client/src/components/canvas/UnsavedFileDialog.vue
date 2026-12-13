@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import {
   AlertDialog,
-  AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
@@ -52,13 +51,15 @@ const open = defineModel<boolean>("open", { default: false });
         >
           Close without saving
         </Button>
-        <AlertDialogAction
+        <!-- A plain Button: AlertDialogAction closes the dialog on click, which clears the file
+             CanvasHost is about to save before its save handler reads it. -->
+        <Button
           :disabled="saving"
           data-testid="unsaved-save"
-          @click.prevent="emit('save')"
+          @click="emit('save')"
         >
           {{ saving ? "Saving…" : "Save and close" }}
-        </AlertDialogAction>
+        </Button>
       </AlertDialogFooter>
     </AlertDialogContent>
   </AlertDialog>
