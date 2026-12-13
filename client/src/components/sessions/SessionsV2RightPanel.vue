@@ -23,6 +23,7 @@ import { useSidebarStore } from "@/stores/sidebar";
 import { useSmartLinksStore } from "@/stores/smart-links";
 import { useMachineTarget } from "@/lib/machine-target";
 import type { CanvasTabBadge } from "@/lib/canvas-registry";
+import { declaredAttention } from "@/lib/declared-canvas";
 import { needsAttention } from "@/lib/smart-links";
 import { formatAnnotationPrompt } from "@/lib/format-annotation-prompt";
 import { extractAnchorText } from "@/lib/annotation-types";
@@ -166,7 +167,11 @@ const tabBadges = computed<Record<string, CanvasTabBadge>>(() => {
   const count = contextLinks.value.length;
   const done = progress.value?.done ?? 0;
   const total = progress.value?.total ?? 0;
+  const declared = Object.fromEntries(
+    Object.entries(declaredAttention.value).map(([tabId, label]) => [tabId, { attention: true, label }]),
+  );
   return {
+    ...declared,
     context: {
       attention,
       count,

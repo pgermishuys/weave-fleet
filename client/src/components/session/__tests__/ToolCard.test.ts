@@ -142,6 +142,11 @@ describe("ToolCard", () => {
       expect(card.find('[data-testid="tool-card-show"]').exists(), kind).toBe(false);
       expect(card.get('[data-testid="tool-card-retired"]').text(), kind).toBe("Diagram retired");
     }
+    // The same tool name opens a declared kind (Plan) now: that card is no diagram, and it can show its canvas.
+    const plan = mount(ToolCard, {
+      props: { id: "tool-card-plan", title: "Release", kind: "fleet_canvas_open", input: { kind: "plan", input: { title: "Release", steps: [] } }, canvasId: "cv_3", status: "Completed" },
+    });
+    expect(plan.find('[data-testid="tool-card-retired"]').exists()).toBe(false);
     const page = mount(ToolCard, { props: { id: "tool-card-page", title: "Charts", kind: "fleet_page_show", canvasId: "cv_2", status: "Completed" } });
     expect(page.find('[data-testid="tool-card-retired"]').exists()).toBe(false);
   });

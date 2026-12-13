@@ -2,7 +2,10 @@ import { onBeforeUnmount, toValue, watch, type MaybeRefOrGetter } from "vue";
 import { apiFetchOn } from "@/lib/api-client";
 import { useMachineTarget, type MachineTarget } from "@/lib/machine-target";
 import { isAppEvent, isCanvasEvent, type AppUpdated, type CanvasEvent } from "@/lib/domain-events";
-import { isServerCanvasKind } from "@/lib/canvas-registry";
+import { contributeDeclaredKinds, isDeclaredKind, isServerCanvasKind } from "@/lib/canvas-registry";
+import { CANVAS_KINDS_PREFERENCE_KEY } from "@/lib/canvas-kinds";
+import { forgetDeclaredKinds, loadDeclaredKinds } from "@/lib/declared-canvas";
+import { usePreferencesStore } from "@/stores/preferences";
 import type { ServerCanvasSnapshot } from "@/lib/server-canvas";
 import { useAppRunsStore } from "@/stores/app-runs";
 import { serverCanvasTabId, useCanvasesStore } from "@/stores/canvases";
@@ -80,6 +83,8 @@ export function useServerCanvases(sessionId: MaybeRefOrGetter<string | null | un
     }
   }
   const { subscribeV2 } = useWeaveSocket(machine);
+  const preferences = usePreferencesStore();
+  preferences.ensureLoaded();
 
   // Events that arrive while a list is loading are replayed on top of it,
   // because the list may have been read before them.
@@ -102,6 +107,37 @@ export function useServerCanvases(sessionId: MaybeRefOrGetter<string | null | un
       if (loading === pending) loading = null;
     }
   }
+
+  // Labs → Canvas kinds: the kinds the server declares join the registry while it's on, and the session's canvases load again to
+  // show their tabs. Off, nothing is asked, and the tabs go before their kinds do.
+  let declaredOn = false;
+  watch(
+    () => preferences.get(CANVAS_KINDS_PREFERENCE_KEY, "false") === "true",
+    async (on) => {
+      const id = toValue(sessionId);
+      if (on) {
+        declaredOn = true;
+        contributeDeclaredKinds(await loadDeclaredKinds());
+        if (id) void load(id);
+        return;
+      }
+
+      // Never on, nothing to take away: no request.
+      if (!declaredOn) return;
+      declaredOn = false;
+      forgetDeclaredKinds();
+      if (id) {
+        try {
+          store.setServerCanvases(id, (await fetchServerCanvases(machine, id)).filter((canvas) => !isDeclaredKind(canvas.kind)));
+        } catch {
+          // The tabs stay until the next load; their kinds stay with them.
+          return;
+        }
+      }
+      contributeDeclaredKinds([]);
+    },
+    { immediate: true },
+  );
 
   watch(
     () => toValue(sessionId) ?? "",

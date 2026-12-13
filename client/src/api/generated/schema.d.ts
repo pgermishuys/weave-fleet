@@ -325,6 +325,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sessions/tree": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetSessionTree"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/tree/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SearchSessionTree"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sessions/now": {
         parameters: {
             query?: never;
@@ -821,6 +853,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sessions/{id}/diffs/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["SearchSessionChanges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sessions/{id}/screenshots/{screenshotId}": {
         parameters: {
             query?: never;
@@ -901,22 +949,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/sessions/{id}/context/breakdown": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["GetSessionContextBreakdown"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/sessions/{id}/context": {
         parameters: {
             query?: never;
@@ -925,6 +957,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["GetSessionContext"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{id}/context/breakdown": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetSessionContextBreakdown"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1365,6 +1413,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sessions/{id}/canvases/{canvasId}/state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["PatchSessionCanvasState"];
+        trace?: never;
+    };
     "/api/sessions/{id}/page-choices/{callId}/send": {
         parameters: {
             query?: never;
@@ -1391,6 +1455,86 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["SkipPageChoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/canvas-kinds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetCanvasKinds"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/desktop/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetDesktopStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetSessionEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/activity-stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetActivityStream"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/smart-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetHeaderSmartLinks"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1936,70 +2080,6 @@ export interface paths {
         put?: never;
         post: operations["StartUpdateRollout"];
         delete: operations["CancelUpdateRollout"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/desktop/status": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["GetDesktopStatus"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/sessions/{id}/events": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["GetSessionEvents"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/activity-stream": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["GetActivityStream"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/smart-links": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["GetHeaderSmartLinks"];
-        put?: never;
-        post?: never;
-        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -4069,6 +4149,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/prompts/repeats/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CheckRepeatPrompt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/prompts/repeats/mute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["MuteRepeatPrompt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/config/client": {
         parameters: {
             query?: never;
@@ -4689,6 +4801,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/machine/join": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["JoinFleet"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/machine/devices": {
         parameters: {
             query?: never;
@@ -4705,6 +4833,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/machine/screens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListFleetScreens"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/machine/screens/local": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListLocalScreens"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/machine/screens/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["RemoveFleetScreen"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/machine/devices/{id}": {
         parameters: {
             query?: never;
@@ -4716,6 +4892,54 @@ export interface paths {
         put?: never;
         post?: never;
         delete: operations["RemoveDevice"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/machine/introductions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["IntroduceMachine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/machine/pull": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PullMachineKeys"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/machine/removals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListFleetRemovals"];
+        put?: never;
+        post: operations["SendFleetRemovals"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -4753,6 +4977,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/pairing/waiting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetWaitingMachine"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pairing/join": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["JoinFleetWithCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/pairing/redeem": {
         parameters: {
             query?: never;
@@ -4763,6 +5019,38 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["RedeemPairingCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/machine/terminal-sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ReportTerminalSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/machine/reach": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetMachineReach"];
+        put: operations["SetMachineReach"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4881,6 +5169,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/machines/join-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CreateJoinCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/machines/candidates": {
         parameters: {
             query?: never;
@@ -4889,6 +5193,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["ListMachineCandidates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/machines/found": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListFoundMachines"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5083,6 +5403,54 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["CanvasBridgeFocus"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bridge/canvas/kinds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CanvasBridgeKinds"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bridge/canvas/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CanvasBridgeOpen"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/bridge/canvas/write": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["CanvasBridgeWrite"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5684,6 +6052,31 @@ export interface components {
             placement?: null | string;
             waitForChoice?: null | boolean;
             callId?: null | string;
+            kind?: null | string;
+            input?: unknown;
+            patch?: unknown;
+            /** Format: int32 */
+            ifVersion?: null | number | string;
+        };
+        CanvasConflictResponse: {
+            error: string;
+            canvasId: string;
+            /** Format: int32 */
+            version: number | string;
+            state: components["schemas"]["JsonElement"];
+        };
+        CanvasKindResponse: {
+            id: string;
+            /** Format: int32 */
+            version: number | string;
+            title: string;
+            icon: string;
+            description: string;
+        };
+        CanvasPatchRequest: {
+            patch: components["schemas"]["JsonElement"];
+            /** Format: int32 */
+            ifVersion: number | string;
         };
         CanvasResponse: {
             canvasId: string;
@@ -5748,6 +6141,41 @@ export interface components {
         CloneFolderRequest: {
             repository: string;
             path: string;
+        };
+        ContextBreakdown: {
+            sessionId: string;
+            /** Format: int32 */
+            used: number | string;
+            /** Format: int32 */
+            limit: null | number | string;
+            /** Format: int32 */
+            compactsAt: null | number | string;
+            /** Format: int32 */
+            free: null | number | string;
+            parts: components["schemas"]["ContextBreakdownPart"][];
+            items?: null | components["schemas"]["ContextBreakdownItem"][];
+        };
+        ContextBreakdownItem: {
+            label: string;
+            /** Format: int32 */
+            tokens: number | string;
+            estimated: boolean;
+            /** Format: int32 */
+            count: number | string;
+            messageId: string;
+            toolCallId: string;
+        };
+        ContextBreakdownPart: {
+            key: string;
+            /** Format: int32 */
+            tokens: number | string;
+            estimated: boolean;
+            rows?: null | components["schemas"]["ContextBreakdownRow"][];
+        };
+        ContextBreakdownRow: {
+            name: string;
+            /** Format: int32 */
+            tokens: number | string;
         };
         ContextCall: {
             /** Format: int32 */
@@ -5819,6 +6247,8 @@ export interface components {
             name: null | string;
             platform: null | string;
             pairedVia: null | string;
+            kind?: null | string;
+            madeFor?: null | string;
         };
         CreateDeviceResponse: {
             deviceId: string;
@@ -5839,6 +6269,11 @@ export interface components {
             expiresAt: string;
             url: string;
             payload: components["schemas"]["PairingPayload"];
+            /**
+             * Format: int32
+             * @default 0
+             */
+            expiresInSeconds: number | string;
         };
         CreateProjectRequest: {
             name: string;
@@ -5905,7 +6340,6 @@ export interface components {
             status: string;
             createdAt: string;
         };
-        /** @description Your Fleet: a screen that isn't a paired phone asks for its own key. */
         DeviceGrantRequest: {
             screenId: null | string;
             name: null | string;
@@ -5929,6 +6363,8 @@ export interface components {
             pairedVia: null | string;
             /** @default device */
             kind: string;
+            createdBy?: null | string;
+            madeFor?: null | string;
         };
         DraftedWorkflowDto: {
             repository: string;
@@ -6008,6 +6444,29 @@ export interface components {
         ErrorResponse: {
             error: string;
         };
+        FleetRemoval: {
+            id: string;
+            kind: string;
+            /** Format: date-time */
+            removedAt: string;
+            removedBy: null | string;
+        };
+        FleetScreen: {
+            id: string;
+            name: string;
+            platform: null | string;
+            throughId: null | string;
+            throughName: null | string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            lastUsedAt: string;
+            machines: string[];
+        };
+        FleetScreenList: {
+            screens: components["schemas"]["FleetScreen"][];
+            notAnswering: components["schemas"]["MachineRef"][];
+        };
         FleetSummaryResponse: {
             /** Format: int32 */
             activeSessions: number | string;
@@ -6027,6 +6486,19 @@ export interface components {
         };
         ForkSessionApiRequest: {
             title: null | string;
+        };
+        FoundMachineListResponse: {
+            machines: components["schemas"]["FoundMachineResponse"][];
+        };
+        FoundMachineResponse: {
+            machineId: string;
+            name: string;
+            os: null | string;
+            baseUrl: string;
+            hint: string;
+            source: string;
+            /** Format: date-time */
+            expiresAt: string;
         };
         HarnessCatalogResponse: {
             supported: boolean;
@@ -6198,6 +6670,19 @@ export interface components {
             name: string;
             models: components["schemas"]["InstanceModelItem"][];
         };
+        Introduction: {
+            machineId: string;
+            name: string;
+            os: null | string;
+            addresses: string[];
+            token: string;
+            introducedBy: null | string;
+            /** Format: date-time */
+            since?: null | string;
+        };
+        IntroductionAnswer: {
+            status: string;
+        };
         JobDto: {
             id: string;
             title: string;
@@ -6234,6 +6719,40 @@ export interface components {
             jobs: components["schemas"]["JobDto"][];
             machines: components["schemas"]["JobMachineDto"][];
         };
+        JoinAnswer: {
+            machineId: string;
+            name: string;
+            yourFleet: boolean;
+        };
+        JoinCodeResponse: {
+            code: string;
+            /** Format: date-time */
+            expiresAt: string;
+            addresses: string[];
+            target: string;
+            machineName: string;
+            /**
+             * Format: int32
+             * @default 0
+             */
+            expiresInSeconds: number | string;
+        };
+        JoinFleetRequest: {
+            target: null | string;
+        };
+        JoinFleetResponse: {
+            status: string;
+            message: string;
+            fleetMachineId: null | string;
+            fleetMachineName: null | string;
+            listed: boolean;
+            fleetKeepsList: boolean;
+        };
+        JoinRequest: {
+            code: null | string;
+            pairingCode: null | string;
+            addresses: null | string[];
+        };
         JsonElement: unknown;
         JsonObject: Record<string, never>;
         KeepModRequest: {
@@ -6253,6 +6772,10 @@ export interface components {
             count: number | string;
             status: string;
             errors: string[];
+        };
+        LocalScreens: {
+            machineId: string;
+            screens: components["schemas"]["DeviceSummary"][];
         };
         MachineAccessResponse: {
             token: string;
@@ -6344,6 +6867,11 @@ export interface components {
             machineName: string;
             addresses: string[];
             link?: null | string;
+            phoneLink?: null | string;
+        };
+        MachineRef: {
+            id: string;
+            name: string;
         };
         MachineResponse: {
             id: string;
@@ -6735,6 +7263,7 @@ export interface components {
             machineName: string;
             url: string;
             secret: string;
+            urls?: null | string[];
         };
         PairingPreviewRequest: {
             secret: null | string;
@@ -6846,6 +7375,13 @@ export interface components {
             sessionCount: number | string;
             createdAt: string;
             updatedAt: string;
+            /** Format: int32 */
+            rootCount?: number | string;
+            /** Format: int32 */
+            liveCount?: number | string;
+            /** Format: int32 */
+            waitingCount?: number | string;
+            lastActivityAt?: null | string;
         };
         ProviderUsage: {
             provider: string;
@@ -6859,6 +7395,14 @@ export interface components {
             readAt: null | string;
             credits: null | components["schemas"]["UsageCredits"];
             accountKey?: null | string;
+        };
+        PullAnswer: {
+            introductions: components["schemas"]["Introduction"][];
+        };
+        PullRequest: {
+            machineId: string;
+            name: string;
+            have: null | string[];
         };
         PushEndpointRequest: {
             endpoint: null | string;
@@ -6895,12 +7439,34 @@ export interface components {
             sessionReferences?: null | components["schemas"]["SessionReferenceDto"][];
             skills?: null | string[];
         };
+        ReachResponse: {
+            available: boolean;
+            mode: string;
+            ownAddress: null | string;
+            /** Format: int32 */
+            ownPort: number | string;
+            listening: components["schemas"]["MachineAddress"][];
+            found: components["schemas"]["MachineAddress"][];
+            tailscale: null | components["schemas"]["TailscaleCheck"];
+        };
         ReadSessionFileResponse: {
             path: string;
             content: null | string;
             isBinary: boolean;
             isTruncated: boolean;
             hash: null | string;
+        };
+        RemovalBatch: {
+            from: null | string;
+            removals: components["schemas"]["FleetRemoval"][];
+            fleet?: null | string[];
+        };
+        RemovalList: {
+            removals: components["schemas"]["FleetRemoval"][];
+        };
+        RemovalsAnswer: {
+            /** Format: int32 */
+            applied: number | string;
         };
         RenameWorkspaceRequest: {
             displayName: string;
@@ -6911,6 +7477,23 @@ export interface components {
         ReorderProjectRequest: {
             /** Format: int32 */
             position: number | string;
+        };
+        RepeatPromptCheckRequest: {
+            sessionId: string;
+            text: null | string;
+        };
+        RepeatPromptCheckResponse: {
+            match: null | components["schemas"]["RepeatPromptMatchDto"];
+        };
+        RepeatPromptMatchDto: {
+            /** Format: int32 */
+            sessions: number | string;
+            since: string;
+            text: string;
+            variables: string[];
+        };
+        RepeatPromptMuteRequest: {
+            text: null | string;
         };
         ReportClientContext: {
             app: null | string;
@@ -7112,41 +7695,6 @@ export interface components {
             at: string;
             afterCompaction: boolean;
         };
-        ContextBreakdown: {
-            sessionId: string;
-            /** Format: int32 */
-            used: number;
-            /** Format: int32 */
-            limit?: null | number;
-            /** Format: int32 */
-            compactsAt?: null | number;
-            /** Format: int32 */
-            free?: null | number;
-            parts: components["schemas"]["ContextBreakdownPart"][];
-            items?: null | components["schemas"]["ContextBreakdownItem"][];
-        };
-        ContextBreakdownItem: {
-            label: string;
-            /** Format: int32 */
-            tokens: number;
-            estimated: boolean;
-            /** Format: int32 */
-            count: number;
-            messageId: string;
-            toolCallId: string;
-        };
-        ContextBreakdownPart: {
-            key: string;
-            /** Format: int32 */
-            tokens: number;
-            estimated: boolean;
-            rows?: null | components["schemas"]["ContextBreakdownRow"][];
-        };
-        ContextBreakdownRow: {
-            name: string;
-            /** Format: int32 */
-            tokens: number;
-        };
         SessionContextUsage: {
             sessionId: string;
             /** Format: int32 */
@@ -7240,6 +7788,7 @@ export interface components {
             scheduledRetry?: null | components["schemas"]["ScheduledRetryView"];
             interrupted?: null | components["schemas"]["SessionInterruptionView"];
             failed?: null | components["schemas"]["SessionFailureView"];
+            inTerminal?: boolean;
         };
         SessionMessageBridgeRequest: {
             harnessSessionId: null | string;
@@ -7325,6 +7874,75 @@ export interface components {
             /** Format: int64 */
             updated: number | string;
         };
+        SessionTreeItem: {
+            /** Format: int32 */
+            childCount?: number | string;
+            /** Format: int32 */
+            descendantCount?: number | string;
+            /** Format: int32 */
+            liveCount?: number | string;
+            /** Format: int32 */
+            waitingCount?: number | string;
+            treeActivityAt?: string;
+            treeParentId?: null | string;
+            instanceId?: string;
+            workspaceId?: string;
+            workspaceDirectory?: string;
+            workspaceDisplayName?: null | string;
+            isolationStrategy?: string;
+            sessionStatus?: string;
+            session?: components["schemas"]["SessionFleetInfo"];
+            instanceStatus?: string;
+            parentSessionId?: null | string;
+            sourceDirectory?: null | string;
+            branch?: null | string;
+            activityStatus?: null | string;
+            lifecycleStatus?: string;
+            retentionStatus?: string;
+            archivedAt?: null | string;
+            typedInstanceStatus?: string;
+            isHidden?: boolean;
+            /** Format: int32 */
+            totalTokens?: null | number | string;
+            /** Format: double */
+            totalCost?: null | number | string;
+            projectId?: null | string;
+            projectName?: null | string;
+            harnessType?: string;
+            capabilities?: components["schemas"]["SessionActionCapabilities"];
+            tags?: string[];
+            origin?: null | components["schemas"]["SessionOriginDto"];
+            progress?: null | components["schemas"]["SessionProgressSummaryDto"];
+            selectedAgent?: null | string;
+            selectedModel?: null | components["schemas"]["SessionModelChoiceDto"];
+            workflowRunId?: null | string;
+            /** Format: int32 */
+            retryAttempt?: null | number | string;
+            /** Format: int32 */
+            retryMaxAttempts?: null | number | string;
+            retryMessage?: null | string;
+            retryNext?: null | string;
+            /** Format: int32 */
+            runningWorkCount?: number | string;
+            /** Format: int32 */
+            pageCount?: number | string;
+            lastPageShownAt?: null | string;
+            checkoutRemovedAt?: null | string;
+            forkedFromSessionId?: null | string;
+            spawnedBySessionId?: null | string;
+            spawnKind?: null | string;
+            lineageDetachedAt?: null | string;
+            /** Format: double */
+            pinOrder?: null | number | string;
+            scheduledRetry?: null | components["schemas"]["ScheduledRetryView"];
+            interrupted?: null | components["schemas"]["SessionInterruptionView"];
+            failed?: null | components["schemas"]["SessionFailureView"];
+            inTerminal?: boolean;
+        };
+        SessionTreeResponse: {
+            items: components["schemas"]["SessionTreeItem"][];
+            nextBefore: null | string;
+        };
         SetBuiltInSkillRequest: {
             enabled: boolean;
         };
@@ -7339,6 +7957,10 @@ export interface components {
         };
         SetPreferenceRequest: {
             value: string;
+        };
+        SetReachRequest: {
+            mode: string;
+            ownAddress?: null | string;
         };
         SetUpdateRuleRequest: {
             rule: null | string;
@@ -7515,6 +8137,8 @@ export interface components {
             /** Format: date-time */
             since?: null | string;
             runId?: null | string;
+            /** Format: int64 */
+            tokenLimit?: null | number | string;
         };
         StartSignInRequest: {
             methodId: null | string;
@@ -7542,12 +8166,29 @@ export interface components {
             value: string;
             metadata: null | string;
         };
+        TailscaleCheck: {
+            state: string;
+            headline: string;
+            detail: string;
+            covered: boolean;
+            canTurnOn: boolean;
+        };
         TerminalResponse: {
             id: string;
             title: string;
             status: string;
             /** Format: date-time */
             createdAt: string;
+        };
+        TerminalSessionAnswer: {
+            status: string;
+            sessionId: null | string;
+        };
+        TerminalSessionReport: {
+            event: null | string;
+            sessionId: null | string;
+            folder: null | string;
+            transcriptPath?: null | string;
         };
         TokenEventRow: {
             /** Format: int64 */
@@ -7797,6 +8438,14 @@ export interface components {
         };
         VapidKeyResponse: {
             publicKey: string;
+        };
+        WaitingResponse: {
+            machineId: string;
+            name: string;
+            os: null | string;
+            hint: string;
+            /** Format: date-time */
+            expiresAt: string;
         };
         WalkthroughBridgeRequest: {
             harnessSessionId: null | string;
@@ -8928,6 +9577,66 @@ export interface operations {
             };
         };
     };
+    GetSessionTree: {
+        parameters: {
+            query?: {
+                projectId?: string;
+                parentId?: string;
+                ids?: string;
+                limit?: number | string;
+                before?: string;
+                retentionStatus?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionTreeResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    SearchSessionTree: {
+        parameters: {
+            query?: {
+                q?: string;
+                limit?: number | string;
+                retentionStatus?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionTreeResponse"];
+                };
+            };
+        };
+    };
     GetSessionsNow: {
         parameters: {
             query?: never;
@@ -9790,6 +10499,28 @@ export interface operations {
             };
         };
     };
+    SearchSessionChanges: {
+        parameters: {
+            query?: {
+                q?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     GetSessionScreenshot: {
         parameters: {
             query?: never;
@@ -9899,28 +10630,6 @@ export interface operations {
             };
         };
     };
-    GetSessionContextBreakdown: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ContextBreakdown"];
-                };
-            };
-        };
-    };
     GetSessionContext: {
         parameters: {
             query?: never;
@@ -9939,6 +10648,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SessionContextUsage"];
+                };
+            };
+        };
+    };
+    GetSessionContextBreakdown: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContextBreakdown"];
                 };
             };
         };
@@ -10858,6 +11589,49 @@ export interface operations {
             };
         };
     };
+    PatchSessionCanvasState: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                canvasId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CanvasPatchRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CanvasResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CanvasConflictResponse"];
+                };
+            };
+        };
+    };
     SendPageChoice: {
         parameters: {
             query?: never;
@@ -10901,6 +11675,102 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    GetCanvasKinds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CanvasKindResponse"][];
+                };
+            };
+        };
+    };
+    GetDesktopStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GetSessionEvents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GetActivityStream: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    GetHeaderSmartLinks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SmartLinkDto"][];
+                };
             };
         };
     };
@@ -11994,82 +12864,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
-            };
-        };
-    };
-    GetDesktopStatus: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    GetSessionEvents: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    GetActivityStream: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    GetHeaderSmartLinks: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SmartLinkDto"][];
-                };
             };
         };
     };
@@ -15731,6 +16525,52 @@ export interface operations {
             };
         };
     };
+    CheckRepeatPrompt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RepeatPromptCheckRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepeatPromptCheckResponse"];
+                };
+            };
+        };
+    };
+    MuteRepeatPrompt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RepeatPromptMuteRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     GetClientConfig: {
         parameters: {
             query?: never;
@@ -16122,6 +16962,30 @@ export interface operations {
             };
         };
     };
+    JoinFleet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JoinFleetRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JoinFleetResponse"];
+                };
+            };
+        };
+    };
     ListDevices: {
         parameters: {
             query?: never;
@@ -16166,6 +17030,66 @@ export interface operations {
             };
         };
     };
+    ListFleetScreens: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FleetScreenList"];
+                };
+            };
+        };
+    };
+    ListLocalScreens: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocalScreens"];
+                };
+            };
+        };
+    };
+    RemoveFleetScreen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     RemoveDevice: {
         parameters: {
             query?: never;
@@ -16183,6 +17107,98 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    IntroduceMachine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Introduction"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntroductionAnswer"];
+                };
+            };
+        };
+    };
+    PullMachineKeys: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PullRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PullAnswer"];
+                };
+            };
+        };
+    };
+    ListFleetRemovals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RemovalList"];
+                };
+            };
+        };
+    };
+    SendFleetRemovals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RemovalBatch"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RemovalsAnswer"];
+                };
             };
         };
     };
@@ -16230,6 +17246,50 @@ export interface operations {
             };
         };
     };
+    GetWaitingMachine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WaitingResponse"];
+                };
+            };
+        };
+    };
+    JoinFleetWithCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JoinRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JoinAnswer"];
+                };
+            };
+        };
+    };
     RedeemPairingCode: {
         parameters: {
             query?: never;
@@ -16250,6 +17310,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PairingRedeemResponse"];
+                };
+            };
+        };
+    };
+    ReportTerminalSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TerminalSessionReport"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerminalSessionAnswer"];
+                };
+            };
+        };
+    };
+    GetMachineReach: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReachResponse"];
+                };
+            };
+        };
+    };
+    SetMachineReach: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetReachRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReachResponse"];
                 };
             };
         };
@@ -16460,6 +17588,26 @@ export interface operations {
             };
         };
     };
+    CreateJoinCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JoinCodeResponse"];
+                };
+            };
+        };
+    };
     ListMachineCandidates: {
         parameters: {
             query?: never;
@@ -16476,6 +17624,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MachineCandidateListResponse"];
+                };
+            };
+        };
+    };
+    ListFoundMachines: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FoundMachineListResponse"];
                 };
             };
         };
@@ -16638,7 +17806,7 @@ export interface operations {
         };
         requestBody?: {
             content: {
-                "application/json": components["schemas"]["DeviceGrantRequest"];
+                "application/json": null | components["schemas"]["DeviceGrantRequest"];
             };
         };
         responses: {
@@ -16773,6 +17941,72 @@ export interface operations {
         };
     };
     CanvasBridgeFocus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CanvasBridgeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CanvasBridgeKinds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CanvasBridgeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CanvasBridgeOpen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CanvasBridgeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    CanvasBridgeWrite: {
         parameters: {
             query?: never;
             header?: never;

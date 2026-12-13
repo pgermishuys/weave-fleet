@@ -109,6 +109,7 @@ public static class EndpointExtensions
 
         // Pages agents showed: the address is the credential, since a sandboxed page's own requests carry no sign-in.
         app.MapPageEndpoints();
+        app.MapCanvasFrameEndpoints();
 
         return app;
     }
