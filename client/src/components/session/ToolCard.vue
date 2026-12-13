@@ -100,7 +100,7 @@ const toolIcon = computed(() => getToolIcon(props.kind));
 /** Copilot's turn row and HydraFusion's pass rows are a sentence of facts (model, time, credits), not a path: they wrap rather than clip. */
 const wrapsDetail = computed(() => props.kind === "copilot_turn" || props.kind.startsWith("hydrafusion_"));
 const displayLabel = computed(() => getToolDisplayLabel(props.kind));
-const retired = computed(() => isRetiredCanvasTool(props.kind));
+const retired = computed(() => isRetiredCanvasTool(props.kind, props.input));
 
 const visualPayload = computed(() => parseVisualPayload(props.output));
 const visualRenderer = computed(() => {

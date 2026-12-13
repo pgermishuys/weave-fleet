@@ -1657,7 +1657,9 @@
     {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/DeclaredCanvasTests.cs","name":"WeaveFleet.Application.Tests.Canvases.DeclaredCanvasTests.With_the_switch_off_none_of_the_three_tools_answers"},
     {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Endpoints/McpEndpointTests.cs","name":"WeaveFleet.Api.Tests.Endpoints.McpEndpointTests.Canvas_kinds_adds_its_three_tools_when_it_is_on_and_takes_them_away_when_it_is_off"},
     {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Endpoints/CanvasEndpointTests.cs","name":"WeaveFleet.Api.Tests.Endpoints.CanvasEndpointTests.With_Canvas_kinds_off_the_kind_list_is_empty_and_a_user_write_is_not_found"},
-    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/DeclaredCanvasTests.cs","name":"WeaveFleet.Application.Tests.Canvases.DeclaredCanvasTests.The_existing_kinds_error_text_does_not_mention_the_declared_ones"}
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/DeclaredCanvasTests.cs","name":"WeaveFleet.Application.Tests.Canvases.DeclaredCanvasTests.The_existing_kinds_error_text_does_not_mention_the_declared_ones"},
+    {"suite":"e2e","file":"tests/WeaveFleet.E2E/Tests/CanvasPlanTests.cs","name":"WeaveFleet.E2E.Tests.CanvasPlanTests.canvas_kinds_off_the_agent_has_no_tools_and_nothing_asks_for_kinds"},
+    {"suite":"client","file":"client/src/components/settings/__tests__/LabsSection.test.ts","name":"LabsSection: canvas kinds > offers it, off, and saves the choice"}
    ]
   },
   {
@@ -1669,7 +1671,10 @@
     {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/DeclaredCanvasTests.cs","name":"WeaveFleet.Application.Tests.Canvases.DeclaredCanvasTests.Open_creates_the_plan_with_every_step_not_done_and_the_title_as_its_tab"},
     {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/DeclaredCanvasTests.cs","name":"WeaveFleet.Application.Tests.Canvases.DeclaredCanvasTests.Opening_the_same_key_again_returns_the_open_plan_and_keeps_the_users_edits"},
     {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/DeclaredCanvasTests.cs","name":"WeaveFleet.Application.Tests.Canvases.DeclaredCanvasTests.Opening_a_closed_plan_again_reopens_it"},
-    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/DeclaredCanvasTests.cs","name":"WeaveFleet.Application.Tests.Canvases.DeclaredCanvasTests.Kinds_describes_each_declared_kind_for_the_agent"}
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/DeclaredCanvasTests.cs","name":"WeaveFleet.Application.Tests.Canvases.DeclaredCanvasTests.Kinds_describes_each_declared_kind_for_the_agent"},
+    {"suite":"e2e","file":"tests/WeaveFleet.E2E/Tests/CanvasPlanTests.cs","name":"WeaveFleet.E2E.Tests.CanvasPlanTests.plan_open_edit_read_stale_and_reload_follow_the_versions"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/DeclaredCanvas.test.ts","name":"DeclaredCanvas > answers hello with the state and version, and sends each change after it"},
+    {"suite":"client","file":"client/src/lib/__tests__/declared-canvas.test.ts","name":"contributeDeclaredKinds > adds a kind with a tab the server's snapshot fills in, and takes it away again"}
    ]
   },
   {
@@ -1680,7 +1685,9 @@
    "checks": [
     {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Endpoints/CanvasEndpointTests.cs","name":"WeaveFleet.Api.Tests.Endpoints.CanvasEndpointTests.A_user_write_at_the_current_version_saves_the_next_version_and_sends_canvas_updated"},
     {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/DeclaredCanvasTests.cs","name":"WeaveFleet.Application.Tests.Canvases.DeclaredCanvasTests.A_user_write_broadcasts_canvas_updated_as_the_user"},
-    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Endpoints/CanvasEndpointTests.cs","name":"WeaveFleet.Api.Tests.Endpoints.CanvasEndpointTests.A_user_patch_that_breaks_the_state_is_unprocessable_and_changes_nothing"}
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Endpoints/CanvasEndpointTests.cs","name":"WeaveFleet.Api.Tests.Endpoints.CanvasEndpointTests.A_user_patch_that_breaks_the_state_is_unprocessable_and_changes_nothing"},
+    {"suite":"e2e","file":"tests/WeaveFleet.E2E/Tests/CanvasPlanTests.cs","name":"WeaveFleet.E2E.Tests.CanvasPlanTests.plan_open_edit_read_stale_and_reload_follow_the_versions"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/DeclaredCanvas.test.ts","name":"DeclaredCanvas > writes the frame's patch as the user at the version it names, and tells the frame how it went"}
    ]
   },
   {
@@ -1692,7 +1699,8 @@
     {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/DeclaredCanvasTests.cs","name":"WeaveFleet.Application.Tests.Canvases.DeclaredCanvasTests.Read_lists_what_changed_since_the_agent_last_read_and_only_once"},
     {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/DeclaredCanvasTests.cs","name":"WeaveFleet.Application.Tests.Canvases.DeclaredCanvasTests.The_agents_own_write_is_not_listed_as_news"},
     {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/DeclaredCanvasTests.cs","name":"WeaveFleet.Application.Tests.Canvases.DeclaredCanvasTests.Since_you_last_read_keeps_the_newest_twenty"},
-    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/DeclaredCanvasTests.cs","name":"WeaveFleet.Application.Tests.Canvases.DeclaredCanvasTests.Read_fences_the_state_as_data_and_cannot_be_closed_early_by_it"}
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/DeclaredCanvasTests.cs","name":"WeaveFleet.Application.Tests.Canvases.DeclaredCanvasTests.Read_fences_the_state_as_data_and_cannot_be_closed_early_by_it"},
+    {"suite":"e2e","file":"tests/WeaveFleet.E2E/Tests/CanvasPlanTests.cs","name":"WeaveFleet.E2E.Tests.CanvasPlanTests.plan_open_edit_read_stale_and_reload_follow_the_versions"}
    ]
   },
   {
@@ -1705,7 +1713,39 @@
     {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/DeclaredCanvasTests.cs","name":"WeaveFleet.Application.Tests.Canvases.DeclaredCanvasTests.A_stale_user_write_carries_the_current_canvas"},
     {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Endpoints/CanvasEndpointTests.cs","name":"WeaveFleet.Api.Tests.Endpoints.CanvasEndpointTests.A_stale_user_write_is_a_409_with_the_current_state_and_changes_nothing"},
     {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/DeclaredCanvasTests.cs","name":"WeaveFleet.Application.Tests.Canvases.DeclaredCanvasTests.A_write_at_the_current_version_lands_as_the_next_version"},
-    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/DeclaredCanvasTests.cs","name":"WeaveFleet.Application.Tests.Canvases.DeclaredCanvasTests.Write_to_a_page_or_browser_canvas_is_refused"}
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/DeclaredCanvasTests.cs","name":"WeaveFleet.Application.Tests.Canvases.DeclaredCanvasTests.Write_to_a_page_or_browser_canvas_is_refused"},
+    {"suite":"e2e","file":"tests/WeaveFleet.E2E/Tests/CanvasPlanTests.cs","name":"WeaveFleet.E2E.Tests.CanvasPlanTests.plan_open_edit_read_stale_and_reload_follow_the_versions"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/DeclaredCanvas.test.ts","name":"DeclaredCanvas > passes a refusal on as stale, with where the canvas is now"}
+   ]
+  },
+  {
+   "id": "plan-reload",
+   "group": "Declared kinds (Plan)",
+   "what": "a Plan and its ticks come back from Fleet after a reload",
+   "setups": ["D","N","Br"],
+   "checks": [
+    {"suite":"e2e","file":"tests/WeaveFleet.E2E/Tests/CanvasPlanTests.cs","name":"WeaveFleet.E2E.Tests.CanvasPlanTests.plan_open_edit_read_stale_and_reload_follow_the_versions"}
+   ]
+  },
+  {
+   "id": "plan-frame-sandbox",
+   "group": "Declared kinds (Plan)",
+   "what": "the frame is sandboxed with no Fleet origin; only its own messages are read",
+   "setups": ["D","N","Br"],
+   "checks": [
+    {"suite":"e2e","file":"tests/WeaveFleet.E2E/Tests/CanvasPlanTests.cs","name":"WeaveFleet.E2E.Tests.CanvasPlanTests.plan_frame_sandbox_has_no_Fleet_origin_and_the_phone_shows_it_in_the_sheet"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/DeclaredCanvas.test.ts","name":"DeclaredCanvas > frames the package's page in a sandbox without Fleet's origin"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/DeclaredCanvas.test.ts","name":"DeclaredCanvas > ignores any other window or origin, and a message the SDK doesn't send"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Endpoints/CanvasFrameEndpointTests.cs","name":"WeaveFleet.Api.Tests.Endpoints.CanvasFrameEndpointTests.The_plan_frame_opens_without_signing_in_sandboxed_with_no_Fleet_origin"}
+   ]
+  },
+  {
+   "id": "plan-phone-sheet",
+   "group": "Declared kinds (Plan)",
+   "what": "at 390 px the Plan shows in the sheet without sideways scroll",
+   "setups": ["D","N","Br"],
+   "checks": [
+    {"suite":"e2e","file":"tests/WeaveFleet.E2E/Tests/CanvasPlanTests.cs","name":"WeaveFleet.E2E.Tests.CanvasPlanTests.plan_frame_sandbox_has_no_Fleet_origin_and_the_phone_shows_it_in_the_sheet"}
    ]
   }
  ]

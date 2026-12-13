@@ -15,6 +15,7 @@ import {
   Puzzle,
 } from "lucide-vue-next";
 import BrowserCanvas from "@/components/canvas/BrowserCanvas.vue";
+import DeclaredCanvas from "@/components/canvas/DeclaredCanvas.vue";
 import AgentsCanvas from "@/components/canvas/AgentsCanvas.vue";
 import ChangesCanvas from "@/components/canvas/ChangesCanvas.vue";
 import ModPaneCanvas from "@/components/canvas/ModPaneCanvas.vue";
@@ -25,6 +26,7 @@ import TurnsCanvas from "@/components/canvas/TurnsCanvas.vue";
 import VisualCanvas from "@/components/canvas/VisualCanvas.vue";
 import SessionContextCanvas from "@/components/session-context/SessionContextCanvas.vue";
 import { defineContributionPoint } from "@/lib/contributions";
+import type { DeclaredKind } from "@/lib/declared-canvas";
 import { modPanes, modPaneOwner } from "@/lib/mods/points";
 import { browserPage, shownPage, type ServerCanvasSnapshot } from "@/lib/server-canvas";
 import { plainTerminalText } from "@/lib/tool-output";
@@ -205,4 +207,47 @@ export function isServerCanvasKind(kind: string | undefined): boolean {
 
 export function isCanvasClosable(canvas: CanvasInstance): boolean {
   return canvasTypes.get(canvas.kind)?.closable?.(canvas) ?? true;
+}
+
+// ── Declared kinds (Labs → Canvas kinds) ────────────────────────────────────────
+
+/** The icons a package can name; anything else gets the page icon. */
+const DECLARED_ICONS: Record<string, Component> = { "list-checks": ListChecks };
+
+const DECLARED_OWNER = "declared";
+
+/**
+ * One generic contribution for each kind the server declares: the tab is the package's frame, so a new package needs no client
+ * code. Called with the kinds `GET /api/canvas-kinds` lists, which is none while Canvas kinds is off.
+ */
+export function contributeDeclaredKinds(kinds: readonly DeclaredKind[]): void {
+  canvasTypes.removeByOwner(DECLARED_OWNER);
+  canvasTypes.contribute(DECLARED_OWNER, kinds.map((kind) => ({
+    kind: kind.id,
+    label: kind.title,
+    icon: DECLARED_ICONS[kind.icon] ?? PanelsTopLeft,
+    component: DeclaredCanvas,
+    order: 100,
+    props: (canvas, sessionId) =>
+      canvas.declared && canvas.server
+        ? { sessionId, canvasId: canvas.server.canvasId, kind: canvas.kind, version: canvas.server.version, data: canvas.declared }
+        : { sessionId },
+    title: (canvas) => canvas.declared?.title ?? kind.title,
+    fromServer: (snapshot) => ({
+      id: serverCanvasTabId(snapshot.canvasId),
+      kind: kind.id,
+      declared: {
+        state: snapshot.state,
+        title: plainTerminalText(snapshot.title),
+        // `canvas.updated` says who made the version; a list loaded from the server doesn't.
+        by: (snapshot as { actor?: string }).actor === "user" ? "you" : (snapshot as { actor?: string }).actor === "agent" ? "agent" : null,
+      },
+      server: { canvasId: snapshot.canvasId, kind: kind.id, version: snapshot.version },
+    }),
+  } satisfies CanvasTypeDefinition)));
+}
+
+/** Whether a kind is one a package declares. */
+export function isDeclaredKind(kind: string): boolean {
+  return canvasTypes.ownerOf(kind) === DECLARED_OWNER;
 }

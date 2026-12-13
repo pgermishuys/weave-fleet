@@ -1,6 +1,7 @@
 import { defineStore } from "pinia";
 import { shallowRef } from "vue";
 import type { CanvasEvent } from "@/lib/domain-events";
+import type { DeclaredCanvasData } from "@/lib/declared-canvas";
 import { canvasTypes, isCanvasClosable } from "@/lib/canvas-registry";
 import type { BrowserPage, ServerCanvasSnapshot, ShownPage } from "@/lib/server-canvas";
 import type { VisualPayload } from "@/lib/visual-payload";
@@ -60,6 +61,8 @@ export interface CanvasInstance {
   browser?: BrowserPage & { title: string };
   /** Present on page canvases: the page Fleet serves and its tab title. */
   page?: ShownPage & { title: string };
+  /** Present on declared canvases (Plan): the state the server keeps and the tab's title. */
+  declared?: DeclaredCanvasData;
   /** Present on file tabs: the file and how it's shown. */
   file?: FileTab;
   /** Present on mod panes: which pane of which mod this tab draws. */

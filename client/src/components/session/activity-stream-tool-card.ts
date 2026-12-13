@@ -94,9 +94,15 @@ export interface ToolCardItem {
  */
 const RETIRED_CANVAS_TOOLS: ReadonlySet<string> = new Set(["fleet_canvas_open", "fleet_canvas_patch"]);
 
-/** The call drew a diagram or sequence canvas, which Fleet no longer keeps; any harness's name for it. */
-export function isRetiredCanvasTool(toolName: string | undefined): boolean {
-  return toolName !== undefined && RETIRED_CANVAS_TOOLS.has(getTool(toolName).name);
+/**
+ * The call drew a diagram or sequence canvas, which Fleet no longer keeps; any harness's name for it. `fleet_canvas_open` is
+ * also the tool that opens a declared kind (Plan) now: a call whose input names a kind that isn't a diagram or a sequence is that one.
+ */
+export function isRetiredCanvasTool(toolName: string | undefined, input?: Record<string, unknown> | null): boolean {
+  if (toolName === undefined) return false;
+  const name = getTool(toolName).name;
+  if (!RETIRED_CANVAS_TOOLS.has(name)) return false;
+  return !(name === "fleet_canvas_open" && typeof input?.kind === "string" && input.kind !== "diagram" && input.kind !== "sequence");
 }
 
 /** The kind of sub-agent a call asked for: OpenCode names it `subagent_type`, OpenCode 2 `agent`. */
@@ -277,7 +283,7 @@ export function toToolCardItem(
     ? pageChoiceRowTitle(input, toolStatus(part), asRecord(state?.metadata))
     : undefined;
   const title = pickTitle ?? shownTitle ?? (getToolLabel(part.tool, input) || part.tool);
-  const canvasId = isRetiredCanvasTool(part.tool) ? undefined : getStringValue(asRecord(state?.metadata)?.canvasId);
+  const canvasId = isRetiredCanvasTool(part.tool, input) ? undefined : getStringValue(asRecord(state?.metadata)?.canvasId);
   const status = workStatus(work) ?? backgroundStatus(part, finishedBackgroundWork) ?? formatToolStatus(state?.status);
 
   return {
