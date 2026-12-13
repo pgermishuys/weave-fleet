@@ -387,7 +387,8 @@ jobs:
         working-directory: client
 
       - name: Unit tests
-        run: npx vitest run --shard=${{ matrix.shard }}/2 --reporter=default --reporter=github-actions --reporter=junit --outputFile=test-results/client-results-${{ matrix.shard }}.xml
+        # The JSON report is what the Canvas proof job reads (scripts/canvas-capabilities/proof.mjs).
+        run: npx vitest run --shard=${{ matrix.shard }}/2 --reporter=default --reporter=github-actions --reporter=junit --reporter=json --outputFile.junit=test-results/client-results-${{ matrix.shard }}.xml --outputFile.json=test-results/client-results-${{ matrix.shard }}.json
         working-directory: client
 
       - name: Upload test results
@@ -776,9 +777,19 @@ jobs:
         run: bunx tsc --noEmit
         working-directory: mobile
 
+      # The JUnit file is what the Canvas proof job reads for the phone app's page checks.
       - name: Tests
-        run: bun test src scripts
+        run: bun test src scripts --reporter=junit --reporter-outfile=test-results/mobile-results.xml
         working-directory: mobile
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobile-test-results-${{ github.run_id }}
+          path: mobile/test-results/
+          retention-days: 7
+          if-no-files-found: ignore
 
   # ── Playwright E2E ───────────────────────────────────────────────────────
   # Builds and tests in one job so the E2E project's packages come from its own
@@ -1032,6 +1043,102 @@ jobs:
           cat "$log_path"
           exit 1
 
+  # ── Canvas proof ──────────────────────────────────────────────────────────
+  # tests/canvas-capabilities/capabilities.json lists every capability of Fleet's canvases and the checks that prove each
+  # one. This job reads the results the test jobs above already produced (no second test run) and fails when a listed
+  # check failed or didn't run. It writes proof.html, a page of capability → checks → green or red, beside the same
+  # page from main's last green run, and uploads it as the `canvas-proof` artifact.
+  #
+  # A pull request's path filters (the Changed paths job) may skip a whole suite. Those checks show as "not run on this
+  # pull request" and don't fail, since a skipped suite is one nothing the PR touched can have broken (and changing the
+  # manifest or the script runs every suite, see ci-changes.sh). Pushes to main and dispatches skip nothing, so the proof
+  # is strict there: every check has to have run and passed.
+  canvas-proof:
+    needs: [changes, unit, live, client, phone, e2e]
+    # Whatever the test jobs did: a failed one leaves its checks "did not run", which is the proof's own finding.
+    if: ${{ !cancelled() && needs.changes.result == 'success' }}
+    name: Canvas proof
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      # gh run download of main's last proof
+      actions: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            tests/canvas-capabilities
+            scripts/canvas-capabilities
+          sparse-checkout-cone-mode: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      # Each artifact lands in a folder of its own: results from two jobs can share a file name.
+      - name: Download test results
+        uses: actions/download-artifact@v4
+        with:
+          pattern: '*-test-results-*'
+          path: results
+
+      # Screenshots of the canvases in the E2E run (a pattern, so a run without them isn't an error).
+      - name: Download canvas screenshots
+        uses: actions/download-artifact@v4
+        with:
+          pattern: canvas-e2e-screens
+          path: screens
+
+      # The proof of main's last green run, to show beside this one. Nothing to compare with is fine.
+      - name: Download main's proof
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --branch main --event push --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+          if [ -z "$id" ]; then echo "No green run on main to compare with."; exit 0; fi
+          gh run download "$id" --repo "$GITHUB_REPOSITORY" --name canvas-proof --dir main-proof || echo "Run $id has no canvas-proof artifact."
+
+      - name: Check the proof script against its cases
+        run: node --test scripts/canvas-capabilities/proof.test.mjs
+
+      - name: Prove the capabilities
+        shell: bash
+        env:
+          CLIENT: ${{ needs.changes.outputs.client }}
+          DOTNET: ${{ needs.changes.outputs.dotnet }}
+          E2E: ${{ needs.changes.outputs.e2e }}
+          PHONE: ${{ needs.changes.outputs.phone }}
+        run: |
+          # The suites this run's path filters skipped.
+          skipped=()
+          [ "$CLIENT" = true ] || skipped+=(client)
+          [ "$DOTNET" = true ] || skipped+=(dotnet)
+          [ "$E2E" = true ] || skipped+=(e2e)
+          [ "$PHONE" = true ] || skipped+=(mobile)
+          label="$GITHUB_REF_NAME"; [ "$GITHUB_EVENT_NAME" = pull_request ] && label="this PR"
+          args=(--results results --out canvas-proof --label "$label")
+          [ -d screens ] && args+=(--screens screens)
+          [ -f main-proof/proof.json ] && args+=(--compare main-proof/proof.json --compare-label main)
+          if [ "${#skipped[@]}" -gt 0 ]; then args+=(--not-run "$(IFS=,; echo "${skipped[*]}")"); fi
+          # Capabilities without a check yet only warn until the unit and E2E pieces of the canvas work have landed.
+          args+=(--allow-uncovered)
+          node scripts/canvas-capabilities/proof.mjs "${args[@]}"
+
+      - name: Upload the proof
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: canvas-proof
+          path: canvas-proof/
+          retention-days: 30
+          if-no-files-found: ignore
+
   # ── CI passed ─────────────────────────────────────────────────────────────
   # The one check the repository requires. GitHub requires checks by name, the job list changes (shards, jobs that
   # skip for a PR's paths), and a required check that never reports blocks the PR for good, so this job stands for
@@ -1040,7 +1147,7 @@ jobs:
   ci-passed:
     name: CI passed
     if: always()
-    needs: [changes, unit, live, client-checks, words, client, mods-host, launchers, windows-processes, mods-file-safety, desktop, phone, e2e, aot]
+    needs: [changes, unit, live, client-checks, words, client, mods-host, launchers, windows-processes, mods-file-safety, desktop, phone, e2e, aot, canvas-proof]
     runs-on: ubuntu-latest
     timeout-minutes: 5
 
