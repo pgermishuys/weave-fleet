@@ -217,15 +217,15 @@ public static class CanvasEndpoints
 
         // POST /api/sessions/{id}/page-choices/{callId}/send — the user sends the pick they made on a waiting page, from
         // Fleet's bar under it. POST …/skip ends the wait without one. Only the user: an agent can't answer its own page.
-        group.MapPost("/{id}/page-choices/{callId}/send", (string id, string callId, PageChoiceSendRequest request, HttpContext http, SessionService sessionService, PageChoices choices)
+        group.MapPost("/{id}/page-choices/{callId}/send", (string id, string callId, PageChoiceSendRequest request, HttpContext http, SessionService sessionService, PageChoices choices, PageBridge pages)
             => request.Value?.Trim() is not { Length: > 0 and <= MaxChoiceValue } value
                 ? Task.FromResult(Results.BadRequest(new ErrorResponse($"\"value\" must be 1-{MaxChoiceValue} characters.")))
-                : EndChoiceAsync(id, callId, http, sessionService, choices,
+                : EndChoiceAsync(id, callId, http, sessionService, choices, pages,
                     PageChoiceAnswer.Picked(value, request.Summary?.Trim() is { Length: > 0 } summary ? Shorten(summary) : Shorten(value))))
         .WithName("SendPageChoice");
 
-        group.MapPost("/{id}/page-choices/{callId}/skip", (string id, string callId, HttpContext http, SessionService sessionService, PageChoices choices)
-            => EndChoiceAsync(id, callId, http, sessionService, choices, PageChoiceAnswer.NotAnswered(PageChoiceReasons.Skipped)))
+        group.MapPost("/{id}/page-choices/{callId}/skip", (string id, string callId, HttpContext http, SessionService sessionService, PageChoices choices, PageBridge pages)
+            => EndChoiceAsync(id, callId, http, sessionService, choices, pages, PageChoiceAnswer.NotAnswered(PageChoiceReasons.Skipped)))
         .WithName("SkipPageChoice");
 
         return app;
@@ -237,7 +237,7 @@ public static class CanvasEndpoints
     private static string Shorten(string summary) => summary.Length <= 200 ? summary : TextCut.Head(summary, 200);
 
     private static async Task<IResult> EndChoiceAsync(
-        string id, string callId, HttpContext http, SessionService sessionService, PageChoices choices, PageChoiceAnswer answer)
+        string id, string callId, HttpContext http, SessionService sessionService, PageChoices choices, PageBridge pages, PageChoiceAnswer answer)
     {
         if (http.IsAgentRequest())
             return Results.Json(new ErrorResponse("Only the user answers a page."), ApiJsonContext.Default.ErrorResponse, statusCode: StatusCodes.Status403Forbidden);
@@ -246,9 +246,11 @@ public static class CanvasEndpoints
         if (session.IsFailure)
             return session.Error.ToSessionApiResult();
 
-        return choices.End(id, callId, answer)
-            ? Results.NoContent()
-            : Results.NotFound(new ErrorResponse("This page isn't waiting for a pick anymore."));
+        if (!choices.End(id, callId, answer))
+            return Results.NotFound(new ErrorResponse("This page isn't waiting for a pick anymore."));
+
+        await pages.AcknowledgeChoiceAsync(id, callId, answer);
+        return Results.NoContent();
     }
 
     private static CanvasResponse ToResponse(Canvas canvas)
