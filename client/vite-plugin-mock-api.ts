@@ -151,6 +151,7 @@ function seedMockCanvases(): MockCanvas[] {
 // where <step> is starting, running, build-failed, exited, stopped, hot-update, reload, reloaded or log.
 const MOCK_APP_ID = "app_mock_storefront";
 const MOCK_APP_URL = "http://localhost:5173/";
+let mockUpdateChannel: "stable" | "dev" = "dev";
 const MOCK_THEMES = ["#c2410c", "#0f766e", "#7c3aed", "#be123c"];
 
 interface MockApp {
@@ -1045,6 +1046,44 @@ export function mockApiPlugin(options: MockApiOptions = {}): Plugin {
           ],
         };
         return new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } });
+      },
+    },
+    {
+      // Updates & about: a Fleet on a dev build; PUT /api/update/channel flips it for the session.
+      pattern: /^\/api\/update\/(status|channel|check|releases)$/,
+      handler: async (url, req) => {
+        const route = url.pathname.split("/").pop();
+        if (route === "channel" && req.method === "PUT") {
+          const body = await req.json() as { channel?: string };
+          if (body.channel !== "stable" && body.channel !== "dev") return json({ error: "The channel is stable or dev." }, 400);
+          mockUpdateChannel = body.channel;
+          return new Response(null, { status: 204 });
+        }
+        if (route === "check") return new Response(null, { status: 204 });
+        if (route === "releases") {
+          const releases = [
+            ...(mockUpdateChannel === "dev"
+              ? [{
+                version: "0.76.3-dev.55",
+                publishedAt: "2026-12-14T09:30:00Z",
+                url: "https://github.com/example/fleet/releases/tag/dev",
+                body: "Changes since v0.76.2:\n- #1261 Sessions list keeps its scroll position when a session finishes\n- #1262 Terminal tab names the shell it runs\n- #1263 Pages answer once, even after a reload",
+              }]
+              : []),
+            { version: "0.76.2", publishedAt: "2026-12-12T10:00:00Z", url: "https://github.com/example/fleet/releases/tag/v0.76.2", body: "## What's Changed\n* fix(sessions): header actions in one row by @someone in https://github.com/example/fleet/pull/1230" },
+          ];
+          return json({ releases, fetchedAt: "2026-12-14T09:40:00Z", error: null });
+        }
+        return json({
+          currentVersion: "0.76.3-dev.52",
+          status: mockUpdateChannel === "dev" ? "available" : "uptodate",
+          latestVersion: mockUpdateChannel === "dev" ? "0.76.3-dev.55" : "0.76.2",
+          channel: mockUpdateChannel,
+          checkedAt: "2026-12-14T09:40:00Z",
+          error: null,
+          downloadBytesReceived: null,
+          downloadBytesTotal: null,
+        });
       },
     },
     {

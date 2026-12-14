@@ -15,6 +15,47 @@ export const UPDATE_RULE_DEFAULT_KEY = "FleetUpdateRule";
 /** A JSON object: machine key (`home` for this one) to the rule that machine follows. */
 export const UPDATE_RULE_OVERRIDES_KEY = "FleetUpdateRules";
 
+/** A JSON object: machine key (`home` for this one) to the channel it follows, `stable` or `dev`; the home Fleet pushes it to each machine. */
+export const UPDATE_CHANNELS_KEY = "FleetUpdateChannels";
+
+/** Which releases a machine follows: the tagged ones, or a build of every change merged to main. */
+export type UpdateChannel = "stable" | "dev";
+
+export const UPDATE_CHANNELS: { value: UpdateChannel; label: string }[] = [
+  { value: "stable", label: "Stable" },
+  { value: "dev", label: "Dev" },
+];
+
+export function isUpdateChannel(value: unknown): value is UpdateChannel {
+  return value === "stable" || value === "dev";
+}
+
+/** What a Fleet reports for its channel; a Fleet older than channels says nothing, which is Stable. */
+export function channelOf(value: unknown): UpdateChannel {
+  return value === "dev" ? "dev" : "stable";
+}
+
+/** A dev build's version, such as `0.76.3-dev.52`. */
+export function isDevVersion(version: string | null | undefined): boolean {
+  return !!version && /-dev\./.test(version);
+}
+
+/** The release a dev build is on its way to: `0.76.3-dev.52` becomes `0.76.3`. */
+export function nextStableOf(version: string): string {
+  return version.replace(/^v/, "").replace(/-.*$/, "");
+}
+
+/** The channel choices as the preference keeps them; anything that isn't a known channel is dropped. */
+export function parseChannelOverrides(json: string | null | undefined): Record<string, UpdateChannel> {
+  try {
+    const parsed: unknown = JSON.parse(json || "{}");
+    if (!parsed || typeof parsed !== "object") return {};
+    return Object.fromEntries(Object.entries(parsed).filter((entry): entry is [string, UpdateChannel] => isUpdateChannel(entry[1])));
+  } catch {
+    return {};
+  }
+}
+
 /** This device's note of the version each machine last reported, so a machine that can't be reached still says what it was on. */
 const LAST_SEEN_VERSIONS_KEY = "fleet.machineVersions";
 
@@ -94,6 +135,9 @@ export interface MachineUpdate {
   /** When it restarts itself into an update; missing on a Fleet older than the rule. */
   rule?: UpdateRule;
   ruleSource?: "default" | "set";
+  /** Which releases it follows; missing on a Fleet older than channels, which is Stable. */
+  channel?: UpdateChannel;
+  channelSource?: "default" | "set";
   /** The update it last restarted into; kept until the next one. */
   lastUpdate?: LastUpdate | null;
 }
@@ -263,6 +307,10 @@ export interface FleetUpdateRow {
   isHome: boolean;
   /** The rule this row follows and the override on it; null where there is none to set (the desktop app always asks; an old Fleet can't take one). */
   rule: { effective: UpdateRule; overridden: UpdateRule | null } | null;
+  /** The channel it follows; Stable where it doesn't say. Null where there is none to set (the desktop app follows its Fleet's). */
+  channel?: UpdateChannel | null;
+  /** Whether it can take a channel: a Fleet older than channels can't. */
+  channelSettable?: boolean;
   /** Sessions in a turn on that machine (working or waiting for an answer); missing where unknown. */
   working?: number;
 }
