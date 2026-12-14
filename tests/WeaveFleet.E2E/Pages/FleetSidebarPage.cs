@@ -1,4 +1,6 @@
+using System.Text.RegularExpressions;
 using Microsoft.Playwright;
+using WeaveFleet.E2E.Infrastructure;
 
 namespace WeaveFleet.E2E.Pages;
 
@@ -16,9 +18,7 @@ public sealed class FleetSidebarPage(IPage page)
     public async Task<SessionDetailPage> ClickSessionAsync(string sessionId)
     {
         await GetSessionLeaf(sessionId).ClickAsync();
-        await _page.WaitForURLAsync(
-            url => url.Contains($"/sessions/{sessionId}", StringComparison.Ordinal),
-            new PageWaitForURLOptions { Timeout = 5_000 });
+        await _page.WaitForRouteAsync(new Regex($"/sessions/{Regex.Escape(sessionId)}"), 5_000);
 
         var detail = new SessionDetailPage(_page);
         await detail.WaitForLoadedAsync();

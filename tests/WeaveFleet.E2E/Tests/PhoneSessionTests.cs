@@ -100,7 +100,7 @@ public sealed class PhoneSessionTests(PhoneFleetWebApplicationFactory factory, P
         await phone.GetByRole(AriaRole.Button, new PageGetByRoleOptions { Name = "No folder" }).ClickAsync();
         await phone.GetByTestId("phone-new-start").ClickAsync();
 
-        await phone.WaitForURLAsync(new System.Text.RegularExpressions.Regex($"/phone/s/{MachineId}/[^/?]+$"), new PageWaitForURLOptions { Timeout = 15_000 });
+        await phone.WaitForRouteAsync(new System.Text.RegularExpressions.Regex($"/phone/s/{MachineId}/[^/?]+$"), 15_000);
         await phone.GetByTestId("phone-session-header").Filter(new LocatorFilterOptions { HasText = "Find out why the reconnect test is flaky" })
             .WaitForAsync(new LocatorWaitForOptions { Timeout = 15_000 });
 
