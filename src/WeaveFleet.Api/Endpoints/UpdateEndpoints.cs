@@ -16,7 +16,7 @@ public static class UpdateEndpoints
         group.AddEndpointFilter<AgentRequests.WritesAreTheUsers>();
 
         // GET /api/update/status — current update state
-        group.MapGet("/status", (UpdateStateHolder stateHolder, UpdateRestartService restart) =>
+        group.MapGet("/status", (UpdateStateHolder stateHolder, UpdateRestartService restart, UpdateRuleStore rules) =>
         {
             var state = stateHolder.State;
             var capability = restart.Capability();
@@ -30,7 +30,8 @@ public static class UpdateEndpoints
                 state.DownloadBytesTotal,
                 capability.CanRestart,
                 capability.Reason,
-                restart.RolledBack()));
+                restart.RolledBack(),
+                UpdateChannels.Effective(rules.Channel, fleetOptions.Update.Channel)));
         })
         .WithName("GetUpdateStatus");
 
@@ -38,8 +39,10 @@ public static class UpdateEndpoints
         group.MapGet("/releases", async (ReleaseNotesStore releaseNotes, CancellationToken ct) =>
         {
             var notes = await releaseNotes.GetAsync(ct);
+            // On Dev the newest build of main comes first, with the PR list it carries.
+            var releases = releaseNotes.OnDevChannel && notes.Dev is { } dev ? [dev, .. notes.Releases] : notes.Releases;
             return Results.Ok(new ReleaseNotesResponse(
-                notes.Releases.Select(r => new ReleaseNoteResponse(r.Version, r.PublishedAt, r.Body, r.Url)).ToList(),
+                releases.Select(r => new ReleaseNoteResponse(r.Version, r.PublishedAt, r.Body, r.Url)).ToList(),
                 notes.FetchedAt?.ToString("O"),
                 notes.Error));
         })
@@ -101,6 +104,18 @@ public static class UpdateEndpoints
         .RequireAuthorization(FleetClaims.MachineOwnerPolicy)
         .WithName("SetUpdateRule");
 
+        // PUT /api/update/channel — which releases this Fleet follows: stable (tagged) or dev (every change merged to main).
+        group.MapPut("/channel", (SetUpdateChannelRequest request, UpdateRuleStore rules) =>
+        {
+            if (!UpdateChannels.IsKnown(request.Channel))
+                return Results.BadRequest(new ApiErrorResponse("The channel is stable or dev."));
+
+            rules.SetChannel(request.Channel);
+            return Results.NoContent();
+        })
+        .RequireAuthorization(FleetClaims.MachineOwnerPolicy)
+        .WithName("SetUpdateChannel");
+
         // POST /api/update/rollout — restart the other machines into their staged update, one at a time.
         group.MapPost("/rollout", async (RolloutRequest? request, UpdateRolloutService rollout) =>
         {
@@ -132,5 +147,7 @@ public static class UpdateEndpoints
 }
 
 public sealed record SetUpdateRuleRequest(string? Rule);
+
+public sealed record SetUpdateChannelRequest(string? Channel);
 
 #pragma warning restore IL2026

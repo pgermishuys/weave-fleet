@@ -20,6 +20,7 @@ public sealed class UpdateRulePushServiceTests : IDisposable
     private readonly Dictionary<string, string> _preferences = [];
     private readonly Dictionary<string, (string? Rule, bool WebApp)> _nodes = [];
     private readonly List<string> _pushes = [];
+    private readonly Dictionary<string, string?> _channels = [];
     private readonly UpdateRuleStore _ownRules;
     private readonly UpdateRulePushService _service;
 
@@ -75,6 +76,25 @@ public sealed class UpdateRulePushServiceTests : IDisposable
         _ownRules.Rule.ShouldBe("overnight");
     }
 
+    [Fact]
+    public async Task The_home_fleets_channel_choices_reach_each_machine_once_and_again_when_one_reports_another()
+    {
+        _preferences[UpdateRulePushService.DefaultKey] = "idle";
+        _preferences[UpdateRulePushService.ChannelsKey] = """{"home":"dev","id-falcon":"dev"}""";
+        await _service.SyncAsync(default);
+
+        _ownRules.Channel.ShouldBe("dev");
+        _pushes.Where(p => p.Contains("channel")).ShouldBe(["id-falcon:channel:dev"], "heron has no entry and keeps what it has");
+
+        _pushes.Clear();
+        await _service.SyncAsync(default);
+        _pushes.ShouldBeEmpty("they report what they were given");
+
+        _channels["id-falcon"] = null; // reinstalled: an old Fleet reports no channel, which is stable
+        await _service.SyncAsync(default);
+        _pushes.ShouldBe(["id-falcon:channel:dev"]);
+    }
+
     private sealed class NoHttp : IHttpClientFactory
     {
         public HttpClient CreateClient(string name) => throw new InvalidOperationException("The push talks through IUpdateNodes.");
@@ -85,7 +105,14 @@ public sealed class UpdateRulePushServiceTests : IDisposable
         public Task<NodeUpdateInfo?> ReadAsync(RemoteMachine machine, CancellationToken ct)
         {
             var (rule, webApp) = test._nodes[machine.Name];
-            return Task.FromResult<NodeUpdateInfo?>(new NodeUpdateInfo("0.59.0", null, 0, true, null, null, rule, webApp));
+            return Task.FromResult<NodeUpdateInfo?>(new NodeUpdateInfo("0.59.0", null, 0, true, null, null, rule, webApp, 0, test._channels.GetValueOrDefault(machine.Id)));
+        }
+
+        public Task<bool> PushChannelAsync(RemoteMachine machine, string channel, CancellationToken ct)
+        {
+            test._pushes.Add($"{machine.Id}:channel:{channel}");
+            test._channels[machine.Id] = channel;
+            return Task.FromResult(true);
         }
 
         public Task<NodeApplyResult> ApplyAsync(RemoteMachine machine, CancellationToken ct) => throw new NotSupportedException();

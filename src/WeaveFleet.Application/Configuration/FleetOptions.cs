@@ -428,6 +428,13 @@ public sealed class UpdateOptions
     /// </summary>
     public string ReleasesBaseUrl { get; set; } = "";
 
+    /// <summary>
+    /// The channel this machine starts on: <c>stable</c> (tagged releases) or <c>dev</c> (a build of every change merged to
+    /// main, from the rolling <c>dev</c> release). A choice saved on the machine (<c>PUT /api/update/channel</c>) overrides
+    /// it. Set it with <c>Fleet__Update__Channel</c>. Default: stable.
+    /// </summary>
+    public string Channel { get; set; } = "stable";
+
     /// <summary>Check for updates automatically on startup. Default: true.</summary>
     public bool CheckOnStartup { get; set; } = true;
 
