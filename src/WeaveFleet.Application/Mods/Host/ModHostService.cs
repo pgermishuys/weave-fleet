@@ -43,9 +43,10 @@ public sealed partial class ModHostService : IModHost, IHostedService, IAsyncDis
         IBackgroundUserScope users,
         IEventBroadcaster events,
         TimeProvider time,
-        ILogger<ModHostService> logger)
+        ILogger<ModHostService> logger,
+        ModCanvasKinds? canvasKinds = null)
     {
-        _deps = new ModHostDependencies(options, connections, gate, bun, files, store, strikes, ui, FindSessionIn(scopes, users), time, logger, FindBranchIn(scopes), QueuePromptIn(scopes, users));
+        _deps = new ModHostDependencies(options, connections, gate, bun, files, store, strikes, ui, FindSessionIn(scopes, users), time, logger, FindBranchIn(scopes), QueuePromptIn(scopes, users), canvasKinds is null ? null : canvasKinds.RoutesChanged);
         _events = events;
         _logger = logger;
     }

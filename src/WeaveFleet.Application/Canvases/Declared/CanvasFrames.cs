@@ -15,8 +15,9 @@ public static class CanvasFrames
     /// <summary>The file (<paramref name="path"/> empty means the package's frame page) as it's served, or null when the package has none.</summary>
     public static byte[]? Read(string kind, string path)
     {
-        var package = CanvasPackage.Shipped.FirstOrDefault(p => p.Id == kind);
-        if (package is null)
+        var package = CanvasPackage.Shipped.FirstOrDefault(p => p.Id == kind)
+            ?? (CanvasKindRegistry.Default.Find(kind) as DeclaredCanvasKind)?.Package;
+        if (package?.Frame is null)
             return null;
 
         var file = path.Length == 0 ? package.Frame : path;
@@ -25,8 +26,33 @@ public static class CanvasFrames
             || file.Equals("canvas.json", StringComparison.OrdinalIgnoreCase))
             return null;
 
-        var bytes = CanvasPackage.ReadShippedFile(kind, file);
+        var bytes = package.Owner is { } owner ? ReadModFile(owner.Folder, file) : CanvasPackage.ReadShippedFile(kind, file);
         return bytes is not null && PageTheme.Themes(file) ? WithSdk(PageTheme.Inject(bytes)) : bytes;
+    }
+
+    private const long MaxModFileBytes = 5 * 1024 * 1024;
+
+    /// <summary>A file of a mod's folder, never one outside it (a link included) or <c>mod.json</c> and the hooks the host runs.</summary>
+    private static byte[]? ReadModFile(string folder, string file)
+    {
+        try
+        {
+            var root = Path.GetFullPath(folder);
+            var full = Path.GetFullPath(Path.Combine(root, file.TrimStart('/')));
+            if (!full.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.Ordinal)
+                || file.EndsWith("mod.json", StringComparison.OrdinalIgnoreCase))
+                return null;
+
+            var info = new FileInfo(full);
+            if (!info.Exists || info.Length > MaxModFileBytes || info.ResolveLinkTarget(returnFinalTarget: true) is { } target
+                && !Path.GetFullPath(target.FullName).StartsWith(root + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+                return null;
+            return File.ReadAllBytes(full);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return null;
+        }
     }
 
     /// <summary>The SDK goes right after Fleet's page script, so it's there before the package's own scripts.</summary>

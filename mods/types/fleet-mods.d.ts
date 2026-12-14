@@ -111,6 +111,7 @@ declare module "fleet-mods" {
     "ui.press": UiPressEvent;
     "ui.input": UiInputEvent;
     "ui.select": UiSelectEvent;
+    "canvas.act": CanvasActEvent;
   }
 
   export interface EventResult {
@@ -122,6 +123,33 @@ declare module "fleet-mods" {
     "ui.press": UiPressResult;
     "ui.input": UiInputResult;
     "ui.select": UiSelectResult;
+    "canvas.act": CanvasActResult;
+  }
+
+  /**
+   * An action of a canvas kind the mod declares (`mod.json`, `canvases[].actions`) was called by the user or the agent
+   * (`fleet_canvas_act`; one declared with `asks: true` was answered first). Only the declaring mod's hooks get it. Match on
+   * `{ kind, action }`; a hook that doesn't do the action calls `next(e)`.
+   */
+  export interface CanvasActEvent {
+    readonly sessionId: string;
+    readonly canvasId: string;
+    /** The kind's `id` in `mod.json`. */
+    readonly kind: string;
+    readonly action: string;
+    readonly input: unknown;
+    /** The canvas's state now, and its version. */
+    readonly state: unknown;
+    readonly version: number;
+    readonly actor: "user" | "agent";
+  }
+  export interface CanvasActResult {
+    /** One line the agent (or the card) is told. */
+    readonly summary?: string;
+    /** An RFC 6902 JSON Patch for the canvas's state, written against `version` like anyone's: a canvas that moved on refuses it. */
+    readonly patch?: ReadonlyArray<{ readonly op: string; readonly path: string; readonly value?: unknown; readonly from?: string }>;
+    /** Refuses the action; the text goes to whoever called it. */
+    readonly refused?: string;
   }
 
   /**
@@ -261,6 +289,11 @@ declare module "fleet-mods" {
   /** A pane the mod opened with `$.ui.open`, in the session's content panel: a tab on desktop (the phone's sheet is planned). */
   export interface PaneProps {
     readonly title: string;
+    /** Only when the pane draws a canvas kind the mod declares with `view: { pane: true }`: `e.requestId` is the canvas's id, and these say what to draw. */
+    readonly kind?: string;
+    readonly canvasId?: string;
+    readonly version?: number;
+    readonly state?: unknown;
   }
 
   /** A `Button` the mod drew was pressed. Hooks run first; the end of the chain runs the button's `onPress`. */
@@ -712,6 +745,8 @@ declare module "fleet-mods/protocol" {
     pages: string[];
     /** The panes `mod.json` declares (`panes`), listed in the session's "+" menu. Absent when there are none. */
     panes?: Array<{ id: string; title: string; icon?: string }>;
+    /** The canvas kinds `mod.json` declares (`canvases`), as written. Absent when there are none. */
+    canvases?: Array<Record<string, unknown>>;
     errors: CheckProblem[];
     warnings: CheckProblem[];
   }

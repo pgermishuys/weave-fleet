@@ -97,6 +97,13 @@ function accept(d: Dispatch, mod: LoadedMod, v: unknown): string | null {
       return isObject(v) && (v.decision === "ask" || (v.decision === "deny" && typeof v.reason === "string" && v.reason.trim() !== "" && v.reason.length <= 500))
         ? null
         : 'permission.ask takes next(e), { decision: "ask" } or { decision: "deny", reason } with a reason of at most 500 characters';
+    case "canvas.act":
+      return isObject(v) &&
+        (v.summary === undefined || (typeof v.summary === "string" && v.summary.length <= 2000)) &&
+        (v.refused === undefined || (typeof v.refused === "string" && v.refused.length <= 500)) &&
+        (v.patch === undefined || (Array.isArray(v.patch) && v.patch.length <= 256 && v.patch.every((op) => isObject(op) && typeof op.op === "string" && typeof op.path === "string")))
+        ? null
+        : "canvas.act takes next(e) or { summary?, patch?, refused? }: a summary of at most 2000 characters, a JSON Patch list, a refusal of at most 500";
     case "ui.press":
       return isObject(v) && typeof v.element === "string" ? null : "ui.press takes next(e) or { element }";
     case "ui.input":
@@ -350,6 +357,9 @@ async function endOfChain(d: Dispatch, e: any): Promise<Out> {
       return { v: e };
     case "permission.ask":
       return { v: { decision: "ask" } };
+    // No hook did the action: Fleet tells whoever called it.
+    case "canvas.act":
+      return { v: { unhandled: true } };
   }
   const h = d.control!;
   const { rt } = d;

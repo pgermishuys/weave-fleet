@@ -6,7 +6,9 @@ namespace WeaveFleet.Application.Mods.Host;
 /// <param name="Id"><c>name@v3</c> or <c>name@draft:{sessionId}</c>.</param>
 /// <param name="DraftSessionId">The draft's session; null for a kept mod.</param>
 /// <param name="Hooks">What its <c>register</c> registered (<c>load</c>'s <c>hooks</c>), in order.</param>
-public sealed record ModRoute(string Id, string Name, string? DraftSessionId, IReadOnlyList<ModHookSpec> Hooks, IReadOnlyList<ModPaneSpec>? Panes = null);
+/// <param name="Canvases">The canvas kinds <c>mod.json</c> declares (<c>canvases</c>), as written; <see cref="Canvases.CanvasPackage.Parse"/> reads them.</param>
+/// <param name="Root">The folder the mod loaded from: where a kind's frame files are.</param>
+public sealed record ModRoute(string Id, string Name, string? DraftSessionId, IReadOnlyList<ModHookSpec> Hooks, IReadOnlyList<ModPaneSpec>? Panes = null, IReadOnlyList<JsonElement>? Canvases = null, string? Root = null);
 
 /// <summary>A pane <c>mod.json</c> declares (<c>panes</c>), listed in the session's "+" menu.</summary>
 public sealed record ModPaneSpec(string Id, string Title, string? Icon);

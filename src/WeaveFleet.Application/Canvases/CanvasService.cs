@@ -40,7 +40,7 @@ public sealed class CanvasService(
     }
 
     public async Task<Canvas?> GetAsync(string sessionId, string canvasId, CancellationToken ct = default)
-        => await canvasRepository.GetByIdAsync(sessionId, canvasId) is { } canvas && _kinds.IsKnown(canvas.Kind) ? canvas : null;
+        => await canvasRepository.GetByIdAsync(sessionId, canvasId) is { } canvas && (_kinds.IsKnown(canvas.Kind) || ModCanvasOwner.ModOf(canvas.Kind) is not null) ? canvas : null;
 
     public async Task<CanvasResult<CanvasOutcome>> OpenAsync(
         string sessionId,
@@ -126,8 +126,9 @@ public sealed class CanvasService(
         string? title,
         CancellationToken ct = default)
     {
-        if (CanvasKindRegistry.Default.Find(kind) is not DeclaredCanvasKind declared)
-            return CanvasResult.Fail<CanvasOutcome>(CanvasErrorKind.Invalid, UnknownDeclaredKind(kind));
+        if (CanvasKindRegistry.Default.Find(kind) is not DeclaredCanvasKind declared
+            || declared.Package.Owner?.DraftSessionId is { } draft && draft != sessionId)
+            return CanvasResult.Fail<CanvasOutcome>(CanvasErrorKind.Invalid, UnknownDeclaredKind(kind, sessionId));
 
         input = CanvasOps.Unwrap(input);
         if (CanvasOps.Open(kind, input) is { IsSuccess: false } invalid)
@@ -168,6 +169,8 @@ public sealed class CanvasService(
         var canvas = await GetAsync(sessionId, canvasId, ct);
         if (canvas is null)
             return CanvasResult.Fail<CanvasOutcome>(NotFound(canvasId));
+        if (CanvasKindRegistry.Default.Find(canvas.Kind) is null && ModCanvasOwner.ModOf(canvas.Kind) is { } mod)
+            return CanvasResult.Fail<CanvasOutcome>(CanvasErrorKind.Invalid, $"{CanvasText.CanvasName(canvas)} belongs to the {mod} mod, which is off. Its state is kept; the user can turn the mod on in Settings → Mods.");
         if (CanvasKindRegistry.Default.Find(canvas.Kind) is not DeclaredCanvasKind)
         {
             return CanvasResult.Fail<CanvasOutcome>(
@@ -206,8 +209,8 @@ public sealed class CanvasService(
             + $"Call fleet_canvas_read to see what changed since you last read, then write again with ifVersion {canvas.Version}.",
             canvas));
 
-    private static string UnknownDeclaredKind(string kind)
-        => $"No canvas kind \"{kind}\". Call fleet_canvas_kinds to see the kinds you can open: {string.Join(", ", CanvasKindRegistry.Default.Declared.Select(k => k.Kind))}.";
+    private static string UnknownDeclaredKind(string kind, string sessionId)
+        => $"No canvas kind \"{kind}\". Call fleet_canvas_kinds to see the kinds you can open: {string.Join(", ", CanvasKindRegistry.Default.DeclaredFor(sessionId).Select(k => k.Kind))}.";
 
     public async Task<CanvasResult<Canvas>> UpdatePageAsync(string sessionId, string canvasId, Func<PageState, PageState?> change, CancellationToken ct = default)
     {

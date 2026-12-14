@@ -246,6 +246,7 @@ public static class DependencyInjection
         services.AddScoped<WeaveFleet.Application.Mods.IModChecker, WeaveFleet.Application.Mods.Host.HostModChecker>();
         // The mod host: one Bun process per user, started when one of their mods should run (docs/mods/api.md, "The protocol").
         services.AddSingleton(new WeaveFleet.Application.Mods.Host.ModHostOptions());
+        services.AddSingleton<WeaveFleet.Application.Mods.ModCanvasKinds>();
         services.AddSingleton<WeaveFleet.Application.Mods.Host.ModHostService>();
         services.AddSingleton<WeaveFleet.Application.Mods.Host.IModHost>(sp => sp.GetRequiredService<WeaveFleet.Application.Mods.Host.ModHostService>());
         services.AddSingleton<WeaveFleet.Application.Mods.Host.IModHostConnectionFactory, WeaveFleet.Infrastructure.Mods.Host.ModHostConnectionFactory>();

@@ -21,6 +21,8 @@ export interface Manifest {
   hooks: string;
   /** Panes mod.json declares. Absent when there are none. */
   panes?: Array<{ id: string; title: string; icon?: string }>;
+  /** Canvas kinds mod.json declares, as written. Absent when there are none. */
+  canvases?: Array<Record<string, unknown>>;
 }
 
 export interface CheckResult {
@@ -66,6 +68,7 @@ export async function checkMod(root: string, manifest = "mod.json", limits: Part
     report.errors.sort((a, b) => (a.line ?? 0) - (b.line ?? 0) || (a.column ?? 0) - (b.column ?? 0));
     report.ok = report.errors.length === 0;
     if (read.manifest?.panes) report.panes = read.manifest.panes;
+    if (read.manifest?.canvases) report.canvases = read.manifest.canvases;
     return report.ok ? { report, manifest: read.manifest, modulePath: read.modulePath, ...extra } : { report };
   };
   if (!read.manifest || !read.modulePath) return finish();

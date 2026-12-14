@@ -1819,6 +1819,84 @@
     {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/CanvasActionTests.cs","name":"WeaveFleet.Application.Tests.Canvases.CanvasActionTests.An_action_that_doesnt_apply_now_is_refused_with_what_does"},
     {"suite":"dotnet","file":"tests/WeaveFleet.Api.Tests/Endpoints/CanvasEndpointTests.cs","name":"WeaveFleet.Api.Tests.Endpoints.CanvasEndpointTests.A_click_on_an_action_the_canvas_does_not_have_now_is_refused_with_words"}
    ]
+  },
+  {
+   "id": "mod-kind-declared",
+   "group": "Mod canvas kinds",
+   "what": "a loaded mod's canvas kind (mod.json canvases) is in fleet_canvas_kinds and the + menu, as mod:<mod>:<id>",
+   "setups": ["D","N","Br"],
+   "checks": [
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Mods/ModCanvasKindsTests.cs","name":"WeaveFleet.Application.Tests.Mods.ModCanvasKindsTests.A_loaded_mods_kind_is_registered_under_its_mods_name_and_leaves_with_it"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Mods/ModCanvasKindsTests.cs","name":"WeaveFleet.Application.Tests.Mods.ModCanvasKindsTests.Two_mods_may_use_the_same_id_and_a_draft_is_only_the_sessions_own"},
+    {"suite":"e2e","file":"tests/WeaveFleet.E2E/Tests/CanvasModKindTests.cs","name":"WeaveFleet.E2E.Tests.CanvasModKindTests.a_mods_kind_is_opened_filled_acted_on_after_an_ask_and_kept_when_the_mod_is_off"}
+   ]
+  },
+  {
+   "id": "mod-kind-frame",
+   "group": "Mod canvas kinds",
+   "what": "a mod's kind draws its own page from the mod's folder in the sandboxed frame, and nothing outside the folder is served",
+   "setups": ["D","N","Br"],
+   "checks": [
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Mods/ModCanvasKindsTests.cs","name":"WeaveFleet.Application.Tests.Mods.ModCanvasKindsTests.A_frame_comes_from_the_mods_folder_and_nothing_outside_it"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ModKindCanvases.test.ts","name":"a mod's canvas kinds in the registry > draws a frame kind in the declared frame and a pane kind with the mod's Pane hook"},
+    {"suite":"e2e","file":"tests/WeaveFleet.E2E/Tests/CanvasModKindTests.cs","name":"WeaveFleet.E2E.Tests.CanvasModKindTests.a_mods_kind_is_opened_filled_acted_on_after_an_ask_and_kept_when_the_mod_is_off"}
+   ]
+  },
+  {
+   "id": "mod-kind-pane",
+   "group": "Mod canvas kinds",
+   "what": "a mod's kind with view pane is drawn by the mod's Pane hook with the canvas's state, and again when it changes",
+   "setups": ["D"],
+   "checks": [
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ModKindCanvases.test.ts","name":"ModKindPaneCanvas > asks the mod's Pane hook to draw it with the canvas's state, and again when the version changes"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ModKindCanvases.test.ts","name":"ModKindPaneCanvas > says it's waiting while the mod hasn't drawn it"}
+   ]
+  },
+  {
+   "id": "mod-kind-act-asks",
+   "group": "Mod canvas kinds",
+   "what": "an action with asks:true asks the user first; then the mod's canvas.act hook runs and its patch changes the state through the versioned write",
+   "setups": ["D","N","Br"],
+   "checks": [
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Mods/ModCanvasKindsTests.cs","name":"WeaveFleet.Application.Tests.Mods.ModCanvasKindsTests.An_action_runs_in_the_mod_and_its_patch_is_written_against_the_version_it_was_given"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Mods/ModCanvasKindsTests.cs","name":"WeaveFleet.Application.Tests.Mods.ModCanvasKindsTests.A_mod_that_doesnt_do_the_action_or_refuses_it_changes_nothing"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Mods/ModCanvasKindsTests.cs","name":"WeaveFleet.Application.Tests.Mods.ModCanvasKindsTests.A_host_that_doesnt_answer_is_a_refusal_not_a_crash"},
+    {"suite":"e2e","file":"tests/WeaveFleet.E2E/Tests/CanvasModKindTests.cs","name":"WeaveFleet.E2E.Tests.CanvasModKindTests.a_mods_kind_is_opened_filled_acted_on_after_an_ask_and_kept_when_the_mod_is_off"}
+   ]
+  },
+  {
+   "id": "mod-kind-off",
+   "group": "Mod canvas kinds",
+   "what": "a mod that is off keeps its canvases: the tab says \"<mod> is off\" with Turn on, and the state is as it was when the mod is on again",
+   "setups": ["D","N","Br"],
+   "checks": [
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ModKindCanvases.test.ts","name":"a mod's canvas kinds in the registry > keeps a canvas of a mod that is off as a tab that says so, and drops the stub once the kind is declared again"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ModKindCanvases.test.ts","name":"ModKindOff > says the mod is off and turns it on with the Settings switch"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ModKindCanvases.test.ts","name":"ModKindCanvas > draws the mod's frame, then says the mod is off when nothing declares the kind, in the same mounted tab"},
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ModKindCanvases.test.ts","name":"a mod's canvas kinds in the registry > turns a kind whose mod goes off into the stub in the same step, so an open tab never meets an unregistered kind"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Mods/ModCanvasKindsTests.cs","name":"WeaveFleet.Application.Tests.Mods.ModCanvasKindsTests.A_canvas_of_a_mod_that_is_not_loaded_is_still_listed_so_it_can_say_the_mod_is_off"},
+    {"suite":"e2e","file":"tests/WeaveFleet.E2E/Tests/CanvasModKindTests.cs","name":"WeaveFleet.E2E.Tests.CanvasModKindTests.a_mods_kind_is_opened_filled_acted_on_after_an_ask_and_kept_when_the_mod_is_off"}
+   ]
+  },
+  {
+   "id": "mod-kind-invalid",
+   "group": "Mod canvas kinds",
+   "what": "the mod check refuses a bad canvas declaration with text naming it; Fleet leaves an unreadable one out",
+   "setups": ["D","N","Br"],
+   "checks": [
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Mods/ModCanvasKindsTests.cs","name":"WeaveFleet.Application.Tests.Mods.ModCanvasKindsTests.The_check_refuses_a_declaration_Fleets_reader_refuses_and_leaves_a_good_report_alone"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Mods/ModCanvasKindsTests.cs","name":"WeaveFleet.Application.Tests.Mods.ModCanvasKindsTests.A_declaration_Fleet_cant_read_is_left_out_and_the_rest_stay"}
+   ]
+  },
+  {
+   "id": "mod-kind-labs-off",
+   "group": "Mod canvas kinds",
+   "what": "with Labs → Canvas kinds off no mod kind shows anywhere: not in the menu, not as a tab",
+   "setups": ["D","N","Br"],
+   "checks": [
+    {"suite":"client","file":"client/src/components/canvas/__tests__/ModKindCanvases.test.ts","name":"a mod's canvas kinds in the registry > shows no mod canvas at all while Canvas kinds is off"},
+    {"suite":"e2e","file":"tests/WeaveFleet.E2E/Tests/CanvasModKindTests.cs","name":"WeaveFleet.E2E.Tests.CanvasModKindTests.a_mods_kind_is_opened_filled_acted_on_after_an_ask_and_kept_when_the_mod_is_off"}
+   ]
   }
  ]
 }

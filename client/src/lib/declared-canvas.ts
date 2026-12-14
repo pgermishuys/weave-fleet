@@ -13,6 +13,14 @@ export interface DeclaredKind {
   title: string;
   icon: string;
   description: string;
+  /** The mod that declares it (`mod.json`); absent for a kind Fleet ships. */
+  mod?: string;
+  /** `frame`: the package's page in a sandboxed frame. `pane`: the mod's `Pane` hook draws it. */
+  view: "frame" | "pane";
+  /** The id the mod gave it: the `kind` its hooks see. */
+  localId?: string;
+  /** A draft's kind, offered only in the session that wrote it. */
+  draft?: boolean;
 }
 
 /** What a declared canvas's tab holds: the state the server has, and who made the version that's showing. */
@@ -106,14 +114,29 @@ export async function writeDeclaredCanvas(
 
 // The kinds the server declared, once per page load and only with Labs → Canvas kinds on; the canvas registry gets one
 // generic contribution for each (lib/canvas-registry.ts), so a new package needs no client code.
-let kinds: Promise<DeclaredKind[]> | null = null;
+let kinds: { sessionId: string; list: Promise<DeclaredKind[]> } | null = null;
 
-export function loadDeclaredKinds(): Promise<DeclaredKind[]> {
-  kinds ??= liveTarget().api.GET("/api/canvas-kinds").then(
-    ({ data }) => (data ?? []).map((kind) => ({ id: kind.id, title: kind.title, icon: kind.icon, description: kind.description })),
-    () => [],
-  );
-  return kinds;
+/** The kinds the server declares for the session (a draft mod's are the session's own). */
+export function loadDeclaredKinds(sessionId = ""): Promise<DeclaredKind[]> {
+  if (kinds?.sessionId !== sessionId) {
+    kinds = {
+      sessionId,
+      list: liveTarget().api.GET("/api/canvas-kinds", { params: { query: sessionId ? { sessionId } : {} } }).then(
+        ({ data }) => (data ?? []).map((kind): DeclaredKind => ({
+          id: kind.id,
+          title: kind.title,
+          icon: kind.icon,
+          description: kind.description,
+          ...(kind.mod ? { mod: kind.mod } : {}),
+          view: kind.view === "pane" ? "pane" : "frame",
+          ...(kind.localId ? { localId: kind.localId } : {}),
+          ...(kind.draft ? { draft: true } : {}),
+        })),
+        () => [],
+      ),
+    };
+  }
+  return kinds.list;
 }
 
 /** Forgets what was loaded, for the next load (the switch changed, or a test). */

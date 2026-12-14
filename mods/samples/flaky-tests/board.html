@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flaky tests</title>
+<style>
+  body { margin: 0; padding: 16px; font: 14px/1.5 var(--font, system-ui, sans-serif); color: var(--text); background: var(--main-bg); }
+  h1 { margin: 0 0 12px; font-size: 16px; }
+  ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+  li { display: flex; gap: 10px; align-items: baseline; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--card-bg); }
+  .count { min-width: 5.5em; color: var(--muted); }
+  .q { text-decoration: line-through; color: var(--muted); }
+  .empty { color: var(--muted); }
+</style>
+</head>
+<body>
+<h1 id="name">Flaky tests</h1>
+<ul id="tests"></ul>
+<p class="empty" id="empty" hidden>No flaky tests yet.</p>
+<script>
+  function draw({ state }) {
+    document.getElementById("name").textContent = state.name || "Flaky tests";
+    const list = document.getElementById("tests");
+    list.replaceChildren(...state.tests.map((t) => {
+      const li = document.createElement("li");
+      const count = document.createElement("span");
+      count.className = "count";
+      count.textContent = t.quarantined ? "Quarantined" : t.failures + " failures";
+      const name = document.createElement("span");
+      name.textContent = t.name;
+      if (t.quarantined) name.className = "q";
+      li.append(count, name);
+      return li;
+    }));
+    document.getElementById("empty").hidden = state.tests.length > 0;
+  }
+  fleetCanvas.onState(draw);
+  fleetCanvas.connect().then(draw);
+</script>
+</body>
+</html>
