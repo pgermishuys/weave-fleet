@@ -69,12 +69,20 @@ onUnmounted(() => stopPolling?.());
       :title="row.name"
       :summary="row.isLive ? 'The machine you are working in' : row.where"
     >
+      <template #badge>
+        <span
+          v-if="row.channel === 'dev'"
+          class="rounded-full border border-accent/40 bg-accent/10 px-2 py-px text-[11px] font-semibold text-accent-text"
+          data-testid="machine-dev-pill"
+        >Dev</span>
+      </template>
       <template #below>
         <MachineVersionLine
           :row="row"
           :rollout="fleetUpdates.rollout.value"
           :chosen-rule="fleetUpdates.chosenRule.value"
           @override="fleetUpdates.overrideRule(row.key, $event)"
+          @channel="fleetUpdates.setChannel(row.key, $event)"
         />
       </template>
       <template #control>

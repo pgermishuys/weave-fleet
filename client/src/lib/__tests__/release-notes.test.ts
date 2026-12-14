@@ -187,6 +187,14 @@ describe("compareVersions", () => {
     expect(compareVersions("v0.46.0", "0.46.0")).toBe(0);
     expect(compareVersions("0.45.0", "0.46.0")).toBeLessThan(0);
   });
+
+  it("orders a dev build after the release before it and before the release it leads to", () => {
+    expect(compareVersions("0.76.3-dev.55", "0.76.3-dev.52")).toBeGreaterThan(0);
+    expect(compareVersions("0.76.3-dev.9", "0.76.3-dev.10")).toBeLessThan(0);
+    expect(compareVersions("0.76.3-dev.52", "0.76.2")).toBeGreaterThan(0);
+    expect(compareVersions("0.76.3-dev.52", "0.76.3")).toBeLessThan(0);
+    expect(compareVersions("0.76.3-dev.52", "0.76.3-dev.52")).toBe(0);
+  });
 });
 
 describe("whatsNewRange", () => {

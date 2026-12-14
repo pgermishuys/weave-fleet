@@ -13,8 +13,12 @@ import {
   restartOffer,
   effectiveRule,
   isUpdateRule,
+  channelOf,
   newestCheckedAt,
+  parseChannelOverrides,
   parseRuleOverrides,
+  UPDATE_CHANNELS_KEY,
+  type UpdateChannel,
   summarizeRows,
   UPDATE_RULE_DEFAULT_KEY,
   UPDATE_RULE_OVERRIDES_KEY,
@@ -57,6 +61,7 @@ export function useFleetUpdates() {
     return isUpdateRule(value) ? value : null;
   });
   const ruleOverrides = computed(() => parseRuleOverrides(preferences.get(UPDATE_RULE_OVERRIDES_KEY, "{}")));
+  const channelChoices = computed(() => parseChannelOverrides(preferences.get(UPDATE_CHANNELS_KEY, "{}")));
   const isChecking = shallowRef(false);
   /** The rollout the home Fleet is running, or its last; the Fleet pushes each change. */
   const rollout = shallowRef<Rollout | null>(null);
@@ -93,6 +98,9 @@ export function useFleetUpdates() {
       kind,
       // The home Fleet reports its rule; a Fleet older than the rule can't take one.
       rule: info?.update?.rule === undefined ? null : { effective: effectiveRule(overridden, chosenRule.value, kind), overridden },
+      // What the machine reports; what the user just chose shows until the home Fleet has pushed it there.
+      channel: channelChoices.value[entry.key] ?? channelOf(info?.update?.channel),
+      channelSettable: info?.update?.rule !== undefined,
       os: osLabel(entry.os),
       version,
       latest: info?.update?.latestVersion ?? null,
@@ -260,6 +268,11 @@ export function useFleetUpdates() {
     await preferences.set(UPDATE_RULE_OVERRIDES_KEY, JSON.stringify(next));
   }
 
+  /** Puts one machine on a channel; the home Fleet pushes it there within a minute, like its rule. */
+  async function setChannel(key: string, channel: UpdateChannel): Promise<void> {
+    await preferences.set(UPDATE_CHANNELS_KEY, JSON.stringify({ ...channelChoices.value, [key]: channel }));
+  }
+
   onMounted(followRollout);
   watch(
     () => machines.entries.map((entry) => [entry.key, entry.info?.version] as const),
@@ -297,6 +310,7 @@ export function useFleetUpdates() {
     chosenRule,
     chooseRule,
     overrideRule,
+    setChannel,
   };
 }
 

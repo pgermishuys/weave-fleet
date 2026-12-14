@@ -15,6 +15,8 @@ export interface UpdateStatus {
   currentVersion: string;
   status: UpdateStatusKind;
   latestVersion: string | null;
+  /** Which releases this Fleet follows; missing on a Fleet older than channels (Stable). */
+  channel?: "stable" | "dev";
   checkedAt: string | null;
   error: string | null;
   downloadBytesReceived: number | null;
@@ -28,6 +30,8 @@ export interface UseUpdateStatusResult {
   isUpdateStaged: Readonly<ShallowRef<boolean>>;
   checkForUpdate: () => Promise<void>;
   downloadUpdate: () => Promise<void>;
+  /** Puts this Fleet on a channel, then reads its status again; false when it refused. */
+  setChannel: (channel: "stable" | "dev") => Promise<boolean>;
   refetch: () => Promise<void>;
 }
 
@@ -92,6 +96,15 @@ function createUpdateStatus(target: MachineTarget): UseUpdateStatusResult & { su
     await fetchStatus();
   }
 
+  async function setChannel(channel: "stable" | "dev"): Promise<boolean> {
+    const { response } = await api.PUT("/api/update/channel", { body: { channel } });
+    if (!response.ok) return false;
+    // The new channel decides what counts as an update, so look again now.
+    await api.POST("/api/update/check");
+    await fetchStatus();
+    return true;
+  }
+
   function schedulePolling(intervalMs: number): void {
     stopPolling();
     pollingTimer = setInterval(() => {
@@ -141,6 +154,7 @@ function createUpdateStatus(target: MachineTarget): UseUpdateStatusResult & { su
     isUpdateStaged: readonly(isUpdateStaged),
     checkForUpdate,
     downloadUpdate,
+    setChannel,
     refetch: fetchStatus,
     subscribe,
   };

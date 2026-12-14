@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { formatBytes } from "@/lib/format";
-import { computed } from "vue";
+import { computed, ref } from "vue";
 import { AlertCircle, CheckCircle2, Download, RefreshCw } from "lucide-vue-next";
 import { useUpdateStatus } from "@/composables/use-update-status";
 import DesktopAppUpdates from "@/components/settings/DesktopAppUpdates.vue";
@@ -11,8 +11,10 @@ import { useWhatsNew } from "@/composables/use-whats-new";
 import { useSettingsNav } from "@/composables/use-settings-nav";
 import { ErrorNote } from "@/components/ui/error-note";
 import { Spinner } from "@/components/ui/spinner";
+import SettingSegments from "@/components/settings/SettingSegments.vue";
+import { channelOf, isDevVersion, nextStableOf, UPDATE_CHANNELS, type UpdateChannel } from "@/lib/fleet-updates";
 
-const { updateStatus, isLoading, checkForUpdate, downloadUpdate } = useUpdateStatus();
+const { updateStatus, isLoading, checkForUpdate, downloadUpdate, setChannel } = useUpdateStatus();
 const { openWhatsNew } = useWhatsNew();
 const { setActiveSection } = useSettingsNav();
 // This Fleet's own update is one of the machines' updates: this line points there.
@@ -24,16 +26,34 @@ const inApp = getDesktopBridge() !== null;
 // In the app's window, a Fleet the app started is updated with the app, so its row says so instead of the server's.
 const showServerUpdates = computed(() => !(inApp && updateStatus.value?.status === "managed"));
 
+const channel = computed(() => channelOf(updateStatus.value?.channel));
+const channelBusy = ref(false);
+const channelError = ref<string | null>(null);
+/** Leaving Dev doesn't go back: the Fleet stays on its dev build until the next release. */
+const onDevBuild = computed(() => isDevVersion(updateStatus.value?.currentVersion));
+
+async function pickChannel(next: UpdateChannel): Promise<void> {
+  channelBusy.value = true;
+  channelError.value = null;
+  try {
+    if (!(await setChannel(next))) channelError.value = "This Fleet didn't take the channel.";
+  } catch {
+    channelError.value = "Couldn't reach this Fleet.";
+  } finally {
+    channelBusy.value = false;
+  }
+}
+
 const statusLabel = computed(() => {
   switch (updateStatus.value?.status) {
     case "uptodate":
       return "Up to date";
     case "available":
-      return `Update available: v${updateStatus.value.latestVersion}`;
+      return isDevVersion(updateStatus.value.latestVersion) ? `Dev build ${updateStatus.value.latestVersion} available` : `Update available: v${updateStatus.value.latestVersion}`;
     case "downloading":
       return `Downloading v${updateStatus.value.latestVersion}…`;
     case "staged":
-      return `v${updateStatus.value.latestVersion} is ready`;
+      return isDevVersion(updateStatus.value.latestVersion) ? `Dev build ${updateStatus.value.latestVersion} ready` : `v${updateStatus.value.latestVersion} is ready`;
     case "error":
       return "Update check failed";
     case "managed":
@@ -132,6 +152,41 @@ const downloadProgressLabel = computed(() => {
       </template>
     </SettingRow>
 
+    <SettingRow
+      id="fleet-update-channel"
+      title="Update channel"
+      :summary="'Dev gets a build of every change merged to main, before it\'s released. It can break.'"
+    >
+      <template #below>
+        <p
+          v-if="channel === 'stable' && onDevBuild && updateStatus"
+          class="mt-2 rounded-btn border border-border bg-main-bg px-3 py-2 text-xs text-muted"
+          data-testid="channel-leaving-dev"
+        >
+          You're on a dev build. Fleet stays on <span class="font-mono">{{ updateStatus.currentVersion }}</span> until
+          <span class="font-mono">{{ nextStableOf(updateStatus.currentVersion) }}</span> or later is released, then follows Stable.
+          A release is always newer than the dev builds before it, so nothing is undone.
+        </p>
+        <ErrorNote
+          v-if="channelError"
+          class="mt-2"
+          compact
+          :message="channelError"
+        />
+      </template>
+      <template #control>
+        <SettingSegments
+          v-if="updateStatus"
+          :options="UPDATE_CHANNELS"
+          :value="channel"
+          label="Update channel"
+          testid="update-channel"
+          :disabled="channelBusy"
+          @pick="pickChannel"
+        />
+      </template>
+    </SettingRow>
+
     <DesktopAppUpdates v-if="inApp" />
 
     <!-- Update status row -->
@@ -191,7 +246,7 @@ const downloadProgressLabel = computed(() => {
             class="text-xs text-muted underline underline-offset-2 transition-colors hover:text-text"
             @click="openWhatsNew(notesVersion)"
           >
-            What's new
+            {{ isDevVersion(notesVersion) ? "What's in it" : "What's new" }}
           </button>
           <button
             v-if="canDownload"

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { describeVersionLine, effectiveRule, isUpdateRule, UPDATE_RULES, type FleetUpdateRow, type Rollout, type UpdateRule } from "@/lib/fleet-updates";
+import { describeVersionLine, effectiveRule, isUpdateChannel, isUpdateRule, UPDATE_CHANNELS, UPDATE_RULES, type UpdateChannel, type FleetUpdateRow, type Rollout, type UpdateRule } from "@/lib/fleet-updates";
 import { Spinner } from "@/components/ui/spinner";
 
 /**
@@ -13,7 +13,7 @@ const props = defineProps<{
   /** The rule chosen for every machine; null until the user chooses one. */
   chosenRule: UpdateRule | null;
 }>();
-const emit = defineEmits<{ override: [value: UpdateRule | null] }>();
+const emit = defineEmits<{ override: [value: UpdateRule | null]; channel: [value: UpdateChannel] }>();
 
 const line = computed(() => describeVersionLine(props.row, props.rollout));
 
@@ -32,6 +32,11 @@ const defaultLabel = computed(() => {
 });
 
 const spinning = computed(() => ["downloading", "checking", "waiting", "restarting"].includes(props.row.state.kind));
+
+function onChannel(event: Event): void {
+  const value = (event.target as HTMLSelectElement).value;
+  if (isUpdateChannel(value)) emit("channel", value);
+}
 
 function onChange(event: Event): void {
   const value = (event.target as HTMLSelectElement).value;
@@ -58,8 +63,30 @@ function onChange(event: Event): void {
       />{{ line.text }}
     </span>
     <label
-      v-if="line.ruleMenu && row.rule"
+      v-if="line.ruleMenu && row.channelSettable"
       class="ml-auto inline-flex min-w-0 max-w-full items-center gap-1.5"
+    >
+      Channel:
+      <select
+        :value="row.channel ?? 'stable'"
+        class="min-w-0 rounded-btn border border-border bg-card-bg px-2 py-1 text-xs text-text"
+        :aria-label="`Which releases ${row.name} follows`"
+        data-testid="update-channel-select"
+        @change="onChannel"
+      >
+        <option
+          v-for="channel in UPDATE_CHANNELS"
+          :key="channel.value"
+          :value="channel.value"
+        >
+          {{ channel.label }}
+        </option>
+      </select>
+    </label>
+    <label
+      v-if="line.ruleMenu && row.rule"
+      class="inline-flex min-w-0 max-w-full items-center gap-1.5"
+      :class="row.channelSettable ? '' : 'ml-auto'"
     >
       Updates:
       <select

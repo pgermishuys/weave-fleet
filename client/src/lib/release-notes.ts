@@ -191,10 +191,24 @@ export function releaseNotesMarkdown(notes: ParsedReleaseNotes): string {
 
 /** Compares dotted versions numerically: negative when a is older. */
 export function compareVersions(a: string, b: string): number {
-  const parts = (v: string) => v.replace(/^v/, "").split(/[.+-]/).map((p) => Number.parseInt(p, 10) || 0);
-  const [pa, pb] = [parts(a), parts(b)];
+  const split = (v: string) => {
+    const [core, ...pre] = v.replace(/^v/, "").split("+")[0].split("-");
+    return { nums: core.split(".").map((p) => Number.parseInt(p, 10) || 0), pre: pre.join("-") };
+  };
+  const [pa, pb] = [split(a), split(b)];
   for (let i = 0; i < 3; i++) {
-    const diff = (pa[i] ?? 0) - (pb[i] ?? 0);
+    const diff = (pa.nums[i] ?? 0) - (pb.nums[i] ?? 0);
+    if (diff !== 0) return diff;
+  }
+  // A release is newer than the builds before it (0.76.3 > 0.76.3-dev.52); two prereleases compare part by part.
+  if (!pa.pre || !pb.pre) return pa.pre === pb.pre ? 0 : pa.pre ? -1 : 1;
+  const [xa, xb] = [pa.pre.split("."), pb.pre.split(".")];
+  for (let i = 0; i < Math.max(xa.length, xb.length); i++) {
+    const [x, y] = [xa[i], xb[i]];
+    if (x === undefined) return -1;
+    if (y === undefined) return 1;
+    const [nx, ny] = [/^\d+$/.test(x), /^\d+$/.test(y)];
+    const diff = nx && ny ? Number(x) - Number(y) : x < y ? -1 : x > y ? 1 : 0;
     if (diff !== 0) return diff;
   }
   return 0;

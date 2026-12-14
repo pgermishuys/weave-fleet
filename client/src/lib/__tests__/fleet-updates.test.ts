@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { DesktopUpdateState } from "@/lib/desktop";
 import {
+  channelOf,
+  isDevVersion,
+  nextStableOf,
+  parseChannelOverrides,
   describeDesktopUpdate,
   busySessions,
   describeMachineUpdate,
@@ -376,5 +380,24 @@ describe("the idle rule's text", () => {
     expect(idle.detail).toMatch(/any device/);
     expect(idle.detail).toMatch(/Restart is immediate/);
     expect(idle.detail).not.toContain("a minute or two");
+  });
+});
+
+describe("update channels", () => {
+  it("reads a missing channel as Stable", () => {
+    expect(channelOf(undefined)).toBe("stable");
+    expect(channelOf("dev")).toBe("dev");
+    expect(channelOf("nightly")).toBe("stable");
+  });
+
+  it("keeps only known channels from the preference", () => {
+    expect(parseChannelOverrides('{"home":"dev","b":"stable","c":"nightly"}')).toEqual({ home: "dev", b: "stable" });
+    expect(parseChannelOverrides("not json")).toEqual({});
+  });
+
+  it("names a dev build and the release it leads to", () => {
+    expect(isDevVersion("0.76.3-dev.52")).toBe(true);
+    expect(isDevVersion("0.76.2")).toBe(false);
+    expect(nextStableOf("0.76.3-dev.52")).toBe("0.76.3");
   });
 });
