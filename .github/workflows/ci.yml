@@ -801,7 +801,19 @@ jobs:
   e2e:
     needs: changes
     if: needs.changes.outputs.e2e == 'true'
-    name: E2E
+    name: E2E (${{ matrix.shard }})
+    strategy:
+      fail-fast: false
+      matrix:
+        # Three shards by test class, balanced by measured time (run 49202665184: ~110 s of tests each). "c" takes
+        # every class not named in a or b, so a new test class is never left out.
+        include:
+          - shard: a
+            filter: Category=E2E&(FullyQualifiedName~CanvasMultiMachineTests|FullyQualifiedName~CanvasPageTests|FullyQualifiedName~CanvasPlanTests|FullyQualifiedName~CanvasActionAskTests)
+          - shard: b
+            filter: Category=E2E&(FullyQualifiedName~CanvasAppTests|FullyQualifiedName~CanvasPanelTests|FullyQualifiedName~CanvasChangesAndLayoutTests|FullyQualifiedName~CanvasChoiceTests|FullyQualifiedName~CanvasModKindTests|FullyQualifiedName~OidcSignInTests)
+          - shard: c
+            filter: Category=E2E&FullyQualifiedName!~CanvasMultiMachineTests&FullyQualifiedName!~CanvasPageTests&FullyQualifiedName!~CanvasPlanTests&FullyQualifiedName!~CanvasActionAskTests&FullyQualifiedName!~CanvasAppTests&FullyQualifiedName!~CanvasPanelTests&FullyQualifiedName!~CanvasChangesAndLayoutTests&FullyQualifiedName!~CanvasChoiceTests&FullyQualifiedName!~CanvasModKindTests&FullyQualifiedName!~OidcSignInTests
     # Not ubuntu-latest: that is Ubuntu 26.04 now, which the pinned Playwright can't install a browser on.
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -877,7 +889,7 @@ jobs:
         run: >
           dotnet test tests/WeaveFleet.E2E/
           --configuration Release
-          --filter "Category=E2E"
+          --filter "${{ matrix.filter }}"
           --logger "trx;LogFileName=e2e-results.trx"
           --results-directory test-results/
           --no-build
@@ -901,7 +913,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: e2e-test-results-${{ github.run_id }}
+          name: e2e-test-results-${{ matrix.shard }}-${{ github.run_id }}
           path: |
             test-results/
             tests/WeaveFleet.E2E/bin/Release/net10.0/test-results/
@@ -912,7 +924,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: canvas-e2e-screens
+          name: canvas-e2e-screens-${{ matrix.shard }}
           path: canvas-e2e-screens/
           retention-days: 14
           if-no-files-found: ignore
@@ -924,7 +936,7 @@ jobs:
         continue-on-error: true
         uses: dorny/test-reporter@v3
         with:
-          name: E2E Results
+          name: E2E Results (${{ matrix.shard }})
           path: test-results/**/*.trx
           reporter: dotnet-trx
           # The default (true) only writes the job summary and never creates this check run, so a failing test
@@ -935,7 +947,7 @@ jobs:
         if: always()
         uses: ./.github/actions/complete-check-run
         with:
-          name: E2E Results
+          name: E2E Results (${{ matrix.shard }})
           job-status: ${{ job.status }}
           sha: ${{ github.event.pull_request.head.sha || github.sha }}
           token: ${{ github.token }}
@@ -1094,7 +1106,8 @@ jobs:
       - name: Download canvas screenshots
         uses: actions/download-artifact@v4
         with:
-          pattern: canvas-e2e-screens
+          pattern: canvas-e2e-screens-*
+          merge-multiple: true
           path: screens
 
       # The proof of main's last green run, to show beside this one. Nothing to compare with is fine.
@@ -1109,7 +1122,14 @@ jobs:
           echo "Comparing with main's run $id."
           # A download that fails says so in the step summary and as a warning, never silently.
           for name in canvas-proof:main-proof canvas-e2e-screens:main-screens; do
-            if gh run download "$id" --repo "$GITHUB_REPOSITORY" --name "${name%%:*}" --dir "${name##*:}"; then
+            # Screens come as one artifact per E2E shard (one, in a run before sharding): merge them into one folder.
+            if [ "${name%%:*}" = canvas-e2e-screens ]; then
+              pattern='canvas-e2e-screens*'; merge=(--pattern "$pattern")
+            else
+              merge=(--name "${name%%:*}")
+            fi
+            if gh run download "$id" --repo "$GITHUB_REPOSITORY" "${merge[@]}" --dir "${name##*:}" \
+               && { [ "${name%%:*}" != canvas-e2e-screens ] || { find "${name##*:}" -mindepth 2 -type f -exec mv -n {} "${name##*:}/" \; ; true; }; }; then
               echo "Downloaded ${name%%:*} from run $id: $(find "${name##*:}" -type f | wc -l) files."
             else
               echo "::warning::Could not download ${name%%:*} from main's run $id"
