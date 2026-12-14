@@ -1,0 +1,164 @@
+name: Dev build
+
+# Every merge to main whose CI passed is built the way a release is (build-fleet.yml) and published to the rolling `dev`
+# prerelease as <next patch>-dev.<commits since the last v* tag>, e.g. 0.76.3-dev.52. Machines on the Dev update channel
+# install it; nothing else sees it: the dev release is a prerelease and never "latest", and no release job (the vanity
+# URL, the website notice, install.sh) runs here.
+#
+# Each platform publishes as soon as it's built (Linux doesn't wait for the 28-minute Mac build). A newer merge cancels
+# a build still running: the newest wins.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Release to publish to (default: dev). Use a throwaway tag such as dev-test to try the workflow."
+        required: false
+        default: dev
+      ref:
+        description: "Commit to build (default: this workflow's)"
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+  actions: read
+
+# Only a run that will build takes the group: a red CI run on main starts a (skipped) run of this workflow, and it mustn't
+# cancel a build that's going.
+concurrency:
+  group: ${{ (github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')) && format('dev-build-{0}', inputs.release_tag || 'dev') || format('dev-build-skipped-{0}', github.run_id) }}
+  cancel-in-progress: true
+
+jobs:
+  version:
+    name: Work out the version
+    # CI's push run on main that passed (a pull request's run, or a red one, builds nothing).
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      skip: ${{ steps.version.outputs.skip }}
+      sha: ${{ steps.version.outputs.sha }}
+      version: ${{ steps.version.outputs.version }}
+      tag: v${{ steps.version.outputs.version }}
+      last_tag: ${{ steps.version.outputs.last_tag }}
+      release_tag: ${{ steps.version.outputs.release_tag }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || inputs.ref || github.sha }}
+          fetch-depth: 0
+
+      - name: Test the version and notes scripts
+        run: bash scripts/test-dev-version.sh
+
+      - name: Version
+        id: version
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          RELEASE_TAG: ${{ inputs.release_tag || 'dev' }}
+        run: |
+          sha="$(git rev-parse HEAD)"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "release_tag=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
+          # A newer merge is already on main: its own build supersedes this one.
+          if [ "$EVENT" = workflow_run ]; then
+            git fetch --quiet origin main
+            if [ "$(git rev-parse origin/main)" != "$sha" ]; then
+              echo "::notice::main has moved on from $sha; the newer commit builds instead."
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
+          if ! bash scripts/dev-version.sh "$sha" > version.env; then
+            echo "::notice::$sha is a release; no dev build."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          cat version.env | tee -a "$GITHUB_OUTPUT"
+          echo "skip=false" >> "$GITHUB_OUTPUT"
+          source version.env
+          bash scripts/dev-release-notes.sh "$last_tag" "$sha" > dev-notes.md
+          cat dev-notes.md
+          { echo "### Dev build $version"; echo; cat dev-notes.md; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the release notes
+        if: steps.version.outputs.skip == 'false'
+        uses: actions/upload-artifact@v4
+        with:
+          name: dev-notes
+          path: dev-notes.md
+          retention-days: 7
+
+  build-linux:
+    name: Build Linux
+    needs: version
+    if: needs.version.outputs.skip == 'false'
+    uses: ./.github/workflows/build-fleet.yml
+    with:
+      tag: ${{ needs.version.outputs.tag }}
+      server_version: ${{ needs.version.outputs.version }}
+      ref: ${{ needs.version.outputs.sha }}
+      rids: '["linux-x64"]'
+
+  build-mac:
+    name: Build macOS
+    needs: version
+    if: needs.version.outputs.skip == 'false'
+    uses: ./.github/workflows/build-fleet.yml
+    with:
+      tag: ${{ needs.version.outputs.tag }}
+      server_version: ${{ needs.version.outputs.version }}
+      ref: ${{ needs.version.outputs.sha }}
+      rids: '["osx-arm64"]'
+
+  build-windows:
+    name: Build Windows
+    needs: version
+    if: needs.version.outputs.skip == 'false'
+    uses: ./.github/workflows/build-fleet.yml
+    with:
+      tag: ${{ needs.version.outputs.tag }}
+      server_version: ${{ needs.version.outputs.version }}
+      ref: ${{ needs.version.outputs.sha }}
+      rids: '["win-x64","win-arm64"]'
+
+  publish-linux:
+    name: Publish Linux
+    needs: [version, build-linux]
+    uses: ./.github/workflows/publish-dev.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+      sha: ${{ needs.version.outputs.sha }}
+      release_tag: ${{ needs.version.outputs.release_tag }}
+      rids: linux-x64
+      artifact_pattern: 'release*-linux-x64'
+
+  publish-mac:
+    name: Publish macOS
+    needs: [version, build-mac]
+    uses: ./.github/workflows/publish-dev.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+      sha: ${{ needs.version.outputs.sha }}
+      release_tag: ${{ needs.version.outputs.release_tag }}
+      rids: osx-arm64
+      artifact_pattern: 'release*-osx-arm64'
+
+  publish-windows:
+    name: Publish Windows
+    needs: [version, build-windows]
+    uses: ./.github/workflows/publish-dev.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+      sha: ${{ needs.version.outputs.sha }}
+      release_tag: ${{ needs.version.outputs.release_tag }}
+      rids: win-x64 win-arm64
+      artifact_pattern: 'release*-win-*'

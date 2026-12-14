@@ -1,0 +1,57 @@
+name: Publish dev build
+
+# Publishes one platform group's built files to the dev release (scripts/publish-dev-assets.sh). Called by Dev build.
+on:
+  workflow_call:
+    inputs:
+      version: { required: true, type: string }
+      sha: { required: true, type: string }
+      release_tag: { required: true, type: string }
+      rids: { description: "Space-separated platforms", required: true, type: string }
+      artifact_pattern: { description: "The platforms' artifacts: release-<rid> and release-desktop-<rid>", required: true, type: string }
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    name: Publish ${{ inputs.rids }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.sha }}
+
+      - name: Download the built files
+        uses: actions/download-artifact@v4
+        with:
+          pattern: ${{ inputs.artifact_pattern }}
+          path: dev-assets
+          merge-multiple: true
+
+      - name: Download the release notes
+        uses: actions/download-artifact@v4
+        with:
+          name: dev-notes
+          path: dev-notes
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+
+      - name: Install the feed merger's dependencies
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+        run: cd desktop && bun install --frozen-lockfile
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          # shellcheck disable=SC2086
+          scripts/publish-dev-assets.sh "${{ inputs.release_tag }}" "${{ inputs.version }}" "${{ inputs.sha }}" \
+            dev-notes/dev-notes.md dev-assets ${{ inputs.rids }}

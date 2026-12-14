@@ -76,6 +76,28 @@ contains. It writes the comparison to the run's summary. The version stamped on 
 It publishes nothing. Creating the GitHub Release, the vanity URL deploy and the website notification run only for a
 pushed `v*` tag. The packages are left as the run's artifacts for 7 days.
 
+## The dev build (every merge to main)
+
+`dev-build.yml` runs after every green CI run on a push to main and publishes that commit to the rolling **`dev`**
+prerelease, so a machine on the Dev update channel gets a build of every change without a tag.
+
+- **Same recipe as a release.** `release.yml` and `dev-build.yml` both call `build-fleet.yml` (AOT server, CLI archive,
+  desktop app, smoke tests), so a dev build is built exactly like a release. Only the version differs.
+- **Version:** `<next patch>-dev.<commits since the last v* tag>`, e.g. `0.76.3-dev.52` (`scripts/dev-version.sh`). It's
+  stamped on the server binary (`-p:MinVerVersionOverride`), the desktop package and the file names: `fleet-v0.76.3-dev.52-linux-x64.tar.gz`
+  (+ `.sha256`), `Fleet-0.76.3-dev.52-mac-arm64.dmg` and so on, plus the feeds `latest.yml`, `latest-linux.yml` and
+  `latest-mac.yml`.
+- **One release, `dev`:** a prerelease, never "latest", its tag moved to the built commit, titled `Dev build <version>`.
+  Its body is `Changes since v<last tag>:` and the PR titles merged since (`scripts/dev-release-notes.sh`).
+- **Per platform:** each platform publishes as soon as it's built (`scripts/publish-dev-assets.sh`): archive and
+  `.sha256`, then installers, then the feed that names them, then the older files of that platform are deleted. Linux
+  can be on dev.53 while the Mac is still on dev.52.
+- **Newest wins:** a newer merge cancels a build still running. A commit that isn't main's tip any more is skipped.
+- **Nothing else sees it:** `releases/latest`, `install.sh`, the vanity URL and the website notice are untouched; those
+  jobs run only for a pushed `v*` tag.
+- **Try it:** run **Dev build** by hand with a throwaway release (`gh workflow run dev-build.yml -f release_tag=dev-test`,
+  from a branch that has the file on main), then `gh release delete dev-test --cleanup-tag`.
+
 ## A release checks its tag and its commit first
 
 Before anything else, the Release workflow's first job checks two things about a pushed `v*` tag, and blocks the
