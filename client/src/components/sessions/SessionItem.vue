@@ -729,7 +729,7 @@ function removeSessionFromStore(): void {
     <ContextMenuTrigger as-child>
       <div
         class="session-item-shell"
-        :class="{ 'session-item-shell--dragging': isDragging }"
+        :class="{ 'session-item-shell--dragging': isDragging, 'session-item-shell--archivable': canArchive && !isSelecting }"
         data-tree-leaf
         :data-session-id="session.session.id"
         :draggable="isDraggable"
@@ -891,6 +891,18 @@ function removeSessionFromStore(): void {
             @click.stop="openMenuFromButton"
           >
             <Ellipsis aria-hidden="true" />
+          </Button>
+          <Button
+            v-if="canArchive && !isSelecting"
+            variant="toolbar-icon"
+            size="toolbar"
+            class="session-archive"
+            :aria-label="`Archive ${displayTitle}`"
+            title="Archive"
+            data-testid="session-row-archive"
+            @click.stop="handleArchive"
+          >
+            <Archive aria-hidden="true" />
           </Button>
         </template>
 
@@ -1272,8 +1284,11 @@ function removeSessionFromStore(): void {
   stroke-width: 3;
 }
 
-/* ⋯ takes the right-hand slot's place while the row is hovered or focused: the slot's width never changes. */
-.session-more {
+/* ⋯ takes the right-hand slot's place while the row is hovered or focused: the slot's width never changes.
+   A row that can be archived also gets Archive, its quick action, on the right with ⋯ beside it, as a project
+   heading has + with ⋯ beside it. */
+.session-more,
+.session-archive {
   position: absolute;
   top: 50%;
   right: 4px;
@@ -1283,26 +1298,53 @@ function removeSessionFromStore(): void {
   transform: translateY(-50%);
 }
 
+.session-item-shell--archivable .session-more {
+  right: 32px;
+}
+
 .session-more svg {
   width: 16px;
   height: 16px;
 }
 
-.session-more:focus-visible {
+.session-archive svg {
+  width: 15px;
+  height: 15px;
+}
+
+.session-more:focus-visible,
+.session-archive:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* Tabbing to one of the two shows both, so the pair reads the same as on hover. */
+.session-item-shell--archivable:has(.session-more:focus-visible) .session-archive,
+.session-item-shell--archivable:has(.session-archive:focus-visible) .session-more {
   opacity: 1;
   pointer-events: auto;
 }
 
 @media (hover: hover) {
-  .session-item-shell:hover .session-more {
+  .session-item-shell:hover .session-more,
+  .session-item-shell:hover .session-archive {
     opacity: 1;
     pointer-events: auto;
   }
 
   .session-item-shell:hover .session-slot,
-  .session-item-shell:has(.session-more:focus-visible) .session-slot {
+  .session-item-shell:has(.session-more:focus-visible) .session-slot,
+  .session-item-shell:has(.session-archive:focus-visible) .session-slot {
     visibility: hidden;
   }
+}
+
+/* The two buttons reach past the slot, so the title fades out under ⋯ rather than running into it. Its length never
+   changes, so nothing re-truncates on hover. */
+.session-item-shell--archivable:hover .session-copy,
+.session-item-shell--archivable:has(.session-more:focus-visible) .session-copy,
+.session-item-shell--archivable:has(.session-archive:focus-visible) .session-copy {
+  mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent calc(100% - 20px));
 }
 
 .session-item:hover {
