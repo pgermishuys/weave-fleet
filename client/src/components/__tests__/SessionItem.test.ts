@@ -422,6 +422,29 @@ describe("SessionItem", () => {
     queue.undo();
   });
 
+  // The quick action on a hovered row, as a project heading has its +: one click archives, through the undo queue.
+  it("archives_from_the_row_button_without_opening_the_session", async () => {
+    const wrapper = mountSessionItem(createSession());
+    const queue = useArchiveQueueStore();
+
+    const button = wrapper.get("[data-testid='session-row-archive']");
+    expect(button.attributes("aria-label")).toBe("Archive Fix auth bug");
+    await button.trigger("click");
+
+    expect(queue.pending?.ids).toEqual(["session-1"]);
+    expect(wrapper.emitted("select")).toBeUndefined();
+    queue.undo();
+  });
+
+  it("has_no_archive_button_on_a_row_that_cant_be_archived", () => {
+    const wrapper = mountSessionItem(createSession({
+      retentionStatus: "archived",
+      capabilities: createCapabilities({ canArchive: false, canUnarchive: true }),
+    }));
+
+    expect(wrapper.find("[data-testid='session-row-archive']").exists()).toBe(false);
+  });
+
   it("offers_restore_instead_of_archive_for_an_archived_session", () => {
     const wrapper = mountSessionItem(createSession({
       retentionStatus: "archived",
