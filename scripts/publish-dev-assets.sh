@@ -54,10 +54,10 @@ delete_older() {
 }
 
 # ── The release, its tag, its title and body ────────────────────────────────────────────────────────────────────────
-if [ "${DRY_RUN:-}" != 1 ] && ! gh api "repos/${repo}/releases/tags/${release_tag}" >/dev/null 2>&1; then
-  gh release create "$release_tag" --repo "$repo" --target "$commit" --prerelease --latest=false \
-    --title "Dev build ${version}" --notes-file "$notes"
-else
+# Two platform groups can finish together and both find no release: whoever loses the create edits instead.
+if [ "${DRY_RUN:-}" = 1 ] || gh api "repos/${repo}/releases/tags/${release_tag}" >/dev/null 2>&1 \
+   || ! gh release create "$release_tag" --repo "$repo" --target "$commit" --prerelease --latest=false \
+        --title "Dev build ${version}" --notes-file "$notes"; then
   gh_ release edit "$release_tag" --repo "$repo" --prerelease --latest=false --title "Dev build ${version}" --notes-file "$notes"
 fi
 # The tag follows the built commit. (A tag can't be moved by `release edit`.)
