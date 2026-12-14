@@ -40,7 +40,8 @@ public sealed class HttpUpdateNodes(RemoteMachineService machines, IHttpClientFa
                 rolledBack,
                 update.ValueKind == JsonValueKind.Object ? Text(update, "rule") : null,
                 !(root.TryGetProperty("webApp", out var web) && web.ValueKind == JsonValueKind.False),
-                Count(sessions, "needsYou"));
+                Count(sessions, "needsYou"),
+                update.ValueKind == JsonValueKind.Object ? Text(update, "channel") : null);
         }
         catch (Exception ex) when (ex is JsonException or HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
         {
@@ -75,6 +76,19 @@ public sealed class HttpUpdateNodes(RemoteMachineService machines, IHttpClientFa
         try
         {
             using var response = await SendAsync(machine, HttpMethod.Put, "/api/update/rule", ct, new StringContent($"{{\"rule\":\"{rule}\"}}", System.Text.Encoding.UTF8, "application/json"));
+            return response is { IsSuccessStatusCode: true };
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
+        {
+            return false;
+        }
+    }
+
+    public async Task<bool> PushChannelAsync(RemoteMachine machine, string channel, CancellationToken ct)
+    {
+        try
+        {
+            using var response = await SendAsync(machine, HttpMethod.Put, "/api/update/channel", ct, new StringContent($"{{\"channel\":\"{channel}\"}}", System.Text.Encoding.UTF8, "application/json"));
             return response is { IsSuccessStatusCode: true };
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)

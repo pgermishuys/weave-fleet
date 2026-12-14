@@ -39,7 +39,7 @@ public static class MachineEndpoints
             Results.Ok(ToResponse(store.Get(), fleetOptions, policy) with
             {
                 Capabilities = await capabilities.ReadAsync(),
-                Update = ToUpdate(updates.State, downloads, restart, rules),
+                Update = ToUpdate(updates.State, downloads, restart, rules, fleetOptions),
                 // Where it can be reached now, so a Fleet that has it in its list learns a new LAN address on its own.
                 // The tailnet name as last read: asking Tailscale can take seconds when it's down.
                 Addresses = policy.IsRemoteReachable ? ReachableAddresses(fleetOptions, tailnet.Current(), policy.Reach) : null,
@@ -144,7 +144,7 @@ public static class MachineEndpoints
     }
 
     /// <summary>What a Fleet knows about its own updates, from memory and one small file, for the Updates page.</summary>
-    internal static MachineUpdate ToUpdate(UpdateState state, UpdateDownloadService downloads, UpdateRestartService restart, UpdateRuleStore rules)
+    internal static MachineUpdate ToUpdate(UpdateState state, UpdateDownloadService downloads, UpdateRestartService restart, UpdateRuleStore rules, FleetOptions options)
     {
         var capability = restart.Capability();
         return new(
@@ -157,7 +157,9 @@ public static class MachineEndpoints
             restart.RolledBack(),
             rules.Rule ?? UpdateRules.Ask,
             rules.Rule is null ? "default" : "set",
-            rules.Last);
+            rules.Last,
+            UpdateChannels.Effective(rules.Channel, options.Update.Channel),
+            rules.Channel is null ? "default" : "set");
     }
 
     private static MachineAccessResponse ToAccessResponse(ILocalTokenAuthService tokens, FleetOptions options, LoopbackAuthPolicy policy, string? tailnetName)
@@ -329,6 +331,8 @@ public sealed record MachineIdResponse(string Id, int ApiVersion);
 /// <param name="Rule">When it restarts itself into an update: <c>ask</c> (waits for a click), <c>idle</c> or <c>overnight</c>. Absent from older Fleets.</param>
 /// <param name="RuleSource"><c>set</c> when someone gave it the rule, <c>default</c> when it follows its own default (ask).</param>
 /// <param name="LastUpdate">The update it last restarted into and what started it, kept until the next one.</param>
+/// <param name="Channel">Which releases it follows: <c>stable</c> (tagged releases) or <c>dev</c> (a build of every change merged to main). Absent from older Fleets, which are on stable.</param>
+/// <param name="ChannelSource"><c>set</c> when someone chose the channel, <c>default</c> when it follows the configured one (stable unless <c>Fleet:Update:Channel</c> says otherwise).</param>
 public sealed record MachineUpdate(
     string Status,
     string? LatestVersion,
@@ -339,7 +343,9 @@ public sealed record MachineUpdate(
     UpdateFailure? RolledBack = null,
     string? Rule = null,
     string? RuleSource = null,
-    LastUpdate? LastUpdate = null);
+    LastUpdate? LastUpdate = null,
+    string? Channel = null,
+    string? ChannelSource = null);
 
 /// <summary>Changes this machine's name or phone address. A field left out stays; an empty one goes back to the default.</summary>
 public sealed record UpdateMachineRequest(string? Name, string? PublicUrl = null);

@@ -2069,6 +2069,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/update/channel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["SetUpdateChannel"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/update/rollout": {
         parameters: {
             query?: never;
@@ -6923,6 +6939,8 @@ export interface components {
             rule?: null | string;
             ruleSource?: null | string;
             lastUpdate?: null | components["schemas"]["LastUpdate"];
+            channel?: null | string;
+            channelSource?: null | string;
         };
         MemoryBridgeRequest: {
             harnessSessionId: null | string;
@@ -7969,6 +7987,9 @@ export interface components {
         SetReachRequest: {
             mode: string;
             ownAddress?: null | string;
+        };
+        SetUpdateChannelRequest: {
+            channel: null | string;
         };
         SetUpdateRuleRequest: {
             rule: null | string;
@@ -12854,6 +12875,28 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["SetUpdateRuleRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SetUpdateChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetUpdateChannelRequest"];
             };
         };
         responses: {

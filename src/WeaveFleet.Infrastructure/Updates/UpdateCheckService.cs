@@ -24,7 +24,8 @@ public sealed partial class UpdateCheckService(
     UpdateDownloadService downloadService,
     ReleaseNotesStore releaseNotes,
     ILogger<UpdateCheckService> logger,
-    UpdateFiles? files = null) : BackgroundService
+    UpdateFiles? files = null,
+    UpdateRuleStore? rules = null) : BackgroundService
 {
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -101,7 +102,10 @@ public sealed partial class UpdateCheckService(
 
             var json = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
             var releases = JsonSerializer.Deserialize(json, GitHubReleaseJsonContext.Default.ListGitHubReleaseDto) ?? [];
-            await releaseNotes.SaveAsync(releases, ct).ConfigureAwait(false);
+            var onDev = UpdateChannels.Effective(rules?.Channel, options.Update.Channel) == UpdateChannels.Dev;
+            // Only the Dev channel asks for the dev release; a Stable Fleet makes the requests it always did.
+            var devRelease = onDev ? await releaseNotes.ReadDevReleaseAsync(client, ct).ConfigureAwait(false) : null;
+            await releaseNotes.SaveAsync(releases, ct, devRelease).ConfigureAwait(false);
             var release = ReleaseNotesStore.FromGitHub(releases) is [var newest, ..] ? newest : null;
 
             if (release is null)
@@ -118,6 +122,18 @@ public sealed partial class UpdateCheckService(
             }
 
             var latestVersion = release.Version;
+            var assetName = GetAssetName(latestVersion);
+            var downloadUrl = DownloadUrl(options.Update, latestVersion, assetName);
+
+            // On Dev, a build of main counts when it's newer than the newest stable release.
+            if (devRelease is not null && DevBuilds.NewestFor(devRelease, GetRuntimeIdentifier()) is { } dev
+                && IsNewerVersion(dev.Version, latestVersion))
+            {
+                latestVersion = dev.Version;
+                assetName = dev.AssetName;
+                downloadUrl = DevDownloadUrl(options.Update, assetName);
+            }
+
             var currentVersion = FleetInstrumentation.ServiceVersion.Split('+')[0].TrimStart('v');
 
             LogVersionFound(currentVersion, latestVersion);
@@ -140,9 +156,6 @@ public sealed partial class UpdateCheckService(
                 stateHolder.SetState(new UpdateState(UpdateStatus.Available, latestVersion, null, null, DateTimeOffset.UtcNow, null));
                 return;
             }
-
-            var assetName = GetAssetName(latestVersion);
-            var downloadUrl = DownloadUrl(options.Update, latestVersion, assetName);
 
             var available = new UpdateState(
                 UpdateStatus.Available,
@@ -239,6 +252,12 @@ public sealed partial class UpdateCheckService(
             ? $"{feed.TrimEnd('/')}/download/v{version}/{assetName}"
             : $"https://github.com/{update.GitHubRepo}/releases/download/v{version}/{assetName}";
 
+    /// <summary>Where a dev build's archive is: the rolling <c>dev</c> release, whatever version it holds.</summary>
+    internal static string DevDownloadUrl(UpdateOptions update, string assetName) =>
+        update.ReleasesBaseUrl is { Length: > 0 } feed
+            ? $"{feed.TrimEnd('/')}/download/dev/{assetName}"
+            : $"https://github.com/{update.GitHubRepo}/releases/download/dev/{assetName}";
+
     internal static string GetAssetName(string version)
     {
         var rid = GetRuntimeIdentifier();
@@ -306,9 +325,58 @@ internal sealed record GitHubReleaseDto(
     [property: JsonPropertyName("body")] string? Body,
     [property: JsonPropertyName("published_at")] string? PublishedAt = null,
     [property: JsonPropertyName("draft")] bool Draft = false,
-    [property: JsonPropertyName("prerelease")] bool Prerelease = false);
+    [property: JsonPropertyName("prerelease")] bool Prerelease = false,
+    [property: JsonPropertyName("assets")] List<GitHubAssetDto>? Assets = null);
+
+internal sealed record GitHubAssetDto([property: JsonPropertyName("name")] string Name);
+
+/// <summary>
+/// Reads the rolling <c>dev</c> release's archives, <c>fleet-v&lt;version&gt;-&lt;rid&gt;.&lt;ext&gt;</c>. While a build runs the
+/// release can hold two versions for a platform (the new one is uploaded before the old one goes), so the highest wins,
+/// and each platform reads its own file: another platform may be on a different version.
+/// </summary>
+internal static class DevBuilds
+{
+    private static readonly string[] Rids = ["linux-x64", "osx-arm64", "osx-x64", "win-x64", "win-arm64"];
+
+    internal readonly record struct Archive(string Version, string AssetName);
+
+    /// <summary>The newest archive for <paramref name="rid"/>, or null when the release has none.</summary>
+    public static Archive? NewestFor(GitHubReleaseDto release, string rid) =>
+        Archives(release).Where(a => a.Rid == rid).OrderBy(a => a, VersionOrder).Select(a => (Archive?)new Archive(a.Version, a.Name)).LastOrDefault();
+
+    /// <summary>The newest version any platform has published; the release's body describes it.</summary>
+    public static string? NewestVersion(GitHubReleaseDto release) =>
+        Archives(release).OrderBy(a => a, VersionOrder).Select(a => a.Version).LastOrDefault();
+
+    private static readonly IComparer<(string Name, string Version, string Rid)> VersionOrder =
+        Comparer<(string Name, string Version, string Rid)>.Create((a, b) =>
+            UpdateCheckService.IsNewerVersion(a.Version, b.Version) ? 1
+            : UpdateCheckService.IsNewerVersion(b.Version, a.Version) ? -1 : 0);
+
+    private static IEnumerable<(string Name, string Version, string Rid)> Archives(GitHubReleaseDto release)
+    {
+        foreach (var asset in release.Assets ?? [])
+        {
+            var name = asset.Name;
+            if (!name.StartsWith("fleet-v", StringComparison.Ordinal) || !(name.EndsWith(".tar.gz", StringComparison.Ordinal) || name.EndsWith(".zip", StringComparison.Ordinal)))
+                continue;
+            foreach (var rid in Rids)
+            {
+                var marker = $"-{rid}.";
+                var at = name.LastIndexOf(marker, StringComparison.Ordinal);
+                if (at > "fleet-v".Length)
+                {
+                    yield return (name, name["fleet-v".Length..at], rid);
+                    break;
+                }
+            }
+        }
+    }
+}
 
 [JsonSerializable(typeof(GitHubReleaseDto))]
+[JsonSerializable(typeof(GitHubAssetDto))]
 [JsonSerializable(typeof(List<GitHubReleaseDto>))]
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 internal sealed partial class GitHubReleaseJsonContext : JsonSerializerContext

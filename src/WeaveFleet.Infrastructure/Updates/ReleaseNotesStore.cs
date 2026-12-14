@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
 using WeaveFleet.Application.Configuration;
+using WeaveFleet.Application.Updates;
 
 namespace WeaveFleet.Infrastructure.Updates;
 
@@ -9,7 +10,8 @@ namespace WeaveFleet.Infrastructure.Updates;
 public sealed record ReleaseNote(string Version, string? PublishedAt, string Body, string Url);
 
 /// <summary>The releases Fleet knows about, newest first, and when they were fetched.</summary>
-public sealed record ReleaseNotes(IReadOnlyList<ReleaseNote> Releases, DateTimeOffset? FetchedAt, string? Error);
+/// <param name="Dev">The rolling <c>dev</c> release's newest build, kept while this Fleet is on the Dev channel.</param>
+public sealed record ReleaseNotes(IReadOnlyList<ReleaseNote> Releases, DateTimeOffset? FetchedAt, string? Error, ReleaseNote? Dev = null);
 
 /// <summary>
 /// Keeps the notes of Fleet's recent releases in the data folder, so What's new reads them without asking GitHub
@@ -20,7 +22,8 @@ public sealed partial class ReleaseNotesStore(
     IHttpClientFactory httpClientFactory,
     FleetOptions options,
     ILogger<ReleaseNotesStore> logger,
-    TimeProvider? timeProvider = null) : IDisposable
+    TimeProvider? timeProvider = null,
+    UpdateRuleStore? rules = null) : IDisposable
 {
     /// <summary>How many releases Fleet keeps: two to three weeks of releases at the usual pace.</summary>
     public const int ReleaseCount = 20;
@@ -35,6 +38,14 @@ public sealed partial class ReleaseNotesStore(
     public string ReleasesUrl => options.Update.ReleasesBaseUrl is { Length: > 0 } feed
         ? $"{feed.TrimEnd('/')}/releases"
         : $"https://api.github.com/repos/{options.Update.GitHubRepo}/releases?per_page={ReleaseCount}";
+
+    /// <summary>The GitHub API address of the rolling <c>dev</c> release, read on the Dev channel.</summary>
+    public string DevReleaseUrl => options.Update.ReleasesBaseUrl is { Length: > 0 } feed
+        ? $"{feed.TrimEnd('/')}/releases/tags/dev"
+        : $"https://api.github.com/repos/{options.Update.GitHubRepo}/releases/tags/dev";
+
+    /// <summary>Whether this Fleet follows the Dev channel.</summary>
+    public bool OnDevChannel => UpdateChannels.Effective(rules?.Channel, options.Update.Channel) == UpdateChannels.Dev;
 
     /// <summary>The saved notes, fetched first when there are none or they're older than the update check's interval.</summary>
     public async Task<ReleaseNotes> GetAsync(CancellationToken ct)
@@ -60,9 +71,9 @@ public sealed partial class ReleaseNotesStore(
     }
 
     /// <summary>Saves the releases GitHub listed (the update check calls this with what it fetched).</summary>
-    internal async Task SaveAsync(IReadOnlyList<GitHubReleaseDto> releases, CancellationToken ct)
+    internal async Task SaveAsync(IReadOnlyList<GitHubReleaseDto> releases, CancellationToken ct, GitHubReleaseDto? dev = null)
     {
-        var notes = new ReleaseNotes(FromGitHub(releases), _time.GetUtcNow(), Error: null);
+        var notes = new ReleaseNotes(FromGitHub(releases), _time.GetUtcNow(), Error: null, DevNote(dev));
         _cached = notes;
         try
         {
@@ -88,6 +99,33 @@ public sealed partial class ReleaseNotesStore(
             .Take(ReleaseCount)
             .ToList();
 
+    /// <summary>The dev build as a release note: its newest version on any platform, its body (the PR list) and page.</summary>
+    internal static ReleaseNote? DevNote(GitHubReleaseDto? dev)
+    {
+        if (dev is null || dev.Draft)
+            return null;
+        var version = DevBuilds.NewestVersion(dev);
+        return version is null ? null : new ReleaseNote(version, dev.PublishedAt, dev.Body ?? string.Empty, dev.HtmlUrl);
+    }
+
+    /// <summary>Reads the rolling <c>dev</c> release; null when there is none or GitHub doesn't answer.</summary>
+    internal async Task<GitHubReleaseDto?> ReadDevReleaseAsync(HttpClient client, CancellationToken ct)
+    {
+        try
+        {
+            using var response = await client.GetAsync(DevReleaseUrl, ct).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode)
+                return null;
+            var json = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+            return JsonSerializer.Deserialize(json, GitHubReleaseJsonContext.Default.GitHubReleaseDto);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or JsonException or TaskCanceledException && !ct.IsCancellationRequested)
+        {
+            LogFetchException(ex);
+            return null;
+        }
+    }
+
     private async Task<ReleaseNotes> FetchAsync(ReleaseNotes current, CancellationToken ct)
     {
         try
@@ -102,7 +140,8 @@ public sealed partial class ReleaseNotesStore(
 
             var json = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
             var releases = JsonSerializer.Deserialize(json, GitHubReleaseJsonContext.Default.ListGitHubReleaseDto) ?? [];
-            await SaveAsync(releases, ct).ConfigureAwait(false);
+            var dev = OnDevChannel ? await ReadDevReleaseAsync(client, ct).ConfigureAwait(false) : null;
+            await SaveAsync(releases, ct, dev).ConfigureAwait(false);
             return _cached!;
         }
         catch (Exception ex) when (ex is HttpRequestException or JsonException or TaskCanceledException && !ct.IsCancellationRequested)
@@ -115,6 +154,9 @@ public sealed partial class ReleaseNotesStore(
     private bool IsStale(ReleaseNotes notes)
     {
         if (notes.FetchedAt is not { } fetchedAt || notes.Releases.Count == 0)
+            return true;
+        // Just switched to Dev: look for the dev build, but not on every request when there is none.
+        if (OnDevChannel && notes.Dev is null && _time.GetUtcNow() - fetchedAt > TimeSpan.FromMinutes(5))
             return true;
         var hours = options.Update.CheckIntervalHours > 0 ? options.Update.CheckIntervalHours : 4;
         return _time.GetUtcNow() - fetchedAt > TimeSpan.FromHours(hours);

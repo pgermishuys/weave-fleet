@@ -198,6 +198,43 @@ public sealed class UpdateApplyEndpointTests : IClassFixture<UpdateApplyEndpoint
     }
 
     [Fact]
+    public async Task The_owner_sets_the_channel_and_the_status_the_machine_and_the_desktop_app_report_it()
+    {
+        await using var factory = Fleet();
+        using var owner = Client(factory, OwnerToken(factory));
+
+        var before = (await owner.GetFromJsonAsync<JsonElement>("/api/machine")).GetProperty("update");
+        before.GetProperty("channel").GetString().ShouldBe("stable");
+        before.GetProperty("channelSource").GetString().ShouldBe("default");
+
+        (await owner.PutAsJsonAsync("/api/update/channel", new { channel = "dev" })).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        var after = (await owner.GetFromJsonAsync<JsonElement>("/api/machine")).GetProperty("update");
+        after.GetProperty("channel").GetString().ShouldBe("dev");
+        after.GetProperty("channelSource").GetString().ShouldBe("set");
+        (await owner.GetFromJsonAsync<JsonElement>("/api/update/status")).GetProperty("channel").GetString().ShouldBe("dev");
+        (await owner.GetFromJsonAsync<JsonElement>("/api/desktop/status")).GetProperty("updateChannel").GetString().ShouldBe("dev");
+
+        (await owner.PutAsJsonAsync("/api/update/channel", new { channel = "nightly" })).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await owner.PutAsJsonAsync("/api/update/channel", new { channel = (string?)null })).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await owner.GetFromJsonAsync<JsonElement>("/api/update/status")).GetProperty("channel").GetString().ShouldBe("dev");
+    }
+
+    [Fact]
+    public async Task An_agent_and_a_paired_phone_cannot_change_the_channel()
+    {
+        var factory = _refusals.Factory;
+        using var agent = factory.CreateClient();
+        var (_, deviceToken) = await factory.Services.GetRequiredService<DeviceTokenService>().IssueAsync("Pixel", "android");
+        using var phone = Client(factory, deviceToken);
+
+        (await agent.PutAsJsonAsync($"/agent/{BridgeToken}/api/update/channel", new { channel = "dev" })).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await phone.PutAsJsonAsync("/api/update/channel", new { channel = "dev" })).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+
+        using var owner = Client(factory, OwnerToken(factory));
+        (await owner.GetFromJsonAsync<JsonElement>("/api/machine")).GetProperty("update").GetProperty("channelSource").GetString().ShouldBe("default");
+    }
+
+    [Fact]
     public async Task An_agent_and_a_paired_phone_cannot_change_the_rule()
     {
         var factory = _refusals.Factory;

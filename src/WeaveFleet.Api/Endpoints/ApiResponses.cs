@@ -31,7 +31,8 @@ public sealed record UpdateStatusResponse(
     long? DownloadBytesTotal = null,
     bool CanRestart = false,
     string? RestartUnavailableReason = null,
-    WeaveFleet.Infrastructure.Updates.UpdateFailure? RolledBack = null);
+    WeaveFleet.Infrastructure.Updates.UpdateFailure? RolledBack = null,
+    string Channel = "stable");
 
 /// <summary>This Fleet agreed to restart into <paramref name="To"/>.</summary>
 public sealed record RestartingResponse(string? To);
@@ -50,7 +51,8 @@ public sealed record ReleaseNoteResponse(string Version, string? PublishedAt, st
 // ── Desktop ─────────────────────────────────────────────────────────────────
 
 /// <summary>What the desktop app needs to know before it closes: how many of your sessions are working.</summary>
-public sealed record DesktopStatusResponse(int WorkingSessions);
+/// <param name="UpdateChannel"><c>stable</c> or <c>dev</c>: which releases the desktop app follows for itself.</param>
+public sealed record DesktopStatusResponse(int WorkingSessions, string UpdateChannel = "stable");
 
 // ── Repositories ────────────────────────────────────────────────────────────
 

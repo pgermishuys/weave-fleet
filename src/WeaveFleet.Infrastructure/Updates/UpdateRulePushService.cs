@@ -33,6 +33,9 @@ public sealed partial class UpdateRulePushService(
     /// <summary>A JSON object: machine id (<c>home</c> for this one) to its own rule.</summary>
     public const string OverridesKey = "FleetUpdateRules";
 
+    /// <summary>A JSON object: machine id (<c>home</c> for this one) to the channel it follows, <c>stable</c> or <c>dev</c>. A machine with no entry keeps what it has.</summary>
+    public const string ChannelsKey = "FleetUpdateChannels";
+
     public const string HomeKey = "home";
 
     public static readonly TimeSpan Every = TimeSpan.FromSeconds(30);
@@ -76,7 +79,7 @@ public sealed partial class UpdateRulePushService(
         await _once.WaitAsync(ct);
         try
         {
-            var (chosenDefault, overrides) = await ReadSettingsAsync();
+            var (chosenDefault, overrides, channels) = await ReadSettingsAsync();
 
             var pushed = 0;
             var own = Effective(overrides.GetValueOrDefault(HomeKey), chosenDefault, options.ServeUi);
@@ -84,6 +87,13 @@ public sealed partial class UpdateRulePushService(
             if ((rules.Rule ?? UpdateRules.Ask) != own)
             {
                 rules.SetRule(own);
+                pushed++;
+            }
+
+            if (channels.GetValueOrDefault(HomeKey) is { } ownChannel && UpdateChannels.IsKnown(ownChannel)
+                && UpdateChannels.Effective(rules.Channel, options.Update.Channel) != ownChannel)
+            {
+                rules.SetChannel(ownChannel);
                 pushed++;
             }
 
@@ -97,11 +107,18 @@ public sealed partial class UpdateRulePushService(
                     continue;
 
                 var wanted = Effective(overrides.GetValueOrDefault(machine.Id), chosenDefault, info.WebApp);
-                if (info.Rule == wanted)
-                    continue;
-                if (await nodes.PushRuleAsync(machine, wanted, ct))
+                if (info.Rule != wanted && await nodes.PushRuleAsync(machine, wanted, ct))
                 {
                     LogPushed(machine.Name, wanted);
+                    pushed++;
+                }
+
+                // A Fleet too old to report a channel is on stable.
+                if (channels.GetValueOrDefault(machine.Id) is { } channel && UpdateChannels.IsKnown(channel)
+                    && (info.Channel ?? UpdateChannels.Stable) != channel
+                    && await nodes.PushChannelAsync(machine, channel, ct))
+                {
+                    LogChannelPushed(machine.Name, channel);
                     pushed++;
                 }
             }
@@ -119,17 +136,21 @@ public sealed partial class UpdateRulePushService(
         }
     }
 
-    private async Task<(string? Default, Dictionary<string, string> Overrides)> ReadSettingsAsync()
+    private async Task<(string? Default, Dictionary<string, string> Overrides, Dictionary<string, string> Channels)> ReadSettingsAsync()
     {
         using var background = BackgroundUserContext.BeginScope("local-user");
         using var scope = scopes.CreateScope();
         var preferences = await scope.ServiceProvider.GetRequiredService<IUserPreferenceRepository>().GetAllAsync();
-        var overrides = new Dictionary<string, string>();
-        if (preferences.TryGetValue(OverridesKey, out var json))
+        return (preferences.GetValueOrDefault(DefaultKey), ReadMap(preferences, OverridesKey), ReadMap(preferences, ChannelsKey));
+    }
+
+    private static Dictionary<string, string> ReadMap(IReadOnlyDictionary<string, string> preferences, string key)
+    {
+        if (preferences.TryGetValue(key, out var json))
         {
             try
             {
-                overrides = JsonSerializer.Deserialize(json, InfrastructureJsonContext.Default.DictionaryStringString) ?? overrides;
+                return JsonSerializer.Deserialize(json, InfrastructureJsonContext.Default.DictionaryStringString) ?? [];
             }
             catch (JsonException)
             {
@@ -137,11 +158,14 @@ public sealed partial class UpdateRulePushService(
             }
         }
 
-        return (preferences.GetValueOrDefault(DefaultKey), overrides);
+        return [];
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Gave {Machine} the rule {Rule} for its updates.")]
     private partial void LogPushed(string machine, string rule);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Put {Machine} on the {Channel} update channel.")]
+    private partial void LogChannelPushed(string machine, string channel);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Couldn't give the machines their update rules.")]
     private partial void LogSyncFailed(Exception ex);

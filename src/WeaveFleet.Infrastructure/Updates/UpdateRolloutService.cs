@@ -18,7 +18,9 @@ public sealed record NodeUpdateInfo(
     string? Rule = null,
     bool WebApp = true,
     // Sessions stopped on a question or a permission ask: still in a turn, so a restart waits for them too.
-    int NeedsYou = 0)
+    int NeedsYou = 0,
+    // The channel it follows; null from a Fleet too old to say (it is on stable).
+    string? Channel = null)
 {
     /// <summary>Sessions a restart would cut off.</summary>
     public int Busy => Working + NeedsYou;
@@ -38,6 +40,9 @@ public interface IUpdateNodes
 
     /// <summary>Gives the machine the rule it follows (PUT /api/update/rule); false when it didn't take it.</summary>
     Task<bool> PushRuleAsync(RemoteMachine machine, string rule, CancellationToken ct);
+
+    /// <summary>Gives the machine the channel it follows (PUT /api/update/channel); false when it didn't take it.</summary>
+    Task<bool> PushChannelAsync(RemoteMachine machine, string channel, CancellationToken ct);
 }
 
 /// <summary>One machine's part of a rollout. <c>State</c> is <c>pending</c>, <c>checking</c>, <c>waiting</c>, <c>restarting</c>, <c>done</c>, <c>rolled-back</c>, <c>no-return</c> or <c>skipped</c>.</summary>

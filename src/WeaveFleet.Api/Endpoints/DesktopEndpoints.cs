@@ -1,4 +1,6 @@
+using WeaveFleet.Application.Configuration;
 using WeaveFleet.Application.Sessions;
+using WeaveFleet.Application.Updates;
 using WeaveFleet.Application.Users;
 
 namespace WeaveFleet.Api.Endpoints;
@@ -11,8 +13,10 @@ public static class DesktopEndpoints
     {
         // GET /api/desktop/status — the app asks before closing its window: with sessions working, a Fleet the
         // app started keeps running in the tray instead of stopping them.
-        app.MapGet("/api/desktop/status", (SessionActivityTracker activityTracker, IUserContext userContext) =>
-            Results.Ok(new DesktopStatusResponse(CountWorking(activityTracker.GetAll().Values, userContext.UserId))))
+        app.MapGet("/api/desktop/status", (SessionActivityTracker activityTracker, IUserContext userContext, UpdateRuleStore rules, FleetOptions options) =>
+            Results.Ok(new DesktopStatusResponse(
+                CountWorking(activityTracker.GetAll().Values, userContext.UserId),
+                UpdateChannels.Effective(rules.Channel, options.Update.Channel))))
             .WithTags("Desktop")
             .WithName("GetDesktopStatus");
 

@@ -18,6 +18,20 @@ public static class UpdateRules
     public static bool IsKnown(string? rule) => rule is Ask or Idle or Overnight;
 }
 
+/// <summary>Which releases a Fleet follows: the tagged ones, or a build of every change merged to main.</summary>
+public static class UpdateChannels
+{
+    public const string Stable = "stable";
+
+    public const string Dev = "dev";
+
+    public static bool IsKnown(string? channel) => channel is Stable or Dev;
+
+    /// <summary>The channel a machine follows: the one someone set, else the configured one, else stable.</summary>
+    public static string Effective(string? set, string? configured)
+        => IsKnown(set) ? set! : IsKnown(configured) ? configured! : Stable;
+}
+
 /// <summary>The update this Fleet last restarted into, and what started the restart: <c>idle</c>, <c>overnight</c>, <c>manual</c> or <c>rollout</c>.</summary>
 public sealed record LastUpdate(
     [property: JsonPropertyName("from")] string From,
@@ -42,6 +56,11 @@ public sealed class UpdateRuleStore(string filePath)
 
     /// <summary>The update this Fleet last restarted into; kept until the next one.</summary>
     public LastUpdate? Last => Read().Last;
+
+    /// <summary>The channel someone set, or null for the configured one (<c>Fleet:Update:Channel</c>, stable unless changed).</summary>
+    public string? Channel => Read().Channel;
+
+    public void SetChannel(string? channel) => Change(state => state with { Channel = channel });
 
     public void SetRule(string? rule) => Change(state => state with { Rule = rule });
 
@@ -87,7 +106,7 @@ public sealed class UpdateRuleStore(string filePath)
         }
     }
 
-    internal sealed record State(string? Rule = null, LastUpdate? Pending = null, LastUpdate? Last = null);
+    internal sealed record State(string? Rule = null, LastUpdate? Pending = null, LastUpdate? Last = null, string? Channel = null);
 }
 
 [JsonSerializable(typeof(UpdateRuleStore.State))]

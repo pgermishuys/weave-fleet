@@ -350,6 +350,7 @@ internal sealed record ErrorResponse(string Error);
 [JsonSerializable(typeof(WeaveFleet.Infrastructure.Updates.RolloutRun))]
 [JsonSerializable(typeof(RolloutRequest))]
 [JsonSerializable(typeof(SetUpdateRuleRequest))]
+[JsonSerializable(typeof(SetUpdateChannelRequest))]
 [JsonSerializable(typeof(RestartingResponse))]
 [JsonSerializable(typeof(UpdateMachineRequest))]
 [JsonSerializable(typeof(MachineAccessResponse))]
