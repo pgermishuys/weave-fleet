@@ -1843,6 +1843,15 @@
    ]
   },
   {
+   "id": "mod-kind-frame-theme",
+   "group": "Mod canvas kinds",
+   "what": "a mod's frame takes Fleet's theme: its text reads at 4.5:1 on its background in dark and light, and follows a theme switch while the tab is open",
+   "setups": ["D","N","Br"],
+   "checks": [
+    {"suite":"e2e","file":"tests/WeaveFleet.E2E/Tests/CanvasModKindTests.cs","name":"WeaveFleet.E2E.Tests.CanvasModKindTests.a_mods_kind_is_opened_filled_acted_on_after_an_ask_and_kept_when_the_mod_is_off"}
+   ]
+  },
+  {
    "id": "mod-kind-pane",
    "group": "Mod canvas kinds",
    "what": "a mod's kind with view pane is drawn by the mod's Pane hook with the canvas's state, and again when it changes",
