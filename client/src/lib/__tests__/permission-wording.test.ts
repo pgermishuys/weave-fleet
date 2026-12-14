@@ -51,6 +51,17 @@ function preview(value: PermissionAsk) {
   return askPreview(entry);
 }
 
+describe("a canvas action's ask", () => {
+  const act = ask("other", "fleet_canvas_act", { title: "Quarantine · Checkout suite", always: [] });
+
+  it("says which action on which canvas 'Don't ask again' saves, like the Allowed list", () => {
+    expect(dontAskAgainWording(act)).toEqual({ lead: "Don't ask again to quarantine on Checkout suite", code: null });
+    expect(card(act).always.lead).toBe("Don't ask again to quarantine on Checkout suite");
+    // The saved rule's wording in the Allowed list names the same action and kind.
+    expect(allowedRuleWording({ kind: "other", tool: "fleet_canvas_act", patterns: ["tests:c1:quarantine"] })).toMatchObject({ code: "quarantine" });
+  });
+});
+
 describe("permission wording today", () => {
   it("the desktop card's heading and 'Don't ask again' line, per kind", () => {
     expect(CASES.map(({ kind, tool }) => card(ask(kind, tool)))).toEqual([
