@@ -1789,6 +1789,17 @@
    ]
   },
   {
+   "id": "canvas-act-ask-always",
+   "group": "Declared actions",
+   "what": "Always on a canvas action's ask is a rule in the session's Allowed list (saved in Fleet's database), worded with the action and the canvas kind, and removing it asks again",
+   "setups": ["D","N","Br"],
+   "checks": [
+    {"suite":"e2e","file":"tests/WeaveFleet.E2E/Tests/CanvasActionAskTests.cs","name":"WeaveFleet.E2E.Tests.CanvasActionAskTests.canvas_act_Always_is_listed_in_the_composers_Allowed_list_and_can_be_undone"},
+    {"suite":"dotnet","file":"tests/WeaveFleet.Application.Tests/Canvases/CanvasActionTests.cs","name":"WeaveFleet.Application.Tests.Canvases.CanvasActionTests.A_call_made_again_while_the_ask_waits_finds_the_same_ask_and_Always_stops_the_asking"},
+    {"suite":"client","file":"client/src/lib/__tests__/permission-wording.test.ts","name":"The Allowed list row for a canvas action > names the action and the canvas kind, not the tool"}
+   ]
+  },
+  {
    "id": "canvas-act-off",
    "group": "Declared actions",
    "what": "Labs \u2192 Canvas kinds off: the agent has no fleet_canvas_act, the user's strip still works",
