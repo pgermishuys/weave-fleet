@@ -40,6 +40,17 @@ const question: InboxAsk = {
 };
 
 describe("mission control tiles", () => {
+  it("keeps a session whose turn ended but whose helpers run, however long it's been quiet", () => {
+    const quiet = session("monitor", { sessionStatus: "idle", activityStatus: "idle", updated: minutesAgo(60 * 50), runningWorkCount: 2 });
+    const tiles = buildTiles([machine("home", "atlas", [quiet, session("busy")])], NOW);
+    const tile = tiles.find((entry) => entry.sessionId === "monitor");
+    expect(tile?.state).toBe("helpers");
+    expect(tile?.now).toBe("Helpers running in the background");
+    expect(tiles.find((entry) => entry.sessionId === "busy")?.state).toBe("working");
+    expect(summarize(tiles).running).toBe(2);
+    expect(groupTiles(tiles, "state").map((group) => group.label)).toEqual(["Working", "Helpers running"]);
+  });
+
   it("leaves out a session archived a moment ago", () => {
     const machines = [machine("home", "atlas", [session("a"), session("b")])];
     expect(buildTiles(machines, NOW, undefined, new Set(["a"])).map((t) => t.sessionId)).toEqual(["b"]);

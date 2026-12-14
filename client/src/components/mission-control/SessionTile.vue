@@ -6,6 +6,7 @@ defineProps<{ tile: Tile; selected: boolean }>();
 const DOT: Record<Tile["state"], string> = {
   "needs-you": "bg-accent",
   working: "bg-running",
+  helpers: "border border-running bg-transparent",
   idle: "bg-idle",
   error: "bg-error",
 };
