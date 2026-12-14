@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { shallowRef } from "vue";
 import { useSessionsStore } from "@/stores/sessions";
 import { useCanvasesStore } from "@/stores/canvases";
+import { useSidebarStore } from "@/stores/sidebar";
 import { SessionDiffsContextKey } from "@/composables/use-session-diffs-context";
 import Composer from "@/components/session/Composer.vue";
 import type { SessionListItem } from "@/api/client";
@@ -1860,6 +1861,8 @@ describe("Composer slim pill", () => {
   });
 
   it("draws the Changes chip with the summed line counts, and opens Changes on click", async () => {
+    // The right panel starts closed: the chip has to show it, not only pick its tab.
+    useSidebarStore().setRightPanelCollapsed(true);
     const diffs = shallowRef([
       { file: "a.ts", status: "modified", additions: 30, deletions: 1 },
       { file: "b.ts", status: "added", additions: 8, deletions: 1 },
@@ -1885,5 +1888,6 @@ describe("Composer slim pill", () => {
     await chip.trigger("click");
     expect(canvases.sessionCanvases("session-1").activeId).toBe("changes");
     expect(canvases.sessionCanvases("session-1").review).toBe(true);
+    expect(useSidebarStore().rightPanelCollapsed).toBe(false);
   });
 });
