@@ -1,0 +1,186 @@
+{
+  "name": "flaky-tests",
+  "version": "0.1.0",
+  "description": "A list of flaky tests the agent fills in, and an action that quarantines one after you say yes",
+  "hooks": "./mod.ts",
+  "canvases": [
+    {
+      "id": "board",
+      "title": "Flaky tests",
+      "icon": "bug",
+      "description": "A list of the tests that fail now and then, with how often each failed. Open one when you find tests that pass and fail without a change to the code, and add each to tests with its failure count. The user can read it and ask you to quarantine one: call the quarantine action, which asks them first, to mark a test as quarantined so CI skips it.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          }
+        },
+        "additionalProperties": false
+      },
+      "key": "/name",
+      "state": {
+        "schema": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "tests": {
+              "type": "array",
+              "maxItems": 200,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "failures": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "quarantined": {
+                    "type": "boolean",
+                    "default": false
+                  }
+                },
+                "required": [
+                  "name",
+                  "failures",
+                  "quarantined"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "tests"
+          ],
+          "additionalProperties": false
+        },
+        "initial": {
+          "tests": []
+        },
+        "maxBytes": 65536
+      },
+      "actions": [
+        {
+          "name": "quarantine",
+          "title": "Quarantine a test",
+          "description": "Marks one test of the list as quarantined, so CI skips it. Input: { \"test\": the test's name }.",
+          "icon": "ban",
+          "asks": true,
+          "input": {
+            "type": "object",
+            "properties": {
+              "test": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "test"
+            ]
+          }
+        }
+      ],
+      "view": {
+        "frame": "./board.html"
+      }
+    },
+    {
+      "id": "list",
+      "title": "Flaky list",
+      "icon": "bug",
+      "description": "A list of the tests that fail now and then, with how often each failed. Open one when you find tests that pass and fail without a change to the code, and add each to tests with its failure count. The user can read it and ask you to quarantine one: call the quarantine action, which asks them first, to mark a test as quarantined so CI skips it.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          }
+        },
+        "additionalProperties": false
+      },
+      "key": "/name",
+      "state": {
+        "schema": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "tests": {
+              "type": "array",
+              "maxItems": 200,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "failures": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "quarantined": {
+                    "type": "boolean",
+                    "default": false
+                  }
+                },
+                "required": [
+                  "name",
+                  "failures",
+                  "quarantined"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "tests"
+          ],
+          "additionalProperties": false
+        },
+        "initial": {
+          "tests": []
+        },
+        "maxBytes": 65536
+      },
+      "actions": [
+        {
+          "name": "quarantine",
+          "title": "Quarantine a test",
+          "description": "Marks one test of the list as quarantined, so CI skips it. Input: { \"test\": the test's name }.",
+          "icon": "ban",
+          "asks": true,
+          "input": {
+            "type": "object",
+            "properties": {
+              "test": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "test"
+            ]
+          }
+        }
+      ],
+      "view": {
+        "pane": true
+      }
+    }
+  ]
+}

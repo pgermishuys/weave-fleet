@@ -62,7 +62,7 @@ describe("contributeDeclaredKinds", () => {
   it("adds a kind with a tab the server's snapshot fills in, and takes it away again", () => {
     expect(isServerCanvasKind("plan")).toBe(false);
 
-    contributeDeclaredKinds([{ id: "plan", title: "Plan", icon: "list-checks", description: "d" }]);
+    contributeDeclaredKinds([{ id: "plan", title: "Plan", icon: "list-checks", description: "d", view: "frame" }]);
 
     expect(isServerCanvasKind("plan")).toBe(true);
     expect(isDeclaredKind("plan")).toBe(true);

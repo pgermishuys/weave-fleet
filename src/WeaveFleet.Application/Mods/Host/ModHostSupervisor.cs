@@ -32,7 +32,8 @@ internal sealed record ModHostDependencies(
     TimeProvider Time,
     ILogger Logger,
     ModBranchLookup? FindBranch = null,
-    ModPromptQueuer? QueuePrompt = null);
+    ModPromptQueuer? QueuePrompt = null,
+    Action<string, IReadOnlyList<ModRoute>>? RoutesChanged = null);
 
 /// <summary>
 /// One user's mod host: keeps the process running while a mod of theirs should run, stops it when none should, and starts
@@ -372,7 +373,8 @@ internal sealed partial class ModHostSupervisor(string userId, ModHostDependenci
             lock (_sync)
             {
                 _loaded.Remove(mod.Id, out old);
-                _loaded[mod.Id] = new LoadedMod(new ModRoute(mod.Id, mod.Name, mod.SessionId, HooksOf(answer), PanesOf(answer)), staged);
+                _loaded[mod.Id] = new LoadedMod(
+                    new ModRoute(mod.Id, mod.Name, mod.SessionId, HooksOf(answer), PanesOf(answer), CanvasesOf(answer), staged ?? deps.Store.VersionFolder(userId, mod.Name, mod.Number!.Value)), staged);
                 Publish();
             }
             deps.Ui.Loaded(userId);
@@ -477,7 +479,12 @@ internal sealed partial class ModHostSupervisor(string userId, ModHostDependenci
         return dropped;
     }
 
-    private void Publish() => Volatile.Write(ref _routes, [.. _loaded.Values.Select(l => l.Route)]);
+    private void Publish()
+    {
+        var routes = _loaded.Values.Select(l => l.Route).ToList();
+        Volatile.Write(ref _routes, routes);
+        deps.RoutesChanged?.Invoke(userId, routes);
+    }
 
     private async Task InBackgroundAsync(Func<Task> work)
     {
@@ -730,6 +737,10 @@ internal sealed partial class ModHostSupervisor(string userId, ModHostDependenci
     /// <summary>The panes <c>mod.json</c> declares, from the check report in <c>load</c>'s answer (the host validated them).</summary>
     private static List<ModPaneSpec> PanesOf(JsonElement answer)
         => answer.ValueKind == JsonValueKind.Object && answer.TryGetProperty("check", out var check) ? [.. Items(check, "panes").Select(PaneOf).OfType<ModPaneSpec>()] : [];
+
+    /// <summary>The canvas kinds <c>mod.json</c> declares, as the check report carries them (the host checked their files).</summary>
+    private static List<JsonElement> CanvasesOf(JsonElement answer)
+        => answer.ValueKind == JsonValueKind.Object && answer.TryGetProperty("check", out var check) ? [.. Items(check, "canvases").Select(c => c.Clone())] : [];
 
     private static ModPaneSpec? PaneOf(JsonElement pane)
         => Text(pane, "id") is { } id && Text(pane, "title") is { } title ? new ModPaneSpec(id, title, Text(pane, "icon")) : null;

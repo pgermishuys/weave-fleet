@@ -122,7 +122,10 @@ public static class CanvasText
         => $"{package.Id} v{package.Version} {Quote(package.Title)}\n{package.Description}\n"
            + $"key {package.Key} (opening the same key again returns the open canvas)\n"
            + $"input {package.Input.ToJsonString()}\n"
-           + $"state {package.StateSchema.ToJsonString()}";
+           + $"state {package.StateSchema.ToJsonString()}"
+           + (package.Actions is { Count: > 0 } actions
+               ? "\nactions (fleet_canvas_act): " + string.Join("; ", actions.Select(a => $"{a.Name}{(a.Asks ? " (asks the user first)" : "")}: {a.Description}"))
+               : "");
 
     /// <summary><c>4 files, 38 KB</c></summary>
     public static string PageSize(int files, long bytes)

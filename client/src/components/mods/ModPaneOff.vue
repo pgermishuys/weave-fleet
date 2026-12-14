@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { turnModOn } from "@/lib/mods/mod-off";
 
 /** What a pane says while its mod is turned off: the same switch as Settings → Skills & tools → Mods, then the mod draws it again. */
-const props = defineProps<{ sessionId: string; mod: string }>();
+const props = withDefaults(defineProps<{ sessionId: string; mod: string; what?: string }>(), { what: "pane" });
 
 const busy = ref(false);
 const failed = ref(false);
@@ -31,7 +31,7 @@ async function turnOn(): Promise<void> {
       {{ mod }} is off
     </h3>
     <p class="mod-pane-off__text">
-      This pane is drawn by the {{ mod }} mod. Turn it on to see it here.
+      This {{ what }} is drawn by the {{ mod }} mod. Turn it on to see it here.
     </p>
     <Button
       size="sm"

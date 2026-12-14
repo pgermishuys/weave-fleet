@@ -13,7 +13,7 @@ public sealed class HostModChecker(IModHost host, IUserContext user) : IModCheck
     {
         try
         {
-            return await host.CheckAsync(user.UserId, folder, ct).ConfigureAwait(false);
+            return ModCanvasCheck.Refine(await host.CheckAsync(user.UserId, folder, ct).ConfigureAwait(false));
         }
         catch (ModHostNotReadyException e)
         {

@@ -61,6 +61,9 @@ public sealed class CanvasActionService(ICanvasService canvases, CanvasKindRegis
         if (await canvases.GetAsync(sessionId, canvasId) is not { } canvas)
             return CanvasResult.Fail<FoundCanvasAction>(CanvasErrorKind.NotFound, $"No canvas {canvasId}. Call fleet_canvas_list to see the open canvases.");
 
+        if (registry.Find(canvas.Kind) is null && ModCanvasOwner.ModOf(canvas.Kind) is { } mod)
+            return CanvasResult.Fail<FoundCanvasAction>(CanvasErrorKind.Invalid, $"{CanvasText.CanvasName(canvas)} belongs to the {mod} mod, which is off. Its state is kept; the user can turn the mod on in Settings → Mods.");
+
         var available = await AvailableAsync(sessionId, canvas);
         if (string.IsNullOrWhiteSpace(name) || available.FirstOrDefault(action => action.Name == name) is not { } found)
         {

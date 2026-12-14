@@ -1,8 +1,9 @@
+import { onDomainEvent } from "@/composables/on-domain-event";
 import { onBeforeUnmount, toValue, watch, type MaybeRefOrGetter } from "vue";
 import { apiFetchOn } from "@/lib/api-client";
 import { useMachineTarget, type MachineTarget } from "@/lib/machine-target";
 import { isAppEvent, isCanvasEvent, type AppUpdated, type CanvasEvent } from "@/lib/domain-events";
-import { contributeDeclaredKinds, isDeclaredKind, isServerCanvasKind } from "@/lib/canvas-registry";
+import { contributeDeclaredKinds, contributeOffModKinds, isDeclaredKind, isServerCanvasKind } from "@/lib/canvas-registry";
 import { CANVAS_KINDS_PREFERENCE_KEY } from "@/lib/canvas-kinds";
 import { forgetDeclaredKinds, loadDeclaredKinds } from "@/lib/declared-canvas";
 import { usePreferencesStore } from "@/stores/preferences";
@@ -21,6 +22,8 @@ export async function fetchServerCanvases(machine: MachineTarget, sessionId: str
   const body: unknown = await response.json();
   if (!Array.isArray(body)) return [];
   // A kind this client doesn't show (a retired one from an older server) is left out, not turned into an empty tab.
+  // A mod's kind whose mod is off still has its canvas, with a note saying so.
+  contributeOffModKinds(body as ServerCanvasSnapshot[]);
   return (body as ServerCanvasSnapshot[]).filter((canvas) => isServerCanvasKind(canvas?.kind));
 }
 
@@ -117,7 +120,7 @@ export function useServerCanvases(sessionId: MaybeRefOrGetter<string | null | un
       const id = toValue(sessionId);
       if (on) {
         declaredOn = true;
-        contributeDeclaredKinds(await loadDeclaredKinds());
+        contributeDeclaredKinds(await loadDeclaredKinds(id ?? ""));
         if (id) void load(id);
         return;
       }
@@ -139,10 +142,33 @@ export function useServerCanvases(sessionId: MaybeRefOrGetter<string | null | un
     { immediate: true },
   );
 
+  // A mod was turned on or off, or changed: its kinds come and go, and the canvases load again to show or hide their tabs.
+  async function refreshKinds(id: string): Promise<void> {
+    if (!declaredOn) return;
+    forgetDeclaredKinds();
+    contributeDeclaredKinds(await loadDeclaredKinds(id));
+    await load(id);
+  }
+
+  // `mods.changed` says the switch moved; the host loads the mod a moment later and says so with a `mod.ui` that names nothing
+  // (the same one every open session redraws on), which is when the mod's kinds are really there.
+  const refresh = () => {
+    const id = toValue(sessionId);
+    if (id) void refreshKinds(id);
+  };
+  const stopModsChanged = [
+    onDomainEvent(machine, "sessions", "mods.changed", refresh),
+    onDomainEvent(machine, "sessions", "mod.ui", ({ payload }) => {
+      if (!payload.sessionId && !payload.site && !payload.mod) refresh();
+    }),
+  ];
+
   watch(
     () => toValue(sessionId) ?? "",
-    (id, _previous, onCleanup) => {
+    (id, previous, onCleanup) => {
       if (!id) return;
+      // A draft mod's kinds are the session's own: a different session may declare different ones.
+      if (declaredOn && previous !== undefined) void loadDeclaredKinds(id).then((kinds) => contributeDeclaredKinds(kinds));
 
       const unsubscribe = subscribeV2(
         `session:${id}`,
@@ -175,5 +201,8 @@ export function useServerCanvases(sessionId: MaybeRefOrGetter<string | null | un
     if (id) void load(id);
   });
 
-  onBeforeUnmount(stopReconnect);
+  onBeforeUnmount(() => {
+    stopReconnect();
+    for (const stop of stopModsChanged) stop();
+  });
 }

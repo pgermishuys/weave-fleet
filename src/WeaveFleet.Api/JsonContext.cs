@@ -186,6 +186,7 @@ internal sealed record ErrorResponse(string Error);
 [JsonSerializable(typeof(CanvasActRequest))]
 [JsonSerializable(typeof(CanvasActResponse))]
 [JsonSerializable(typeof(CanvasKindResponse))]
+[JsonSerializable(typeof(OpenCanvasRequest))]
 [JsonSerializable(typeof(List<CanvasKindResponse>))]
 [JsonSerializable(typeof(CanvasPatchRequest))]
 [JsonSerializable(typeof(CanvasConflictResponse))]

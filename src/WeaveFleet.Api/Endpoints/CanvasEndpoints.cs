@@ -37,6 +37,35 @@ public static class CanvasEndpoints
         .Produces(404)
         .WithName("GetSessionCanvases");
 
+        // POST /api/sessions/{id}/canvases — the user opens a canvas of a declared kind from the + menu (what fleet_canvas_open does for the agent)
+        group.MapPost("/{id}/canvases", async (
+            string id,
+            OpenCanvasRequest request,
+            SessionService sessionService,
+            ICanvasService canvasService,
+            CanvasKindsFeature kinds,
+            CancellationToken ct) =>
+        {
+            var session = await sessionService.GetSessionAsync(id);
+            if (session.IsFailure)
+                return session.Error.ToSessionApiResult();
+            if (!await kinds.IsEnabledAsync())
+                return Results.Conflict(new ErrorResponse(CanvasKindsFeature.TurnedOffMessage));
+
+            var input = request.Input is { ValueKind: not (System.Text.Json.JsonValueKind.Null or System.Text.Json.JsonValueKind.Undefined) } element
+                ? System.Text.Json.Nodes.JsonNode.Parse(element.GetRawText())
+                : new System.Text.Json.Nodes.JsonObject();
+            var opened = await canvasService.OpenDeclaredAsync(id, request.Kind, input, null, ct);
+            return opened.IsSuccess
+                ? Results.Ok(ToResponse(opened.Value.Canvas))
+                : Results.UnprocessableEntity(new ErrorResponse(opened.Error.Message));
+        })
+        .Produces<CanvasResponse>(200)
+        .Produces(404)
+        .Produces(409)
+        .Produces(422)
+        .WithName("OpenSessionCanvas");
+
         // DELETE /api/sessions/{id}/canvases/{canvasId} — close a canvas; the agent can open it again by title
         group.MapDelete("/{id}/canvases/{canvasId}", async (
             string id,
@@ -175,11 +204,14 @@ public static class CanvasEndpoints
         .WithName("ActOnSessionCanvas");
 
         // GET /api/canvas-kinds — the kinds packages declare. Empty while Labs → Canvas kinds is off.
-        app.MapGet("/api/canvas-kinds", async (CanvasKindsFeature kinds, CanvasKindRegistry registry) =>
+        // A mod's kinds (Mods on, mod loaded) are in it with the mod's name; ?sessionId= adds the kinds of that session's drafts.
+        app.MapGet("/api/canvas-kinds", async (CanvasKindsFeature kinds, CanvasKindRegistry registry, string? sessionId) =>
             Results.Ok(!await kinds.IsEnabledAsync()
                 ? []
-                : registry.Declared.Select(kind => new CanvasKindResponse(
-                    kind.Package.Id, kind.Package.Version, kind.Package.Title, kind.Package.Icon, kind.Package.Description)).ToList()))
+                : registry.DeclaredFor(sessionId).Select(kind => new CanvasKindResponse(
+                    kind.Package.Id, kind.Package.Version, kind.Package.Title, kind.Package.Icon, kind.Package.Description,
+                    kind.Package.Owner?.Mod, kind.Package.Frame is null ? "pane" : "frame", kind.Package.Owner?.DraftSessionId is not null,
+                    kind.Package.LocalId)).ToList()))
         .Produces<List<CanvasKindResponse>>(200)
         .WithName("GetCanvasKinds");
 

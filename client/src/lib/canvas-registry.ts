@@ -1,4 +1,4 @@
-import { defineAsyncComponent, type Component } from "vue";
+import { defineAsyncComponent, shallowRef, type Component } from "vue";
 import {
   File,
   FileCode,
@@ -18,6 +18,7 @@ import BrowserCanvas from "@/components/canvas/BrowserCanvas.vue";
 import DeclaredCanvas from "@/components/canvas/DeclaredCanvas.vue";
 import AgentsCanvas from "@/components/canvas/AgentsCanvas.vue";
 import ChangesCanvas from "@/components/canvas/ChangesCanvas.vue";
+import ModKindCanvas from "@/components/canvas/ModKindCanvas.vue";
 import ModPaneCanvas from "@/components/canvas/ModPaneCanvas.vue";
 import PageCanvas from "@/components/canvas/PageCanvas.vue";
 import FilesCanvas from "@/components/canvas/FilesCanvas.vue";
@@ -215,39 +216,89 @@ export function isCanvasClosable(canvas: CanvasInstance): boolean {
 const DECLARED_ICONS: Record<string, Component> = { "list-checks": ListChecks };
 
 const DECLARED_OWNER = "declared";
+const OFF_OWNER = "mod-kind-off";
+// Labs → Canvas kinds is on: the server declared kinds. Off, no canvas of a mod's kind shows, not even as "is off".
+let declaredKindsOn = false;
+
+/** The kinds mods declare, for the + menu: a person opens one from "From mods". Empty while Canvas kinds is off. */
+export const modCanvasKinds = shallowRef<readonly DeclaredKind[]>([]);
+
+/** Where a declared canvas's tab data comes from: the snapshot the server sends (`canvas.updated` says who made the version). */
+function declaredFromServer(kind: string, snapshot: ServerCanvasSnapshot): CanvasInstance {
+  const actor = (snapshot as { actor?: string }).actor;
+  return {
+    id: serverCanvasTabId(snapshot.canvasId),
+    kind,
+    declared: {
+      state: snapshot.state,
+      title: plainTerminalText(snapshot.title),
+      by: actor === "user" ? "you" : actor === "agent" ? "agent" : null,
+    },
+    server: { canvasId: snapshot.canvasId, kind, version: snapshot.version },
+  };
+}
 
 /**
  * One generic contribution for each kind the server declares: the tab is the package's frame, so a new package needs no client
  * code. Called with the kinds `GET /api/canvas-kinds` lists, which is none while Canvas kinds is off.
  */
 export function contributeDeclaredKinds(kinds: readonly DeclaredKind[]): void {
+  // A mod's kind that's gone (the mod was turned off) may still have a tab open: it becomes the "is off" stub in the same step,
+  // so the tab never meets a kind nobody registered.
+  const gone = modCanvasKinds.value.filter((old) => !kinds.some((kind) => kind.id === old.id));
+  declaredKindsOn = kinds.length > 0;
+  modCanvasKinds.value = kinds.filter((kind) => kind.mod);
   canvasTypes.removeByOwner(DECLARED_OWNER);
+  if (!declaredKindsOn) canvasTypes.removeByOwner(OFF_OWNER);
   canvasTypes.contribute(DECLARED_OWNER, kinds.map((kind) => ({
     kind: kind.id,
     label: kind.title,
-    icon: DECLARED_ICONS[kind.icon] ?? PanelsTopLeft,
-    component: DeclaredCanvas,
+    icon: DECLARED_ICONS[kind.icon] ?? (kind.mod ? Puzzle : PanelsTopLeft),
+    // A mod's kind keeps one component whether its mod is on or off, so its tab isn't torn down when the mod is turned off.
+    component: kind.mod ? ModKindCanvas : DeclaredCanvas,
+    order: 100,
+    props: (canvas, sessionId) => {
+      if (!canvas.declared || !canvas.server) return { sessionId };
+      const common = { sessionId, canvasId: canvas.server.canvasId, version: canvas.server.version, kind: canvas.kind, data: canvas.declared };
+      return kind.mod ? { ...common, mod: kind.mod } : common;
+    },
+    title: (canvas) => canvas.declared?.title ?? kind.title,
+    fromServer: (snapshot) => declaredFromServer(kind.id, snapshot),
+  } satisfies CanvasTypeDefinition)));
+  contributeOffModKinds(gone.map((old) => ({ kind: old.id })));
+}
+
+/**
+ * A canvas of a mod's kind whose mod is off (or removed): the server keeps its state, and its tab says "<mod> is off" with
+ * Turn on instead of vanishing. A kind that's declared again takes the stub's place.
+ */
+export function contributeOffModKinds(canvases: readonly { kind: string }[]): void {
+  if (!declaredKindsOn) return;
+  const off = canvases
+    .map((canvas) => canvas.kind)
+    .filter((kind, i, all) => ModKindId.modOf(kind) && !canvasTypes.get(kind) && all.indexOf(kind) === i);
+  if (off.length === 0) return;
+  canvasTypes.contribute(OFF_OWNER, off.map((kind) => ({
+    kind,
+    label: "Mod canvas",
+    icon: Puzzle,
+    component: ModKindCanvas,
     order: 100,
     props: (canvas, sessionId) =>
       canvas.declared && canvas.server
-        ? { sessionId, canvasId: canvas.server.canvasId, kind: canvas.kind, version: canvas.server.version, data: canvas.declared }
+        ? { sessionId, canvasId: canvas.server.canvasId, version: canvas.server.version, kind, data: canvas.declared, mod: ModKindId.modOf(kind)! }
         : { sessionId },
-    title: (canvas) => canvas.declared?.title ?? kind.title,
-    fromServer: (snapshot) => ({
-      id: serverCanvasTabId(snapshot.canvasId),
-      kind: kind.id,
-      declared: {
-        state: snapshot.state,
-        title: plainTerminalText(snapshot.title),
-        // `canvas.updated` says who made the version; a list loaded from the server doesn't.
-        by: (snapshot as { actor?: string }).actor === "user" ? "you" : (snapshot as { actor?: string }).actor === "agent" ? "agent" : null,
-      },
-      server: { canvasId: snapshot.canvasId, kind: kind.id, version: snapshot.version },
-    }),
+    title: (canvas) => canvas.declared?.title ?? "Mod canvas",
+    fromServer: (snapshot) => declaredFromServer(kind, snapshot),
   } satisfies CanvasTypeDefinition)));
 }
 
+/** A mod's kind ids are `mod:{mod}:{id}`. */
+export const ModKindId = {
+  modOf: (kind: string): string | null => /^mod:([^:]+):/.exec(kind)?.[1] ?? null,
+};
+
 /** Whether a kind is one a package declares. */
 export function isDeclaredKind(kind: string): boolean {
-  return canvasTypes.ownerOf(kind) === DECLARED_OWNER;
+  return canvasTypes.ownerOf(kind) === DECLARED_OWNER || canvasTypes.ownerOf(kind) === OFF_OWNER;
 }

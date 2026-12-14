@@ -55,6 +55,7 @@ test-chips/
 | `description` | Yes | One line, 200 characters at most. Settings → Mods and the review dialog show it. |
 | `hooks` | Yes | Path to the hooks module, relative to `mod.json`, inside the folder. `.js`, `.mjs`, `.ts` or `.mts`. |
 | `panes` | No | Panes the mod offers in the session's **+** menu: up to 8 of `{ "id", "title", "icon"? }`. `id` is letters, digits, `_` and `-`, 1 to 64, unique in the mod; `title` is 1 to 40 characters; `icon` is one of the [Icon](#elements) names. The check refuses anything else. See [Panes](#render-sites). |
+| `canvases` | No | Canvas kinds the mod declares: up to 8, each the shape of a shipped `canvas.json`. See [Canvas kinds](#canvas-kinds). |
 
 The hooks module is one ES module file that exports `register`. It may `import type` from `fleet-mods`; it may not
 import anything else (see [the static check](#the-static-check)). A mod can also ship `.html` pages (and their CSS,
@@ -102,6 +103,7 @@ export const register: Register = (on, options) => {
 | `ui.press` | A `Button` the mod drew is pressed | `sessionId`, `mod` (the name of the mod that drew it), `element` (the key), `surface` | `next(e)`, or `{ element }` to swallow the press |
 | `ui.input` | An `Input` changes (`kind: "change"`, at most 4 a second) or is submitted (`kind: "submit"`) | as `ui.press`, plus `kind`, `value` | `next({ ...e, value })`, or `{ element, value }` to swallow it |
 | `ui.select` | A `Select` changes | as `ui.press`, plus `value` | `next({ ...e, value })`, or `{ element, value }` to swallow it |
+| `canvas.act` | The user or the agent (`fleet_canvas_act`) called an action of a [canvas kind](#canvas-kinds) the mod declares; an action with `asks: true` fires only after the user said yes | `sessionId`, `canvasId`, `kind` (the id in `mod.json`), `action`, `input`, `state`, `version`, `actor` (`user` or `agent`) | `{ summary?, patch?, refused? }`, or `next(e)` for an action the hook doesn't do |
 
 Fleet sends `session.start` when a session is opened on any screen or starts a turn; the host runs each mod's hook at
 most once per loaded module per session, and runs it first if another event for that session arrives before it.
@@ -168,6 +170,48 @@ and `title`. The end of the chain is `{ decision: "ask" }`. What Fleet does with
 At the end of a `ui.press`/`ui.input`/`ui.select` chain, Fleet's own behaviour is the control's callback (`onPress`,
 `onSubmit`/`onInput`, `onSelect`) in the mod that drew it. Another mod's hook on the same event runs first, as in
 Claude Code.
+
+## Canvas kinds
+
+A mod can declare canvas kinds in `mod.json` (`canvases`). With Settings → Labs → Canvas kinds on (and Mods on), each kind of a
+loaded mod is in `fleet_canvas_kinds` and in the session's **+** menu under *From mods*, and the agent opens and fills it with
+`fleet_canvas_open` and `fleet_canvas_write`, the tools it uses for Plan. Off, no mod kind is anywhere.
+
+```json
+{
+  "name": "flaky-tests", "version": "0.1.0", "description": "…", "hooks": "./mod.ts",
+  "canvases": [{
+    "id": "board", "title": "Flaky tests", "icon": "bug",
+    "description": "What the agent reads: when to open it, what it holds.",
+    "input": { "type": "object", "properties": { "name": { "type": "string" } } },
+    "key": "/name",
+    "state": { "schema": { "type": "object" }, "initial": { "tests": [] }, "maxBytes": 65536 },
+    "actions": [{ "name": "quarantine", "title": "Quarantine a test", "description": "…", "icon": "ban", "asks": true }],
+    "view": { "frame": "./board.html" }
+  }]
+}
+```
+
+- **Shape.** The same as a shipped `canvas.json` (`id`, `title`, `icon`, `description`, `input`, `key`, `state` with `schema`,
+  `initial` and `maxBytes`, `actions`, `view`), read by the one reader Fleet uses for both. `id` is letters, digits, `_` and
+  `-`, unique in the mod. `key` names a canvas and can't change once it has a value, so the `initial` state leaves it out (the input fills it in). The static check refuses a bad declaration (`canvases[0].key must be a JSON Pointer…`), and Fleet's
+  reader adds its own errors to the report (code `canvas`), so Keep refuses too.
+- **Kind id.** Fleet names the kind `mod:<mod>:<id>` (`mod:flaky-tests:board`), so two mods may use the same id. The
+  agent uses that id; the mod's hooks see the plain `id` as `e.kind`.
+- **`view: { frame: "./board.html" }`** draws the mod's page in the same sandbox Plan uses (scripts, no Fleet origin), served from the
+  mod's folder at `/pages/kinds/<kind id>/` with Fleet's theme and the `fleetCanvas` SDK (`connect`, `onState`, `write`, `reply`,
+  `attention`) added. Files must be inside the mod's folder (a link out is refused), up to 5 MB each; `mod.json` is never served.
+- **`view: { pane: true }`** is drawn by the mod's `ui.render` hook for `Pane`, with `e.requestId` the canvas's id and
+  `e.props = { title, kind, canvasId, version, state }`. It is drawn again when the state changes or the mod redraws.
+- **Actions.** `actions` are listed to the agent by `fleet_canvas_kinds` and run through `fleet_canvas_act` as the
+  `canvas.act` event, to the declaring mod only. An action with `asks: true` puts an ask in the conversation first; the call
+  waits for the answer. A hook returns `{ summary, patch }`: `patch` is an RFC 6902 patch of the canvas's state, written
+  against the `version` the hook was given, as the caller (a canvas that moved on refuses it, and nothing is overwritten).
+  `{ refused: "…" }` refuses the action, and a chain that does nothing with it tells the caller no hook did. The user's own click
+  on an action isn't drawn anywhere yet; only the agent calls them.
+- **Off, removed, drafts.** When the mod is turned off or removed, its kinds leave the registry; its open canvases keep their state
+  and say "<mod> is off" with **Turn on**. A draft's kinds are offered only in the session that wrote it (a draft with the
+  name of a kept mod takes its kinds' place for everyone while it lasts). At 390 px wide the panel is a sheet and a frame kind shows in it, as Plan does; the native phone app (`mobile/`) shows no declared kinds yet, Plan's or a mod's.
 
 ## Render sites
 
@@ -283,6 +327,7 @@ The report (`CheckReport` in the types) lists:
 - `state:` every `$.state` key
 - `pages:` every `Page` path, each checked to exist inside the mod's folder
 - `panes:` the panes `mod.json` declares (`id`, `title`, `icon`), when it declares any
+- `canvases:` the canvas kinds `mod.json` declares, as written, when it declares any
 - the name, version, description, line count and sha256 of the module, and errors and warnings with line and column
 
 A module **doesn't load** when:

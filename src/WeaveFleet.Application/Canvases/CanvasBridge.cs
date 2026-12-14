@@ -118,9 +118,9 @@ public sealed class CanvasBridge(
 
     /// <summary><c>fleet_canvas_kinds</c>: each declared kind's description, input, key and state schema.</summary>
     public Task<CanvasResult<CanvasToolOutput>> KindsAsync(string? bridgeToken, string? harnessSessionId, CancellationToken ct = default)
-        => RunKindsAsync(bridgeToken, harnessSessionId, _ =>
+        => RunKindsAsync(bridgeToken, harnessSessionId, sessionId =>
         {
-            var declared = CanvasKindRegistry.Default.Declared;
+            var declared = CanvasKindRegistry.Default.DeclaredFor(sessionId);
             var text = string.Join("\n\n", declared.Select(kind => CanvasText.RenderKind(kind.Package)));
             return Task.FromResult(CanvasResult.Ok(new CanvasToolOutput(declared.Count == 1 ? "1 kind" : $"{declared.Count} kinds", text)));
         }, ct);

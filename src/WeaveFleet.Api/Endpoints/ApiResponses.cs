@@ -352,7 +352,13 @@ public sealed record CanvasResponse(
     JsonElement State);
 
 /// <summary>A kind of canvas a package declares (<c>GET /api/canvas-kinds</c>), for the client's registry.</summary>
-public sealed record CanvasKindResponse(string Id, int Version, string Title, string Icon, string Description);
+/// <param name="Mod">The mod that declares it; null for a kind Fleet ships.</param>
+/// <param name="View"><c>frame</c> (the package's page) or <c>pane</c> (the mod's Pane hook draws it).</param>
+/// <param name="LocalId">The id the mod gave it; the <c>kind</c> its hooks see.</param>
+public sealed record CanvasKindResponse(string Id, int Version, string Title, string Icon, string Description, string? Mod = null, string View = "frame", bool Draft = false, string? LocalId = null);
+
+/// <summary>The user opens a canvas of a declared kind (<c>POST /api/sessions/{id}/canvases</c>).</summary>
+public sealed record OpenCanvasRequest(string Kind, System.Text.Json.JsonElement? Input = null);
 
 /// <summary>One declared action of a canvas kind (<c>GET /api/canvas-actions</c>): what the app strip draws as a button.</summary>
 public sealed record CanvasActionResponse(string Name, string Title, string Description, string Icon, string When, bool Toggle, bool Asks);

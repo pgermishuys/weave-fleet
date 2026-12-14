@@ -3,6 +3,8 @@ using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Shouldly;
+using System.Text.Json.Nodes;
+using WeaveFleet.Application.Canvases;
 using WeaveFleet.Application.Mods;
 using WeaveFleet.Application.Mods.Host;
 using WeaveFleet.Application.Runtimes;
@@ -81,7 +83,7 @@ public sealed class RealModHostTests : IAsyncDisposable
         return await LaunchAsync(real);
     }
 
-    private async Task<(ModHostService Service, ModHostSupervisor Supervisor)> LaunchAsync((string Bun, string Script) real)
+    private async Task<(ModHostService Service, ModHostSupervisor Supervisor)> LaunchAsync((string Bun, string Script) real, ModCanvasKinds? canvasKinds = null)
     {
         _service = new ModHostService(
             new ModHostOptions { RequestTimeout = TimeSpan.FromSeconds(10) },
@@ -96,7 +98,8 @@ public sealed class RealModHostTests : IAsyncDisposable
             new NoUserScope(),
             new FakeEventBroadcaster(),
             TimeProvider.System,
-            NullLogger<ModHostService>.Instance);
+            NullLogger<ModHostService>.Instance,
+            canvasKinds);
         await _service.EnsureAsync(User).WaitAsync(TimeSpan.FromSeconds(30));
         return (_service, _service.SupervisorOf(User)!);
     }
@@ -198,6 +201,43 @@ public sealed class RealModHostTests : IAsyncDisposable
         shouted.Context.ShouldBe(["Shouted."]);
         untouched.Text.ShouldBe("look at the logs", "the host applied the matcher");
         untouched.Context.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task The_flaky_tests_sample_declares_canvas_kinds_that_register_while_it_is_on_and_its_hook_runs_the_action()
+    {
+        if (Real() is not { } real || new ModHostFiles(AppContext.BaseDirectory).SamplesFolder is not { } samples)
+            return;
+        var registry = new CanvasKindRegistry([]);
+        var canvases = new RecordingCanvases();
+        var services = new ServiceCollection().AddSingleton<ICanvasService>(canvases).AddSingleton<IBackgroundUserScope, NoUserScope>();
+        var kinds = new ModCanvasKinds(registry, new ForwardingServices(services, () => _service!), NullLogger<ModCanvasKinds>.Instance);
+        var (service, _) = await LaunchAsync(real, kinds);
+        await _store.KeepFolderAsync(User, "flaky-tests", Path.Combine(samples, "flaky-tests"), new ModKeepSource(null, null),
+            async (staged, ct) => await service.CheckAsync(User, staged, ct));
+        await service.EnsureAsync(User).WaitAsync(TimeSpan.FromSeconds(30));
+
+        registry.Declared.Select(k => k.Kind).ShouldBe(["mod:flaky-tests:board", "mod:flaky-tests:list"]);
+        var board = registry.Declared[0];
+        board.Package.Frame.ShouldBe("./board.html");
+        registry.Declared[1].Package.Frame.ShouldBeNull();
+
+        var canvas = new WeaveFleet.Domain.Entities.Canvas
+        {
+            Id = "cv_1", SessionId = "ses_live1", Kind = board.Kind, Title = "Checkout", Version = 2,
+            StateJson = """{"name":"Checkout","tests":[{"name":"checkout > pays","failures":3,"quarantined":false}]}""",
+        };
+        var done = await board.ActAsync(canvas, "ses_live1", board.Actions[0], JsonNode.Parse("""{"test":"checkout > pays"}"""), CanvasActor.Agent, new CanvasActionContext(null!));
+        done.IsSuccess.ShouldBeTrue(done.Error?.Message);
+        done.Value.Summary.ShouldContain("Quarantined checkout > pays");
+        canvases.Patches.ShouldBe(["""[{"op":"replace","path":"/tests/0/quarantined","value":true}]"""]);
+
+        var refused = await board.ActAsync(canvas, "ses_live1", board.Actions[0], JsonNode.Parse("""{"test":"nope"}"""), CanvasActor.User, new CanvasActionContext(null!));
+        refused.Error!.Message.ShouldContain("There's no test called");
+
+        await _store.SetOffAsync(User, "flaky-tests", new ModOff(ModOffBy.User, DateTimeOffset.UnixEpoch));
+        await service.EnsureAsync(User).WaitAsync(TimeSpan.FromSeconds(30));
+        registry.Declared.ShouldBeEmpty();
     }
 
     [Fact]
@@ -338,5 +378,33 @@ public sealed class RealModHostTests : IAsyncDisposable
     private sealed class FixedBun(string path) : IModHostBun
     {
         public Task<BunLocation?> FindAsync(CancellationToken ct) => Task.FromResult<BunLocation?>(new BunLocation(path, BunSources.Configured, "1.4.2"));
+    }
+
+    private sealed class ForwardingServices(IServiceCollection own, Func<IModHost> host) : IServiceProvider
+    {
+        private readonly ServiceProvider _own = own.BuildServiceProvider();
+
+        public object? GetService(Type serviceType) => serviceType == typeof(IModHost) ? host() : _own.GetService(serviceType);
+    }
+
+    private sealed class RecordingCanvases : ICanvasService
+    {
+        public List<string> Patches { get; } = [];
+
+        public Task<CanvasResult<CanvasOutcome>> WriteAsync(string sessionId, string canvasId, JsonNode? patch, int ifVersion, CanvasActor actor, CancellationToken ct = default)
+        {
+            Patches.Add(patch!.ToJsonString());
+            var canvas = new WeaveFleet.Domain.Entities.Canvas { Id = canvasId, SessionId = sessionId, Kind = "k", Title = "t", StateJson = "{}", Version = ifVersion + 1 };
+            return Task.FromResult(CanvasResult.Ok(new CanvasOutcome(canvas, "replaced /tests/0/quarantined", Created: false)));
+        }
+
+        public Task<IReadOnlyList<CanvasListItem>> ListAsync(string sessionId, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<WeaveFleet.Domain.Entities.Canvas?> GetAsync(string sessionId, string canvasId, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<CanvasResult<CanvasOutcome>> OpenAsync(string sessionId, string kind, string title, JsonNode? state, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<CanvasResult<CanvasOutcome>> OpenDeclaredAsync(string sessionId, string kind, JsonNode? input, string? title, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<CanvasResult<string>> ReadAsync(string sessionId, string canvasId, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<CanvasResult<WeaveFleet.Domain.Entities.Canvas>> FocusAsync(string sessionId, string canvasId, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<CanvasResult<WeaveFleet.Domain.Entities.Canvas>> CloseAsync(string sessionId, string canvasId, CancellationToken ct = default) => throw new NotSupportedException();
+        public Task<CanvasResult<WeaveFleet.Domain.Entities.Canvas>> UpdatePageAsync(string sessionId, string canvasId, Func<PageState, PageState?> change, CancellationToken ct = default) => throw new NotSupportedException();
     }
 }

@@ -14,7 +14,8 @@ public static class CanvasKinds
     /// </summary>
     public const string Page = "page";
 
-    public static bool IsKnown(string kind) => CanvasKindRegistry.Default.IsKnown(kind);
+    /// <summary>A kind Fleet knows, or one of a mod that isn't loaded (turned off, removed): its canvases keep their state and show as "off".</summary>
+    public static bool IsKnown(string kind) => CanvasKindRegistry.Default.IsKnown(kind) || ModCanvasOwner.ModOf(kind) is not null;
 }
 
 public static class CanvasLimits

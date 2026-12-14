@@ -1374,7 +1374,7 @@ export interface paths {
         };
         get: operations["GetSessionCanvases"];
         put?: never;
-        post?: never;
+        post: operations["OpenSessionCanvas"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6072,6 +6072,14 @@ export interface components {
             title: string;
             icon: string;
             description: string;
+            mod?: null | string;
+            view?: string;
+            draft?: boolean;
+            localId?: null | string;
+        };
+        OpenCanvasRequest: {
+            kind: string;
+            input?: components["schemas"]["JsonElement"] | null;
         };
         CanvasPatchRequest: {
             patch: components["schemas"]["JsonElement"];
@@ -11531,6 +11539,53 @@ export interface operations {
             };
         };
     };
+    OpenSessionCanvas: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpenCanvasRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CanvasResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     CloseSessionCanvas: {
         parameters: {
             query?: never;
@@ -11680,7 +11735,9 @@ export interface operations {
     };
     GetCanvasKinds: {
         parameters: {
-            query?: never;
+            query?: {
+                sessionId?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;

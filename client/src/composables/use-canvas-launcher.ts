@@ -1,7 +1,9 @@
 import { computed, ref, watch, type Component, type MaybeRefOrGetter, toValue } from "vue";
 import { Globe, Puzzle } from "lucide-vue-next";
 import { useMachineTarget } from "@/lib/machine-target";
-import { pickableCanvasTypes, visualIcon } from "@/lib/canvas-registry";
+import { modCanvasKinds, pickableCanvasTypes, visualIcon } from "@/lib/canvas-registry";
+import { fetchServerCanvases, focusServerCanvas } from "@/composables/use-server-canvases";
+import { apiFetchOn } from "@/lib/api-client";
 import { modIcon } from "@/components/mods/mod-icons";
 import { openAndDrawModPane } from "@/lib/mods/pane-renders";
 import { declaredModPanes, watchModSession } from "@/lib/mods/renders";
@@ -56,6 +58,28 @@ export function useCanvasLauncher(sessionId: MaybeRefOrGetter<string>) {
     return result;
   });
 
+  /** The user opens a canvas of a mod's kind: the one that's open comes forward, otherwise the server makes one. */
+  async function openModCanvas(id: string, kind: string): Promise<void> {
+    const open = store.sessionCanvases(id).canvases.find((canvas) => canvas.kind === kind && canvas.server);
+    if (open?.server) {
+      await focusServerCanvas(machine, id, open.server.canvasId);
+      return;
+    }
+    try {
+      const response = await apiFetchOn(machine.connection, `/api/sessions/${encodeURIComponent(id)}/canvases`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ kind, input: {} }),
+      });
+      if (!response.ok) return;
+      const opened = (await response.json()) as { canvasId: string };
+      store.setServerCanvases(id, await fetchServerCanvases(machine, id));
+      await focusServerCanvas(machine, id, opened.canvasId);
+    } catch {
+      // The menu stays as it was; the agent can open the canvas too.
+    }
+  }
+
   const groups = computed<CanvasLauncherGroup[]>(() => {
     const id = toValue(sessionId);
     const result: CanvasLauncherGroup[] = [
@@ -83,11 +107,21 @@ export function useCanvasLauncher(sessionId: MaybeRefOrGetter<string>) {
     ];
 
     const panes = declaredModPanes(id);
-    if (panes.length > 0) {
+    const kinds = modCanvasKinds.value;
+    if (panes.length > 0 || kinds.length > 0) {
       result.push({
         id: "mods",
         label: "From mods",
-        items: panes.map((pane): CanvasLauncherItem => {
+        items: [...kinds.map((kind): CanvasLauncherItem => ({
+          key: kind.id,
+          label: kind.title,
+          icon: modIcon(kind.icon) ?? Puzzle,
+          draft: kind.draft,
+          hint: state.value.canvases.some((canvas) => canvas.kind === kind.id) ? "Open" : kind.mod,
+          hintIsName: !state.value.canvases.some((canvas) => canvas.kind === kind.id),
+          testId: `canvas-picker-mod-kind-${kind.id.replace(/[^a-z0-9]+/gi, "-")}`,
+          select: () => void openModCanvas(id, kind.id),
+        })), ...panes.map((pane): CanvasLauncherItem => {
           const hint = pane.off ? "Off" : openIds.value.has(modPaneCanvasId(pane.mod, pane.id)) ? "Open" : pane.mod;
           return {
             key: `${pane.mod}:${pane.id}`,
@@ -99,7 +133,7 @@ export function useCanvasLauncher(sessionId: MaybeRefOrGetter<string>) {
             testId: `canvas-picker-mod-${pane.mod}-${pane.id}`,
             select: () => openAndDrawModPane(machine, id, pane.mod, pane.id, pane.title),
           };
-        }),
+        })],
       });
     }
 

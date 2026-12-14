@@ -5,9 +5,10 @@ import type { Manifest } from "./index";
 import { MOD_NAME } from "../ids";
 import { ICONS } from "../tree";
 
-const KNOWN = new Set(["name", "version", "description", "hooks", "panes"]);
+const KNOWN = new Set(["name", "version", "description", "hooks", "panes", "canvases"]);
 const PANE_ID = /^[A-Za-z0-9_-]{1,64}$/;
 const MAX_PANES = 8;
+const MAX_CANVASES = 8;
 const EXTENSIONS = [".js", ".mjs", ".ts", ".mts"];
 
 export interface ManifestResult {
@@ -26,6 +27,9 @@ export interface DeclaredPane {
   title: string;
   icon?: string;
 }
+
+/** A canvas kind declared in mod.json: the same shape as a canvas.json (docs/mods/api.md, "Canvas kinds"). Fleet's own reader checks the rest. */
+export type DeclaredCanvas = Record<string, unknown>;
 
 const inside = (base: string, path: string) => {
   const r = relative(base, path);
@@ -129,9 +133,50 @@ export async function readManifest(root: string, manifestPath: string): Promise<
     }
   }
 
+  const canvases: DeclaredCanvas[] = [];
+  if (m.canvases !== undefined) {
+    if (!Array.isArray(m.canvases)) bad('"canvases" must be a list');
+    else if (m.canvases.length > MAX_CANVASES) bad(`"canvases" lists ${m.canvases.length} kinds: the limit is ${MAX_CANVASES}`);
+    else {
+      for (const [i, c] of m.canvases.entries()) {
+        const at = `canvases[${i}]`;
+        const o = typeof c === "object" && c !== null && !Array.isArray(c) ? (c as Record<string, unknown>) : undefined;
+        const text = (k: string, max: number) => typeof o?.[k] === "string" && (o[k] as string).trim().length > 0 && (o[k] as string).length <= max;
+        if (!o) bad(`${at} must be an object like a canvas.json`);
+        else if (typeof o.id !== "string" || !PANE_ID.test(o.id)) bad(`${at}.id must be letters, digits, "_" or "-", 1 to 64`);
+        else if (canvases.some((x) => x.id === o.id)) bad(`${at}.id ${JSON.stringify(o.id)} is declared twice`);
+        else if (!text("title", 40)) bad(`${at}.title is required: 1 to 40 characters`);
+        else if (!text("icon", 40)) bad(`${at}.icon is required: the name of an icon`);
+        else if (!text("description", 2000)) bad(`${at}.description is required: what the canvas is for, written for the agent (up to 2000 characters)`);
+        else if (typeof o.input !== "object" || o.input === null || Array.isArray(o.input)) bad(`${at}.input must be a schema object`);
+        else if (typeof o.key !== "string" || !o.key.startsWith("/")) bad(`${at}.key must be a JSON Pointer such as /name`);
+        else if (typeof o.state !== "object" || o.state === null || Array.isArray(o.state)) bad(`${at}.state must be { schema, initial }`);
+        else if (o.actions !== undefined && !Array.isArray(o.actions)) bad(`${at}.actions must be a list`);
+        else if (o.view !== undefined && (typeof o.view !== "object" || o.view === null || Array.isArray(o.view))) bad(`${at}.view must be { frame } or { pane: true }`);
+        else {
+          const view = (o.view ?? {}) as Record<string, unknown>;
+          if (view.pane !== true) {
+            const frame = typeof view.frame === "string" ? view.frame : "./index.html";
+            const full = resolve(dirname(file), frame);
+            if (isAbsolute(frame) || !/\.html?$/i.test(frame) || !inside(resolve(root), full)) bad(`${at}.view.frame must be an .html file inside the mod's folder`);
+            else {
+              try {
+                const real = await realpath(full);
+                if (!inside(await realpath(root), real) || !(await stat(real)).isFile()) bad(`${at}.view.frame ${JSON.stringify(frame)} isn't a file inside the mod's folder`);
+                else canvases.push(o);
+              } catch {
+                bad(`${at}.view.frame file ${JSON.stringify(frame)} doesn't exist`);
+              }
+            }
+          } else canvases.push(o);
+        }
+      }
+    }
+  }
+
   if (errors.length > 0 || modulePath === undefined) return done();
   return {
-    manifest: { name: m.name as string, version: m.version as string, description: description as string, hooks: hooks as string, ...(panes.length > 0 ? { panes } : {}) },
+    manifest: { name: m.name as string, version: m.version as string, description: description as string, hooks: hooks as string, ...(panes.length > 0 ? { panes } : {}), ...(canvases.length > 0 ? { canvases } : {}) },
     modulePath,
     partial,
     errors,
