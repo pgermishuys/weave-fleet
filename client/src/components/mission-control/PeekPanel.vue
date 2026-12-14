@@ -85,7 +85,7 @@ function nudge(): void {
   >
     <div>
       <p class="text-xs text-muted">
-        {{ tile.state === "working" ? "Working" : tile.state === "needs-you" ? "Needs you" : tile.state === "error" ? "Stopped with an error" : "Idle" }}
+        {{ tile.state === "working" ? "Working" : tile.state === "needs-you" ? "Needs you" : tile.state === "error" ? "Stopped with an error" : tile.state === "helpers" ? "Helpers running" : "Idle" }}
         · {{ tile.machineName }}
       </p>
       <h3 class="mt-1 text-base font-semibold text-text">

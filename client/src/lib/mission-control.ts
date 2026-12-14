@@ -18,7 +18,7 @@ export interface SessionNow {
   at: string;
 }
 
-export type TileState = "needs-you" | "working" | "idle" | "error";
+export type TileState = "needs-you" | "working" | "helpers" | "idle" | "error";
 export type Grouping = "folder" | "machine" | "state";
 
 /** One machine as mission control knows it. */
@@ -75,16 +75,20 @@ export const HARNESS_NAMES: Record<string, string> = {
 const STATE_LABEL: Record<TileState, string> = {
   "needs-you": "Needs you",
   working: "Working",
+  helpers: "Helpers running",
   idle: "Idle",
   error: "Stopped with an error",
 };
 
-const STATE_ORDER: TileState[] = ["needs-you", "error", "working", "idle"];
+const STATE_ORDER: TileState[] = ["needs-you", "error", "working", "helpers", "idle"];
 
 function stateOf(session: SessionListItem): TileState {
   if (session.sessionStatus === "error") return "error";
   const bucket = sessionBucket(session);
-  return bucket === "needs-you" ? "needs-you" : bucket === "working" ? "working" : "idle";
+  if (bucket === "needs-you") return "needs-you";
+  if (bucket === "working") return "working";
+  // The turn ended but background agents, shells or monitors still run: not idle, and not the session's own turn.
+  return (session.runningWorkCount ?? 0) > 0 ? "helpers" : "idle";
 }
 
 /** The line a tile shows for a session that waits on an ask. */
@@ -97,6 +101,7 @@ function askLine(ask: InboxAsk): string {
 function nowLine(state: TileState, ask: InboxAsk | null, line: SessionNow | undefined): string {
   if (state === "needs-you" && ask) return askLine(ask);
   if (state === "working" && line) return line.text;
+  if (state === "helpers") return "Helpers running in the background";
   if (state === "idle" && line?.kind === "reply") return line.text;
   return STATE_LABEL[state];
 }
@@ -170,7 +175,7 @@ export function groupTiles(tiles: readonly Tile[], by: Grouping): TileGroup[] {
 /** How many tiles are working and how many helpers they run, for the line above the wall. */
 export function summarize(tiles: readonly Tile[]): { running: number; helpers: number; needYou: number } {
   return {
-    running: tiles.filter((entry) => entry.state === "working").length,
+    running: tiles.filter((entry) => entry.state === "working" || entry.state === "helpers").length,
     helpers: tiles.reduce((total, entry) => total + entry.helpers, 0),
     needYou: needsYou(tiles).length,
   };
