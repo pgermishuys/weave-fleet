@@ -15,6 +15,8 @@ export interface DesktopSettings {
   port?: number;
   /** The person chose to use the Fleet that already runs on this computer (the `fleet node` one), so don't ask again. */
   useRunningFleet?: boolean;
+  /** When the person was last told a dev build is out (the .deb and the Mac app only notify). */
+  lastDevNotice?: string;
 }
 
 export class SettingsStore {

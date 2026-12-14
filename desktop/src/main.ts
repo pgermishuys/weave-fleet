@@ -9,7 +9,7 @@ import { resolvePaths } from "./paths";
 import { FleetServer, type FleetServerEvent } from "./server";
 import { restorableBounds, SettingsStore } from "./settings";
 import { installLoginShellEnv } from "./shell-env";
-import { updateCheckMessage, updateMode, Updates, type UpdateState } from "./updates";
+import { makeFeedResolver, updateCheckMessage, updateMode, Updates, type UpdateChannel, type UpdateState } from "./updates";
 
 const STATIC_DIR = path.join(__dirname, "..", "static");
 const DEFAULT_PORT = 6262;
@@ -306,12 +306,26 @@ function startUpdates(): void {
       warn: (message) => console.warn(`[updates] ${message}`),
       error: (message) => console.error(`[updates] ${message}`),
     };
-    // A local update feed, for checking the update path end to end.
-    if (process.env.FLEET_DESKTOP_UPDATE_URL) updater.setFeedURL({ provider: "generic", url: process.env.FLEET_DESKTOP_UPDATE_URL });
   }
-  updates = new Updates(updater, mode, app.getVersion());
+  // Each check reads the channel from the Fleet the app runs. A local feed (FLEET_DESKTOP_UPDATE_URL) still wins.
+  const resolveFeed = makeFeedResolver({
+    platform: process.platform,
+    override: process.env.FLEET_DESKTOP_UPDATE_URL || undefined,
+    channel: readUpdateChannel,
+  });
+  const notices = { last: () => settings.get().lastDevNotice, save: (at: string) => settings.update({ lastDevNotice: at }) };
+  updates = new Updates(updater, mode, app.getVersion(), resolveFeed, notices);
   updates.on("state", onUpdateState);
   updates.start();
+}
+
+/** The Fleet's update channel (`updateChannel` in /api/desktop/status); a Fleet that doesn't say is on stable. */
+async function readUpdateChannel(): Promise<UpdateChannel> {
+  if (!fleet) return "stable";
+  const response = await fetch(`${fleet.url}/api/desktop/status`, { signal: AbortSignal.timeout(2000) });
+  if (!response.ok) return "stable";
+  const body = (await response.json()) as { updateChannel?: unknown };
+  return body.updateChannel === "dev" ? "dev" : "stable";
 }
 
 /** The UI tells the user about updates itself, in a card that settles into the status bar, once per version. */
