@@ -48,9 +48,9 @@ export function lastActivityOf(item: SessionListItem): string | number | undefin
   return time?.updated ?? time?.created;
 }
 
-/** Live sessions never dim. Everything else fades by its last activity. */
-export function sessionRowDim(item: SessionListItem, now: number): SessionRowDim {
-  if (isSessionLive(item)) return 0;
+/** Live sessions never dim, nor does a row with work running in the background. Everything else fades by its last activity. */
+export function sessionRowDim(item: SessionListItem, now: number, runningCount = 0): SessionRowDim {
+  if (isSessionLive(item) || runningCount > 0) return 0;
 
   const ts = toTimestamp(lastActivityOf(item) ?? "");
   if (!Number.isFinite(ts)) return 0;
