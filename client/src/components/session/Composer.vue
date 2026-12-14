@@ -69,6 +69,7 @@ import { parseSideQuestion, SIDE_QUESTION_COMMAND } from "@/lib/side-conversatio
 import { trackAction } from "@/lib/track-action";
 import { useSessionsStore } from "@/stores/sessions";
 import { useCanvasesStore } from "@/stores/canvases";
+import { useSidebarMobile } from "@/composables/use-sidebar-mobile";
 import { useSessionDiffsContext } from "@/composables/use-session-diffs-context";
 import type { ImageAttachment } from "@/lib/client-types";
 import { ALLOWED_IMAGE_MIMES, MAX_ATTACHMENTS_PER_PROMPT } from "@/lib/image-validation";
@@ -112,6 +113,7 @@ const historyEl = ref<HTMLElement | null>(null);
 
 const sessionsStore = useSessionsStore();
 const canvasesStore = useCanvasesStore();
+const { showRightPanel } = useSidebarMobile();
 const sessionDiffs = useSessionDiffsContext();
 const isMobile = useIsMobile();
 const { sessionStateOverrides } = storeToRefs(sessionsStore);
@@ -430,6 +432,12 @@ const changeCounts = computed(() => {
     deletions: diffs.reduce((sum, item) => sum + item.deletions, 0),
   };
 });
+
+/** The chip picks Changes and shows the right panel, which may be closed (a column) or a sheet not yet open. */
+function openChanges(): void {
+  canvasesStore.openChanges(props.sessionId);
+  showRightPanel();
+}
 
 /** While a turn runs and nothing is typed, the send button is Stop. */
 const showStop = computed(() => canInterrupt.value && !hasContent.value && !isShellMode.value && !isSideMode.value);
@@ -1173,7 +1181,7 @@ function handleKeydown(event: KeyboardEvent): void {
           class="composer-changes rounded-full"
           data-testid="composer-changes-chip"
           :aria-label="`Changes: ${changeCounts.additions} lines added, ${changeCounts.deletions} removed. Open Changes`"
-          @click="canvasesStore.openChanges(sessionId)"
+          @click="openChanges"
         >
           <span>Changes</span>
           <span class="composer-changes__add">+{{ changeCounts.additions }}</span>
