@@ -75,6 +75,11 @@ export function allowedRuleWording(rule: Pick<AllowedRule, "kind" | "tool" | "pa
   const patterns = rule.patterns.filter((pattern) => pattern !== "*");
   const broad = patterns.length === 0;
   const tail = " without asking";
+  // A canvas action's Always: one pattern, "kind:canvasId:action" (CanvasActionGate on the server).
+  if (rule.tool === "fleet_canvas_act" && patterns.length === 1) {
+    const [kind, , ...action] = patterns[0]!.split(":");
+    if (kind && action.length > 0) return { lead: "Run", code: action.join(":"), tail: ` on the ${kind} canvas without asking`, broad: false };
+  }
   const code = broad ? null : patterns.join(", ");
   switch (rule.kind) {
     case "shell": return { lead: broad ? "Run any command" : "Run", code, tail, broad };

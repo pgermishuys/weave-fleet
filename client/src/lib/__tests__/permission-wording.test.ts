@@ -9,6 +9,7 @@ import { mount } from "@vue/test-utils";
 import { describe, expect, it, vi } from "vitest";
 import PermissionCard from "@/components/session/PermissionCard.vue";
 import type { PermissionAsk } from "@/composables/use-session-permissions";
+import { allowedRuleWording } from "@/lib/tools";
 import { askPreview, type InboxItem } from "@/lib/phone/inbox";
 import { dontAskAgainWording, permissionHeading } from "@/lib/tools";
 
@@ -110,5 +111,12 @@ describe("Fleet's ask about another machine", () => {
     expect(permissionHeading(handoff)).toBe("Start a session on taron");
     expect(dontAskAgainWording(handoff)).toEqual({ lead: "Always for taron", code: null });
     expect(preview(handoff)).toEqual({ lead: "Wants to send work to taron", detail: "Run the installer tests.", code: false });
+  });
+});
+
+describe("The Allowed list row for a canvas action", () => {
+  it("names the action and the canvas kind, not the tool", () => {
+    const rule = { kind: "other", tool: "fleet_canvas_act", patterns: ["asking:cv_1:deploy"] };
+    expect(allowedRuleWording(rule)).toEqual({ lead: "Run", code: "deploy", tail: " on the asking canvas without asking", broad: false });
   });
 });

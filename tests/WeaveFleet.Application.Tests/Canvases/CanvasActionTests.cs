@@ -10,6 +10,7 @@ using WeaveFleet.Application.Tests.Browser;
 using WeaveFleet.Domain.Entities;
 using WeaveFleet.Domain.Events;
 using WeaveFleet.Domain.Harnesses;
+using WeaveFleet.Domain.Repositories;
 using WeaveFleet.Testing.Fakes;
 using WeaveFleet.Testing.Fakes.Repositories;
 
@@ -37,6 +38,7 @@ public sealed class CanvasActionTests : IDisposable
     private readonly FleetSessionEvents _events = new();
     private readonly Channel<HarnessEvent> _raised = Channel.CreateUnbounded<HarnessEvent>();
     private readonly MachineHandoffAsks _asks;
+    private readonly SessionPermissionRules _rules = new(new MemoryRuleRepository(), new FakeEventBroadcaster());
     private readonly CanvasKindRegistry _registry;
     private readonly CanvasService _canvases;
     private readonly AppRunService _apps;
@@ -59,7 +61,7 @@ public sealed class CanvasActionTests : IDisposable
         callers.Add(Token, HarnessSession, new HarnessCanvasCaller(SessionId, Owner));
         _bridge = new CanvasBridge(
             [callers], _user, _canvases, _apps, new CanvasKindsFeature(_preferences), _actions,
-            new CanvasActionGate(_asks, _sessions, _preferences));
+            new CanvasActionGate(_asks, _sessions, _preferences, _rules));
     }
 
     public void Dispose() => _folder.Delete(recursive: true);
@@ -247,7 +249,27 @@ public sealed class CanvasActionTests : IDisposable
         (await again).IsSuccess.ShouldBeTrue();
 
         (await ActAsync(canvas.Id, "deploy")).IsSuccess.ShouldBeTrue("Always: no second ask for this canvas and action");
+        var saved = (await _rules.ListAsync(SessionId)).ShouldHaveSingleItem("Always is a rule in the session's Allowed list, like any other");
+        saved.Tool.ShouldBe(CanvasActionGate.RuleTool);
+        saved.Patterns.ShouldBe([$"{AskingKind.Id}:{canvas.Id}:deploy"]);
+
+        await _rules.RemoveAsync(SessionId, saved.Id);
+        var again2 = ActAsync(canvas.Id, "deploy");
+        (await AskedAsync()).Id.ShouldStartWith(MachineHandoffAsks.CanvasActionIdPrefix); // removing the rule makes it ask again
+        _asks.EndAll(SessionId);
+        await again2.WaitAsync(TimeSpan.FromSeconds(10));
         (await _raised.Reader.ReadAllRaisedAsync()).ShouldNotContain(EventTypes.PermissionAsked, "one ask, not two");
+    }
+
+    private sealed class MemoryRuleRepository : ISessionPermissionRuleRepository
+    {
+        private readonly List<SessionPermissionRule> _rows = [];
+        public Task<IReadOnlyList<SessionPermissionRule>> ListAsync(string sessionId) => Task.FromResult<IReadOnlyList<SessionPermissionRule>>([.. _rows.Where(r => r.SessionId == sessionId)]);
+        public Task<bool> AddAsync(SessionPermissionRule rule) { _rows.Add(rule); return Task.FromResult(true); }
+        public Task<bool> DeleteAsync(string sessionId, string ruleId) => Task.FromResult(_rows.RemoveAll(r => r.SessionId == sessionId && r.Id == ruleId) > 0);
+        public Task<int> DeleteAllAsync(string sessionId) => Task.FromResult(_rows.RemoveAll(r => r.SessionId == sessionId));
+        public Task CopyAsync(string fromSessionId, string toSessionId) => Task.CompletedTask;
+        public Task<string?> OwnerAsync(string sessionId) => Task.FromResult<string?>("local-user");
     }
 
     private static readonly JsonSerializerOptions WebJson = new(JsonSerializerDefaults.Web);

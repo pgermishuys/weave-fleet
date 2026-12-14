@@ -73,4 +73,71 @@ public sealed class CanvasActionAskTests : CanvasE2ETestBase,
             Assert.Empty(E2EAskingKind.Ran);
         });
     }
+
+    // ASK_ALWAYS_SHOTS=<folder>: the composer after "Don't ask again", in dark, light and phone, for the pull request.
+    private async Task ShootAllowedAsync(bool opened)
+    {
+        if (Environment.GetEnvironmentVariable("ASK_ALWAYS_SHOTS") is not { Length: > 0 } folder)
+            return;
+        Directory.CreateDirectory(folder);
+        var original = Page.ViewportSize;
+        foreach (var (name, theme, width) in new[] { ("dark", "dark", 0), ("light", "light", 0), ("phone", "dark", 390) })
+        {
+            await Page.EvaluateAsync("t => { document.documentElement.dataset.theme = t; }", theme);
+            if (width > 0)
+            {
+                await Page.SetViewportSizeAsync(width, 844);
+                await Page.WaitForFunctionAsync("() => window.innerWidth === 390");
+            }
+
+            if (opened && !await Page.GetByTestId("allowed-popover").IsVisibleAsync())
+                await Page.GetByTestId("allowed-chip").ClickAsync();
+            await Page.WaitForTimeoutAsync(600);
+            await Page.ScreenshotAsync(new() { Path = Path.Combine(folder, $"{(opened ? "list" : "composer")}-{name}.png") });
+            if (opened)
+                await Page.Keyboard.PressAsync("Escape");
+        }
+
+        await Page.SetViewportSizeAsync(original!.Width, original.Height);
+        await Page.EvaluateAsync("t => { document.documentElement.dataset.theme = t; }", "dark");
+    }
+
+    [Fact]
+    public async Task canvas_act_Always_is_listed_in_the_composers_Allowed_list_and_can_be_undone()
+    {
+        await WithFailureCapture(async () =>
+        {
+            var sessionId = await StartAskedTurnAsync("Act asks, always");
+
+            await Page.GetByTestId("permission-allow-always").ClickAsync();
+            await ExpectTurnIdleAsync(60_000);
+            Assert.Equal(["deploy"], E2EAskingKind.Ran);
+
+            // The card promised "undo option 2 from Allowed in the composer": it is there, in words naming the action and the kind.
+            await ShootAllowedAsync(opened: false);
+            await Page.GetByTestId("allowed-chip").ClickAsync();
+            var row = Page.GetByTestId("allowed-rule");
+            await Assertions.Expect(row).ToHaveCountAsync(1);
+            await Assertions.Expect(row).ToContainTextAsync("deploy");
+            await Assertions.Expect(row).ToContainTextAsync(E2EAskingKind.Id);
+            await ShootAllowedAsync(opened: true);
+
+            // It was saved the way every other always-allow is: in Fleet's database, not in memory.
+            await using (var scope = ServerServices.CreateAsyncScope())
+            {
+                var saved = await scope.ServiceProvider.GetRequiredService<ISessionPermissionRuleRepository>().ListAsync(sessionId);
+                Assert.Single(saved);
+            }
+
+            // The screenshots may have closed the popover (it fades out): let it go, then open it afresh.
+            await Page.Keyboard.PressAsync("Escape");
+            await Assertions.Expect(Page.GetByTestId("allowed-popover")).ToHaveCountAsync(0);
+            await Page.GetByTestId("allowed-chip").ClickAsync();
+            await Assertions.Expect(Page.GetByTestId("allowed-popover")).ToBeVisibleAsync();
+            await Page.GetByTestId("allowed-remove").ClickAsync();
+            await Assertions.Expect(Page.GetByTestId("allowed-chip")).ToHaveCountAsync(0);
+            await using var after = ServerServices.CreateAsyncScope();
+            Assert.Empty(await after.ServiceProvider.GetRequiredService<ISessionPermissionRuleRepository>().ListAsync(sessionId));
+        });
+    }
 }
