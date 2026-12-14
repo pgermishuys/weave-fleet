@@ -1106,9 +1106,16 @@ jobs:
         run: |
           id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --branch main --event push --status success --limit 1 --json databaseId --jq '.[0].databaseId')
           if [ -z "$id" ]; then echo "No green run on main to compare with."; exit 0; fi
-          gh run download "$id" --repo "$GITHUB_REPOSITORY" --name canvas-proof --dir main-proof || echo "Run $id has no canvas-proof artifact."
-          # Its screenshots too, to compare pixel by pixel with this run's.
-          gh run download "$id" --repo "$GITHUB_REPOSITORY" --name canvas-e2e-screens --dir main-screens || echo "Run $id has no canvas-e2e-screens artifact."
+          echo "Comparing with main's run $id."
+          # A download that fails says so in the step summary and as a warning, never silently.
+          for name in canvas-proof:main-proof canvas-e2e-screens:main-screens; do
+            if gh run download "$id" --repo "$GITHUB_REPOSITORY" --name "${name%%:*}" --dir "${name##*:}"; then
+              echo "Downloaded ${name%%:*} from run $id: $(find "${name##*:}" -type f | wc -l) files."
+            else
+              echo "::warning::Could not download ${name%%:*} from main's run $id"
+              echo ":warning: Could not download \`${name%%:*}\` from main's run $id, so this PR is not compared with main." >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done
 
       - name: Check the proof scripts against their cases
         run: node --test scripts/canvas-capabilities/proof.test.mjs scripts/canvas-capabilities/compare-screens.test.mjs
@@ -1142,7 +1149,8 @@ jobs:
           if [ -d screens ] && [ -d main-screens ]; then
             node scripts/canvas-capabilities/compare-screens.mjs --base main-screens --head screens --out canvas-proof/screens-compare --base-label main --head-label "this PR"
           else
-            echo "No screenshots on both sides to compare."
+            echo "::warning::No screenshots on both sides to compare."
+            echo ":warning: Screenshots not compared: this run has them: $([ -d screens ] && echo yes || echo no); main's: $([ -d main-screens ] && echo yes || echo no)." >> "$GITHUB_STEP_SUMMARY"
           fi
 
       - name: Upload the proof

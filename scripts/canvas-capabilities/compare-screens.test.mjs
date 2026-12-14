@@ -26,3 +26,17 @@ test('a different size counts the extra area as different', () => {
   assert.equal(r.different, 4);
   assert.equal(r.total, 8);
 });
+
+test('pairs are found whichever folder each artifact sits in (download-artifact nests them)', async () => {
+  const fs = await import('node:fs'), os = await import('node:os'), path = await import('node:path');
+  const { compareFolders } = await import('./compare-screens.mjs');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cmp-'));
+  const png = encodePng(solid(3, 3, [1, 2, 3]));
+  fs.mkdirSync(path.join(root, 'base'));
+  fs.mkdirSync(path.join(root, 'head/canvas-e2e-screens'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'base/a-dark.png'), png);
+  fs.writeFileSync(path.join(root, 'head/canvas-e2e-screens/a-dark.png'), png);
+  const report = compareFolders({ base: path.join(root, 'base'), head: path.join(root, 'head'), out: path.join(root, 'out') });
+  assert.equal(report.pairs.length, 1);
+  assert.equal(report.worstPercent, 0);
+});

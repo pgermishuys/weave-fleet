@@ -126,13 +126,17 @@ function sideBySide(a, b) {
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
 export function compareFolders({ base, head, out, baseLabel = 'base', headLabel = 'head', threshold = 16 }) {
-  const list = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith('.png')).sort() : []);
-  const baseFiles = list(base), headFiles = list(head);
+  // download-artifact puts each artifact in a folder of its own (screens/canvas-e2e-screens/x.png): look in every folder.
+  const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true })
+    .flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : e.name.endsWith('.png') ? [path.join(dir, e.name)] : []));
+  const index = (dir) => new Map((fs.existsSync(dir) ? walk(dir) : []).map((f) => [path.basename(f), f]).sort(([x], [y]) => (x < y ? -1 : 1)));
+  const baseIndex = index(base), headIndex = index(head);
+  const baseFiles = [...baseIndex.keys()], headFiles = [...headIndex.keys()];
   fs.mkdirSync(out, { recursive: true });
   const pairs = [];
   for (const name of headFiles.filter((f) => baseFiles.includes(f))) {
-    const a = decodePng(fs.readFileSync(path.join(base, name)));
-    const b = decodePng(fs.readFileSync(path.join(head, name)));
+    const a = decodePng(fs.readFileSync(baseIndex.get(name)));
+    const b = decodePng(fs.readFileSync(headIndex.get(name)));
     const result = compareImages(a, b, threshold);
     const stem = name.replace(/\.png$/, '');
     fs.writeFileSync(path.join(out, `${stem}.side.png`), encodePng(sideBySide(a, b)));
@@ -188,8 +192,12 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   for (let i = 2; i < process.argv.length; i += 2) args[process.argv[i].replace(/^--/, '')] = process.argv[i + 1];
   if (!args.base || !args.head || !args.out) { console.error('usage: compare-screens.mjs --base <dir> --head <dir> --out <dir>'); process.exit(2); }
   const report = compareFolders({ base: args.base, head: args.head, out: args.out, baseLabel: args['base-label'], headLabel: args['head-label'], threshold: args.threshold ? Number(args.threshold) : 16 });
-  const text = summary(report);
+  let text = summary(report);
+  // Nothing to compare is a finding, never a quiet "0 pairs".
+  const empty = report.pairs.length === 0;
+  if (empty) text = `### Canvas screenshots: NOT COMPARED\n\n:warning: 0 pairs compared (${report.baseLabel}: ${report.onlyInBase.length} screenshots, ${report.headLabel}: ${report.onlyInHead.length}). The screenshots of the two sides did not line up.\n\n` + text;
   console.log(text);
   if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, text + '\n');
+  if (empty) { console.error('::error::0 screenshot pairs compared'); process.exit(1); }
   if (args['max-percent'] && report.worstPercent > Number(args['max-percent'])) process.exit(1);
 }
