@@ -1,4 +1,6 @@
+using System.Text.RegularExpressions;
 using Microsoft.Playwright;
+using WeaveFleet.E2E.Infrastructure;
 
 namespace WeaveFleet.E2E.Pages;
 
@@ -62,6 +64,8 @@ public sealed class NewSessionFormPage(IPage page)
     /// </summary>
     private const int CreateTimeoutMs = 30_000;
 
+    private static readonly Regex SessionDetailUrl = new("/sessions/[0-9a-fA-F-]{36}");
+
     /// <summary>Create the session and wait for navigation to the session detail page.</summary>
     public Task<SessionDetailPage> SubmitAsync()
         => SubmitAsync(CreateTimeoutMs);
@@ -77,8 +81,8 @@ public sealed class NewSessionFormPage(IPage page)
         else
             await StartWithoutMessageButton.ClickAsync();
 
-        // Wait for navigation to the session detail page.
-        await _page.WaitForURLAsync(url => url.Contains("/sessions/") && !url.Contains("/sessions/new"), new PageWaitForURLOptions { Timeout = timeoutMs });
+        // Wait for the route change to the session detail page.
+        await _page.WaitForRouteAsync(SessionDetailUrl, timeoutMs);
 
         var detail = new SessionDetailPage(_page);
         await detail.WaitForLoadedAsync();

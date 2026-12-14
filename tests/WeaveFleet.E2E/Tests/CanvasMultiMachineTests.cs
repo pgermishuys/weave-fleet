@@ -105,7 +105,7 @@ public sealed class CanvasMultiMachineTests : CanvasE2ETestBase,
         var leaf = Page.Locator($"[data-tree-leaf][data-session-id='{sessionId}']");
         await leaf.WaitForAsync(new() { Timeout = 30_000 });
         await leaf.ClickAsync();
-        await Page.WaitForURLAsync(url => url.Contains($"/sessions/{sessionId}", StringComparison.Ordinal));
+        await Page.WaitForRouteAsync(new Regex($"/sessions/{Regex.Escape(sessionId)}"), 15_000);
         // The agent showed it before this page opened the session, so the tab is there but not the selected one.
         await Tab(tab).ClickAsync(new() { Timeout = 30_000 });
     }

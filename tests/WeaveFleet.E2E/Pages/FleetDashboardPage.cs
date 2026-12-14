@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using Microsoft.Playwright;
+using WeaveFleet.E2E.Infrastructure;
 
 namespace WeaveFleet.E2E.Pages;
 
@@ -45,7 +46,7 @@ public sealed class FleetDashboardPage(IPage page)
     public async Task<NewSessionFormPage> ClickNewSessionAsync()
     {
         await NewSessionButton.ClickAsync();
-        await _page.WaitForURLAsync(new Regex("/sessions/new"));
+        await _page.WaitForRouteAsync(new Regex("/sessions/new"), 5_000);
         var form = new NewSessionFormPage(_page);
         await form.WaitForVisibleAsync();
         return form;
