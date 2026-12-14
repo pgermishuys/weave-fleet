@@ -52,6 +52,9 @@ public sealed class CanvasActionAskTests : CanvasE2ETestBase,
 
             await Assertions.Expect(Page.GetByTestId("permission-card")).ToContainTextAsync("Deploy to staging · Staging deploys");
             Assert.Empty(E2EAskingKind.Ran);
+            // Option 2 says what it saves: this action on this canvas, as the Allowed list words it.
+            await Assertions.Expect(Page.GetByTestId("permission-allow-always")).ToContainTextAsync("Don't ask again to deploy to staging on Staging deploys");
+            await ShootAllowedAsync(opened: false, card: true);
             await ShootAsync("canvas-act-asks");
 
             await Page.GetByTestId("permission-allow-once").ClickAsync();
@@ -75,7 +78,7 @@ public sealed class CanvasActionAskTests : CanvasE2ETestBase,
     }
 
     // ASK_ALWAYS_SHOTS=<folder>: the composer after "Don't ask again", in dark, light and phone, for the pull request.
-    private async Task ShootAllowedAsync(bool opened)
+    private async Task ShootAllowedAsync(bool opened, bool card = false)
     {
         if (Environment.GetEnvironmentVariable("ASK_ALWAYS_SHOTS") is not { Length: > 0 } folder)
             return;
@@ -90,10 +93,10 @@ public sealed class CanvasActionAskTests : CanvasE2ETestBase,
                 await Page.WaitForFunctionAsync("() => window.innerWidth === 390");
             }
 
-            if (opened && !await Page.GetByTestId("allowed-popover").IsVisibleAsync())
+            if (opened && !card && !await Page.GetByTestId("allowed-popover").IsVisibleAsync())
                 await Page.GetByTestId("allowed-chip").ClickAsync();
             await Page.WaitForTimeoutAsync(600);
-            await Page.ScreenshotAsync(new() { Path = Path.Combine(folder, $"{(opened ? "list" : "composer")}-{name}.png") });
+            await Page.ScreenshotAsync(new() { Path = Path.Combine(folder, $"{(card ? "card" : opened ? "list" : "composer")}-{name}.png") });
             if (opened)
                 await Page.Keyboard.PressAsync("Escape");
         }

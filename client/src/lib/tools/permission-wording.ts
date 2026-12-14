@@ -32,9 +32,17 @@ export function permissionHeading(ask: Pick<Ask, "kind" | "tool"> & Partial<Pick
 }
 
 /** What "Don't ask again" covers: the harness's patterns, or the whole kind of thing when there are none. */
-export function dontAskAgainWording(ask: Pick<Ask, "kind" | "tool" | "always"> & Partial<Pick<Ask, "handoff">>): { lead: string; code: string | null } {
+export function dontAskAgainWording(ask: Pick<Ask, "kind" | "tool" | "always"> & Partial<Pick<Ask, "handoff" | "title">>): { lead: string; code: string | null } {
   // Fleet's ask about another machine: "always" saves that machine's setting.
   if (ask.handoff) return { lead: `Always for ${ask.handoff.machine}`, code: null };
+  // A canvas action's ask: "Always" saves a rule for this action on this canvas only, and the words say so.
+  if (ask.tool === "fleet_canvas_act") {
+    const [action, ...canvas] = (ask.title ?? "").split(" · ");
+    if (action && canvas.length > 0) {
+      const verb = /^[A-Z][a-z]/.test(action) ? action[0]!.toLowerCase() + action.slice(1) : action;
+      return { lead: `Don't ask again to ${verb} on ${canvas.join(" · ")}`, code: null };
+    }
+  }
   const patterns = (ask.always ?? []).filter((pattern) => pattern !== "*");
   if (patterns.length > 0) return { lead: "Don't ask again for", code: patterns.join(", ") };
   switch (ask.kind) {
