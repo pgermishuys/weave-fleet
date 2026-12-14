@@ -175,7 +175,7 @@ jobs:
           # release's version is that <Version>, so it passes nothing.
           version_args=()
           if [ -n "${{ inputs.server_version }}" ]; then
-            version_args=("-p:Version=${{ inputs.server_version }}")
+            version_args=("-p:MinVerVersionOverride=${{ inputs.server_version }}")
           fi
           dotnet publish src/WeaveFleet.Api/WeaveFleet.Api.csproj \
             --configuration Release \

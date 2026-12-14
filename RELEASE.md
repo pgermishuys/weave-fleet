@@ -84,7 +84,7 @@ prerelease, so a machine on the Dev update channel gets a build of every change 
 - **Same recipe as a release.** `release.yml` and `dev-build.yml` both call `build-fleet.yml` (AOT server, CLI archive,
   desktop app, smoke tests), so a dev build is built exactly like a release. Only the version differs.
 - **Version:** `<next patch>-dev.<commits since the last v* tag>`, e.g. `0.76.3-dev.52` (`scripts/dev-version.sh`). It's
-  stamped on the server binary (`-p:Version`), the desktop package and the file names: `fleet-v0.76.3-dev.52-linux-x64.tar.gz`
+  stamped on the server binary (`-p:MinVerVersionOverride`), the desktop package and the file names: `fleet-v0.76.3-dev.52-linux-x64.tar.gz`
   (+ `.sha256`), `Fleet-0.76.3-dev.52-mac-arm64.dmg` and so on, plus the feeds `latest.yml`, `latest-linux.yml` and
   `latest-mac.yml`.
 - **One release, `dev`:** a prerelease, never "latest", its tag moved to the built commit, titled `Dev build <version>`.
