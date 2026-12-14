@@ -490,10 +490,26 @@ describe("SessionItem", () => {
       });
     }
 
-    it("says in the tooltip, not on the row, how much work its agent has running", () => {
+    it("shows in the slot, and the tooltip, how much work its agent has running", () => {
+      const wrapper = mountWith({ runningCount: 3 });
+      const chip = wrapper.get("[data-testid='session-running']");
+      expect(chip.text()).toContain("3");
+      expect(chip.text()).toContain("3 things running in the background");
+      expect(wrapper.get(".session-slot").attributes("data-slot")).toBe("running");
+      expect(mountWith({ runningCount: 1 }).get("[data-testid='session-running']").text()).toContain("1 thing running in the background");
+      expect(mountWith({ runningCount: 0 }).find("[data-testid='session-running']").exists()).toBe(false);
+    });
+
+    it("keeps a row with running work at full contrast", () => {
+      const old = createSession({ sessionStatus: "idle", activityStatus: "idle" });
+      old.session.time = { created: "2020-01-01T00:00:00Z", updated: "2020-01-01T00:00:00Z" } as never;
+      const dim = (n: number) => mountWith({ session: old, runningCount: n }).get("button.session-item").classes().join(" ");
+      expect(dim(2)).not.toBe(dim(0));
+    });
+
+    it("also says in the tooltip how much work its agent has running", () => {
       const wrapper = mountWith({ runningCount: 3 });
 
-      expect(wrapper.find("[data-testid='session-running-chip']").exists()).toBe(false);
       expect(wrapper.get("button.session-item").attributes("title")).toContain("3 things running in the background");
       expect(mountWith({ runningCount: 0 }).get("button.session-item").attributes("title")).not.toContain("running in the background");
     });

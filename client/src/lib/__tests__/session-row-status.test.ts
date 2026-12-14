@@ -142,6 +142,11 @@ describe("sessionRowDim", () => {
     expect(sessionRowDim(item("idle", {}, NOW - (DAY - MIN)), NOW)).toBe(0);
   });
 
+  it("never dims a row with work running in the background", () => {
+    expect(sessionRowDim(item("idle", {}, NOW - 10 * DAY), NOW, 1)).toBe(0);
+    expect(sessionRowDim(item("idle", {}, NOW - 10 * DAY), NOW, 0)).toBe(2);
+  });
+
   it("dims after a day without activity, and further after three", () => {
     expect(sessionRowDim(item("idle", {}, NOW - DAY), NOW)).toBe(1);
     expect(sessionRowDim(item("idle", {}, NOW - (3 * DAY - MIN)), NOW)).toBe(1);

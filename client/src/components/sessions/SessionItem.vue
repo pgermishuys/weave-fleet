@@ -178,7 +178,7 @@ const rowStatus = computed(() => sessionRowStatus(props.session, now.value, !pro
 // A working row whose machine went quiet has no working glyph: it can't be known to work.
 const isLive = computed(() => isSessionLive(props.session) && !(props.machineNotAnswering && props.session.sessionStatus === "active"));
 // The open session never dims.
-const rowDim = computed(() => (props.active ? 0 : sessionRowDim(props.session, now.value)));
+const rowDim = computed(() => (props.active ? 0 : sessionRowDim(props.session, now.value, props.runningCount ?? 0)));
 const progress = computed(() => {
   const summary = props.session.progress;
   if (!summary || summary.total <= 0) return null;
@@ -219,14 +219,15 @@ const mark = computed<"live" | "waiting" | "failed" | "cut" | "unread" | null>((
 });
 /**
  * The one slot on the right, only when something needs saying: a pull request that needs attention, else progress
- * while it works, else an open pull request as a quiet number, else the way a nested session came from its parent.
+ * while it works, else the work its agent has running in the background, else an open pull request as a quiet number, else the way a nested session came from its parent.
  */
-const slot = computed<"rollup-waiting" | "pr-attention" | "progress" | "rollup-running" | "pr" | "rollup-count" | "kind" | null>(() => {
+const slot = computed<"rollup-waiting" | "pr-attention" | "progress" | "running" | "rollup-running" | "pr" | "rollup-count" | "kind" | null>(() => {
   const pr = prBadge.value;
   const below = folded.value ? props.rollup : undefined;
   if (below && below.waitingCount > 0) return "rollup-waiting";
   if (pr?.attention) return "pr-attention";
   if (progress.value) return "progress";
+  if (props.runningCount) return "running";
   if (below && below.liveCount > 0) return "rollup-running";
   if (pr && (pr.state === "open" || pr.state === "draft" || pr.state === "blocked")) return "pr";
   if (below && below.childCount > 0) return "rollup-count";
@@ -872,6 +873,18 @@ function removeSessionFromStore(): void {
                   aria-hidden="true"
                 >{{ progress.done }}/{{ progress.total }}</span>
                 <span class="sr-only">{{ progressDescription }}</span>
+              </span>
+              <span
+                v-else-if="slot === 'running'"
+                class="session-rollup session-rollup--running"
+                data-testid="session-running"
+              >
+                <StatusGlyph
+                  status="active"
+                  aria-hidden="true"
+                />
+                <span aria-hidden="true">{{ formatCount(runningCount ?? 0) }}</span>
+                <span class="sr-only">{{ runningChipLabel }}</span>
               </span>
               <span
                 v-else-if="slot === 'kind'"
