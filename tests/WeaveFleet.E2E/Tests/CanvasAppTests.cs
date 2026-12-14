@@ -93,6 +93,10 @@ public sealed class CanvasAppTests : CanvasE2ETestBase,
                 await Strip.GetByRole(AriaRole.Button, new() { Name = "Output" }).ClickAsync();
                 await Assertions.Expect(Page.GetByLabel("Output", new() { Exact = true }).Filter(new() { HasText = "restarted by Fleet" }))
                     .ToBeVisibleAsync(new() { Timeout = 30_000 });
+                // And the app's own first line after it: shot before it arrives, the output is a line shorter.
+                await Assertions.Expect(Page.GetByLabel("Output", new() { Exact = true })
+                        .Filter(new() { HasTextRegex = new System.Text.RegularExpressions.Regex(@"restarted by Fleet[\s\S]*tiny app listening on") }))
+                    .ToBeVisibleAsync(new() { Timeout = 30_000 });
                 await ShootAsync("app-act-agent");
             }
             finally

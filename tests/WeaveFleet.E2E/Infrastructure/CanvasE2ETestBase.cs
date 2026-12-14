@@ -152,11 +152,18 @@ public abstract class CanvasE2ETestBase : E2ETestBase
 
     // Shoots until two pictures in a row are byte for byte the same (layout that settles after the animations, such as a
     // tab strip measuring itself, is still moving otherwise), then saves that one. Gives up after 10 and saves the last.
-    private async Task ScreenshotToAsync(string file)
+    protected async Task ScreenshotToAsync(string file)
     {
-        // The time's text changes its width from run to run, and so would its mask: give it one width.
+        // The time's text changes its width from run to run, and so would its mask: give it one width. A style rule, not
+        // an inline style, so it holds for a time that appears (or is drawn again) after this line.
         await Page.EvaluateAsync(
-            "() => document.querySelectorAll('.page-canvas__choice-time').forEach(e => { e.style.display = 'inline-block'; e.style.width = '9em'; })");
+            "() => { if (document.getElementById('e2e-fixed-time')) return; const s = document.createElement('style'); s.id = 'e2e-fixed-time';"
+            + " s.textContent = '.page-canvas__choice-time { display: inline-block !important; width: 9em !important; white-space: nowrap !important; overflow: hidden !important; vertical-align: bottom; }';"
+            + " document.head.appendChild(s); }");
+        // Hover is part of a picture: the pointer stays where the last click left it, and a tab strip that scrolls under it
+        // lights a different tab from run to run. Park it in a corner that nothing answers to.
+        await Page.Mouse.MoveAsync(1, 1);
+        await SettleAsync();
         byte[]? previous = null;
         for (var attempt = 0; attempt < 10; attempt++)
         {

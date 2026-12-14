@@ -124,7 +124,10 @@ public sealed class CanvasPlanTests : CanvasE2ETestBase,
             await Assertions.Expect(PlanFrame.Locator(".step")).ToHaveCountAsync(3);
             var overflow = await PlanFrame.Locator("body").EvaluateAsync<bool>("() => document.documentElement.scrollWidth > document.documentElement.clientWidth");
             Assert.False(overflow, "The plan scrolls sideways at 390 px.");
-            await Page.ScreenshotAsync(new() { Path = Path.Combine(ScreensDirectory, "plan-phone-sheet-phone.png") });
+            // The sheet slides in and the frame draws itself: settle, mask and shoot until two pictures agree.
+            Directory.CreateDirectory(ScreensDirectory);
+            await SettleAsync();
+            await ScreenshotToAsync("plan-phone-sheet-phone.png");
         });
     }
 
