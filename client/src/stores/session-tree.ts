@@ -244,7 +244,10 @@ export const useSessionTreeStore = defineStore("session-tree", () => {
         position: Number.MAX_SAFE_INTEGER,
         sessionCount: roots.length,
         rootCount: roots.length,
-        liveCount: page.items.reduce((sum, item) => sum + (item.activityStatus === "busy" ? 1 : 0), 0),
+        liveCount: page.items.reduce(
+          (sum, item) => sum + (item.activityStatus === "busy" || item.activityStatus === "retry" || (item.runningWorkCount ?? 0) > 0 ? 1 : 0),
+          0,
+        ),
         waitingCount: page.items.reduce((sum, item) => sum + (item.sessionStatus === "waiting_input" ? 1 : 0), 0),
         lastActivityAt: latest,
         createdAt: latest ?? "",

@@ -103,6 +103,18 @@ describe("useSessionTreeUpdates", () => {
     ]));
   });
 
+  it("refreshes the counts when running work starts or ends, not only on turn changes", async () => {
+    vi.useFakeTimers();
+    mountUpdates();
+
+    send("work.started", "s-1");
+    send("work.ended", "s-1");
+    expect(asked).toEqual([]);
+    vi.advanceTimersByTime(TREE_ACTIVITY_SETTLE_MS);
+    vi.useRealTimers();
+    await vi.waitFor(() => expect(asked).toContain("/api/projects"));
+  });
+
   it("reads everything on screen again after a reconnect", async () => {
     mountUpdates();
     reconnects[0]!();
