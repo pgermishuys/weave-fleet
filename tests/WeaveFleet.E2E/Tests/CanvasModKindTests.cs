@@ -23,6 +23,7 @@ public sealed class CanvasModKindTests : CanvasE2ETestBase,
 {
     private const string Kind = "mod:flaky-tests:board";
     private const string User = "local-user";
+    private static readonly string[] ThemeRounds = ["dark", "light", "dark"];
 
     public CanvasModKindTests(FleetWebApplicationFactory factory, PlaywrightFixture playwright)
         : base(factory, playwright) { }
@@ -110,6 +111,13 @@ public sealed class CanvasModKindTests : CanvasE2ETestBase,
                 await ExpectTurnIdleAsync();
                 var sandbox = await Page.Locator("iframe[data-testid='declared-canvas-frame']").GetAttributeAsync("sandbox");
                 Assert.DoesNotContain("allow-same-origin", sandbox, StringComparison.Ordinal);
+                // mod-kind-frame-theme: the frame's text reads on its background in dark and light, and follows a switch while open.
+                foreach (var theme in ThemeRounds)
+                {
+                    await SwitchThemeAsync(theme);
+                    await AssertFrameContrastAsync(theme);
+                }
+
                 await ShootAsync("mod-kind-frame");
 
                 // mod-kind-act-asks: the agent calls the action; Fleet asks first, and the mod's action runs only after Allow.
@@ -152,6 +160,51 @@ public sealed class CanvasModKindTests : CanvasE2ETestBase,
                 SetModLoaded(false);
             }
         });
+    }
+
+    private async Task SwitchThemeAsync(string name)
+    {
+        await Page.EvaluateAsync("t => { document.documentElement.dataset.theme = t; }", name);
+        await SettleAsync();
+    }
+
+    /// <summary>
+    /// The frame's list text against what it's drawn on (the first opaque background up its ancestors), as theme-contrast.test.ts
+    /// holds Fleet's own text: at least 4.5:1. Retries for a moment, since the theme reaches the frame by a message.
+    /// </summary>
+    private async Task AssertFrameContrastAsync(string theme)
+    {
+        const string Probe = "(under) => { const walk = (e) => { for (; e; e = e.parentElement) { const c = getComputedStyle(e).backgroundColor;"
+            + " if (c && !/rgba?\\(.*, 0\\)$|transparent/.test(c)) return c; } return under; };"
+            + " const rows = [...document.querySelectorAll('#tests li > span:last-child, #tests li > .count, #name')];"
+            + " return rows.map(e => [getComputedStyle(e).color, walk(e)]); }";
+        var frame = Page.Frames.First(f => f != Page.MainFrame && f.Url.Contains("/pages/kinds/", StringComparison.Ordinal));
+        double worst = 0;
+        for (var attempt = 0; attempt < 20; attempt++)
+        {
+            var under = await Page.Locator("iframe[data-testid='declared-canvas-frame']").EvaluateAsync<string>("e => getComputedStyle(e).backgroundColor");
+            var pairs = await frame.EvaluateAsync<string[][]>(Probe, under);
+            Assert.NotEmpty(pairs);
+            worst = pairs.Min(p => Contrast(p[0], p[1]));
+            if (worst >= 4.5)
+                return;
+            await Task.Delay(250);
+        }
+
+        Assert.True(worst >= 4.5, $"In {theme}, the mod frame's text has contrast {worst:0.00}:1 on its background (needs 4.5:1).");
+    }
+
+    private static double Contrast(string foreground, string background)
+    {
+        static double Luminance(string css)
+        {
+            var parts = System.Text.RegularExpressions.Regex.Matches(css, @"[\d.]+").Select(m => double.Parse(m.Value, System.Globalization.CultureInfo.InvariantCulture)).Take(3).ToArray();
+            double Channel(double v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.Pow((v + 0.055) / 1.055, 2.4); }
+            return 0.2126 * Channel(parts[0]) + 0.7152 * Channel(parts[1]) + 0.0722 * Channel(parts[2]);
+        }
+
+        var (a, b) = (Luminance(foreground), Luminance(background));
+        return (Math.Max(a, b) + 0.05) / (Math.Min(a, b) + 0.05);
     }
 
     /// <summary>The services the mod's actions use: Fleet's own, but a host that answers <c>canvas.act</c> as the sample's hook does.</summary>

@@ -201,6 +201,14 @@ loaded mod is in `fleet_canvas_kinds` and in the session's **+** menu under *Fro
 - **`view: { frame: "./board.html" }`** draws the mod's page in the same sandbox Plan uses (scripts, no Fleet origin), served from the
   mod's folder at `/pages/kinds/<kind id>/` with Fleet's theme and the `fleetCanvas` SDK (`connect`, `onState`, `write`, `reply`,
   `attention`) added. Files must be inside the mod's folder (a link out is refused), up to 5 MB each; `mod.json` is never served.
+- **Theme.** The frame has none of Fleet's own variables (`--text`, `--main-bg`, … are not defined in it). Fleet adds `--fleet-*`
+  variables and `color-scheme` to the page before it draws, and sends them again when the theme changes while the tab is open, so
+  style with these and the frame follows dark, light and a theme switch with no code of yours: `--fleet-bg` (the page),
+  `--fleet-surface` (cards), `--fleet-text`, `--fleet-muted`, `--fleet-border`, `--fleet-accent`, `--fleet-accent-surface`,
+  `--fleet-accent-text`, `--fleet-success`, `--fleet-warning`, `--fleet-danger`, `--fleet-info`, `--fleet-radius`,
+  `--fleet-font-sans`, `--fleet-font-mono`, `--fleet-font-size` and `--fleet-chart-1` … `--fleet-chart-5`. A colour you write
+  yourself is the same in dark and light, so one that reads on one fails on the other: use the variables, and keep text at 4.5:1
+  against what it sits on.
 - **`view: { pane: true }`** is drawn by the mod's `ui.render` hook for `Pane`, with `e.requestId` the canvas's id and
   `e.props = { title, kind, canvasId, version, state }`. It is drawn again when the state changes or the mod redraws.
 - **Actions.** `actions` are listed to the agent by `fleet_canvas_kinds` and run through `fleet_canvas_act` as the

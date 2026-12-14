@@ -5,13 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Flaky tests</title>
 <style>
-  body { margin: 0; padding: 16px; font: 14px/1.5 var(--font, system-ui, sans-serif); color: var(--text); background: var(--main-bg); }
+  body { margin: 0; padding: 16px; font: var(--fleet-font-size, 14px)/1.5 var(--fleet-font-sans, system-ui, sans-serif); color: var(--fleet-text); background: var(--fleet-bg); }
   h1 { margin: 0 0 12px; font-size: 16px; }
   ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-  li { display: flex; gap: 10px; align-items: baseline; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--card-bg); }
-  .count { min-width: 5.5em; color: var(--muted); }
-  .q { text-decoration: line-through; color: var(--muted); }
-  .empty { color: var(--muted); }
+  li { display: flex; gap: 10px; align-items: baseline; padding: 8px 10px; border: 1px solid var(--fleet-border); border-radius: var(--fleet-radius, 8px); background: var(--fleet-surface); }
+  .count { min-width: 5.5em; color: var(--fleet-muted); }
+  .q { text-decoration: line-through; color: var(--fleet-muted); }
+  .empty { color: var(--fleet-muted); }
 </style>
 </head>
 <body>
