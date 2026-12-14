@@ -8,6 +8,8 @@ name: Dev build
 # Each platform publishes as soon as it's built (Linux doesn't wait for the 28-minute Mac build). A newer merge cancels
 # a build still running: the newest wins.
 on:
+  push: # TEMP-TEST
+    branches: ['fleet/**']
   workflow_run:
     workflows: [CI]
     types: [completed]
@@ -30,14 +32,14 @@ permissions:
 # Only a run that will build takes the group: a red CI run on main starts a (skipped) run of this workflow, and it mustn't
 # cancel a build that's going.
 concurrency:
-  group: ${{ (github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')) && format('dev-build-{0}', inputs.release_tag || 'dev') || format('dev-build-skipped-{0}', github.run_id) }}
+  group: ${{ (github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')) && format('dev-build-{0}', inputs.release_tag || 'dev-test') || format('dev-build-skipped-{0}', github.run_id) }}
   cancel-in-progress: true
 
 jobs:
   version:
     name: Work out the version
     # CI's push run on main that passed (a pull request's run, or a red one, builds nothing).
-    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
@@ -63,7 +65,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           EVENT: ${{ github.event_name }}
-          RELEASE_TAG: ${{ inputs.release_tag || 'dev' }}
+          RELEASE_TAG: ${{ inputs.release_tag || 'dev-test' }}
         run: |
           sha="$(git rev-parse HEAD)"
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
