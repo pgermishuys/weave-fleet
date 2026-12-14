@@ -139,8 +139,17 @@ public sealed class CanvasActionAskTests : CanvasE2ETestBase,
             await Assertions.Expect(Page.GetByTestId("allowed-popover")).ToBeVisibleAsync();
             await Page.GetByTestId("allowed-remove").ClickAsync();
             await Assertions.Expect(Page.GetByTestId("allowed-chip")).ToHaveCountAsync(0);
-            await using var after = ServerServices.CreateAsyncScope();
-            Assert.Empty(await after.ServiceProvider.GetRequiredService<ISessionPermissionRuleRepository>().ListAsync(sessionId));
+            // The chip goes the moment Remove is clicked; the DELETE lands a beat later. Wait for the saved list to empty.
+            var deadline = DateTime.UtcNow.AddSeconds(15);
+            IReadOnlyList<SessionPermissionRule> left;
+            while (true)
+            {
+                await using var after = ServerServices.CreateAsyncScope();
+                left = await after.ServiceProvider.GetRequiredService<ISessionPermissionRuleRepository>().ListAsync(sessionId);
+                if (left.Count == 0 || DateTime.UtcNow > deadline) break;
+                await Task.Delay(100);
+            }
+            Assert.Empty(left);
         });
     }
 }
