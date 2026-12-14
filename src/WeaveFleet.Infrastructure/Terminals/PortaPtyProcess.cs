@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Porta.Pty;
 using WeaveFleet.Application.Terminals;
 
@@ -10,6 +11,28 @@ internal sealed class PortaPtyProcess : IPtyProcess
     private readonly SemaphoreSlim _writeLock = new(1, 1);
     private volatile bool _killed;
     private int _disposed;
+    private static readonly TimeSpan ExitGrace = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan DisposeGrace = TimeSpan.FromSeconds(5);
+
+    [DllImport("libc", EntryPoint = "kill")]
+    private static extern int KillNative(int pid, int signal);
+
+    private void KillSession()
+    {
+        if (OperatingSystem.IsWindows())
+            return;
+
+        try
+        {
+            // forkpty makes the shell a session and group leader, so -pid is every process in its group.
+            _ = KillNative(-_connection.Pid, 9);
+            _ = KillNative(_connection.Pid, 9);
+        }
+        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException)
+        {
+            // No libc to call: the connection's own kill is all there is.
+        }
+    }
 
     public PortaPtyProcess(IPtyConnection connection)
     {
@@ -96,9 +119,18 @@ internal sealed class PortaPtyProcess : IPtyProcess
 
         Kill();
         // Give the exit event a moment so Exited reports how the process ended.
-        await Task.WhenAny(_exited.Task, Task.Delay(TimeSpan.FromSeconds(2))).ConfigureAwait(false);
+        if (await Task.WhenAny(_exited.Task, Task.Delay(ExitGrace)).ConfigureAwait(false) != _exited.Task)
+        {
+            // SIGHUP didn't end it (a wedged shell, or a handler that ignores it). Porta.Pty only ever sends SIGHUP,
+            // so end the whole session, which the shell leads, for good: the shell and everything it started.
+            KillSession();
+            await Task.WhenAny(_exited.Task, Task.Delay(ExitGrace)).ConfigureAwait(false);
+        }
+
         _connection.ProcessExited -= OnProcessExited;
-        _connection.Dispose();
+        // Dispose closes the descriptor and joins no one, but it is synchronous native work: never let it hold the
+        // caller (a session closing, a test finishing) for longer than a moment.
+        await Task.Run(_connection.Dispose).WaitAsync(DisposeGrace).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         _exited.TrySetResult(new PtyExit(null, Killed: true));
         _writeLock.Dispose();
     }

@@ -82,6 +82,25 @@ public sealed class PortaPtyProcessTests : IDisposable
     }
 
     [Fact]
+    public async Task Dispose_EndsAShellThatIgnoresHangup()
+    {
+        if (!OperatingSystem.IsLinux()) return;
+
+        var shell = await Shell.StartAsync(_workDir);
+        var pid = shell.Process.Pid;
+        await shell.SendAsync("trap '' HUP; echo trapped-ok\r");
+        (await shell.WaitForAsync("trapped-ok")).ShouldBeTrue(shell.Output);
+
+        await shell.DisposeAsync().AsTask().WaitAsync(Timeout);
+
+        // Reaped by Porta.Pty's watcher once SIGKILL lands; give it a moment.
+        var sw = Stopwatch.StartNew();
+        while (Directory.Exists($"/proc/{pid}") && sw.Elapsed < Timeout)
+            await Task.Delay(50);
+        Directory.Exists($"/proc/{pid}").ShouldBeFalse("the shell should be gone after dispose");
+    }
+
+    [Fact]
     public async Task Kill_EndsTheShellAndTheProcessesItStarted()
     {
         if (!OperatingSystem.IsLinux()) return;
