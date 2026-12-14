@@ -62,6 +62,36 @@ public sealed class PageChoiceTests : IDisposable
     }
 
     [Fact]
+    public async Task A_pick_sent_while_Fleet_checks_the_page_shows_as_sent_and_the_session_works_again_at_once()
+    {
+        var checker = new HeldPageChecker();
+        var bridge = new PageBridge(
+            [NewCallers()], new ScopedUser(), new CanvasService(_canvasRepository, new FakeEventBroadcaster(), new ScopedUser()),
+            new FakePageStore(), new InMemorySessionRepository(), checker, new FixedFleetUrl(), _choices);
+
+        var shown = bridge.ShowAsync(Token, OpenCodeSessionId, Mockup(), "Layouts", waitForChoice: true, callId: CallId);
+        await checker.Started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        Statuses().ShouldBe([ActivityStatuses.WaitingInput]);
+        _activity.Update(SessionId, ActivityStatuses.WaitingInput, "owner-user");
+
+        var answer = PageChoiceAnswer.Picked("b", "Layout B");
+        _choices.End(SessionId, CallId, answer).ShouldBeTrue();
+        await bridge.AcknowledgeChoiceAsync(SessionId, CallId, answer);
+
+        // The check is still running, and the page already says the pick is in; the turn isn't waiting on the user.
+        (await PageAsync()).Choice!.Status.ShouldBe(PageChoiceState.Answered);
+        Statuses().ShouldBe([ActivityStatuses.Busy]);
+        _activity.Update(SessionId, ActivityStatuses.Busy, "owner-user");
+
+        // The call still hands the pick to the agent once it returns.
+        checker.Done.SetResult(PageCheckOutcome.Found([]));
+        var output = (await shown).Value!;
+        var round = (await bridge.WaitForChoiceAsync(Token, OpenCodeSessionId, CallId, output.CanvasId)).Value!;
+        round.Title.ShouldBe("Picked Layout B");
+        Statuses().ShouldBeEmpty();
+    }
+
+    [Fact]
     public async Task The_page_waits_for_the_pick_while_Fleet_is_still_checking_it()
     {
         // On a Mac runner the check took up to 96 s; the user mustn't be kept from picking for that long.

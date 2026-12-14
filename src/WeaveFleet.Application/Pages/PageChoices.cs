@@ -122,6 +122,18 @@ public sealed class PageChoices
             _events.RaiseStatus(sessionId, ActivityStatuses.Busy);
     }
 
+    /// <summary>
+    /// The user's answer is in, but the call that holds the wait hasn't heard it yet (Fleet is still checking the page):
+    /// the turn works again now, unless another page still waits for a pick. The call's wait stays until it settles.
+    /// </summary>
+    public void Acknowledge(string sessionId, string callId)
+    {
+        if (_waits.Any(pair => pair.Key.Session == sessionId && pair.Key.Call != callId && !pair.Value.Answer.Task.IsCompleted))
+            return;
+        if (_activity.Get(sessionId)?.ActivityStatus == ActivityStatuses.WaitingInput)
+            _events.RaiseStatus(sessionId, ActivityStatuses.Busy);
+    }
+
     /// <summary>Forgets the session's waits: its harness process went away, and the calls with it.</summary>
     public void Forget(string sessionId)
     {

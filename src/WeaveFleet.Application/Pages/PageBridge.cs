@@ -151,6 +151,34 @@ public sealed class PageBridge(
                 Choice: new PageChoiceOutput(false, answer)));
         }, ct);
 
+    /// <summary>
+    /// The user's answer reached Fleet while the call that holds the wait is still busy (checking the page): the page
+    /// says the pick is in and the session works again at once, not when the call returns and the agent hears it.
+    /// </summary>
+    public async Task AcknowledgeChoiceAsync(string sessionId, string callId, PageChoiceAnswer answer)
+    {
+        var tab = (await PageTabsAsync(sessionId, CancellationToken.None))
+            .FirstOrDefault(t => t.State.Choice is { Status: PageChoiceState.Waiting } waiting && waiting.CallId == callId);
+        if (tab is not null)
+        {
+            var ended = answer.Answered
+                ? new PageChoiceState(callId, PageChoiceState.Answered, Now(), answer.Value, answer.Summary)
+                : new PageChoiceState(callId, PageChoiceState.NotAnswered, Now(), Reason: answer.Reason);
+            await canvases.UpdatePageAsync(
+                sessionId, tab.Canvas.Id,
+                page => page.Choice is { Status: PageChoiceState.Waiting } waiting && waiting.CallId == callId ? Settled(page, ended) : null,
+                CancellationToken.None);
+        }
+
+        choices?.Acknowledge(sessionId, callId);
+
+        static PageState Settled(PageState page, PageChoiceState choice)
+        {
+            page.Choice = choice;
+            return page;
+        }
+    }
+
     /// <summary>Says on the page how its wait ended, then lets the session work again.</summary>
     private async Task<Canvas?> SettleChoiceAsync(string sessionId, string canvasId, string callId, PageChoiceAnswer answer)
     {
