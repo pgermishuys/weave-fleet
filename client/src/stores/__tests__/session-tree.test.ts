@@ -61,6 +61,23 @@ describe("session tree store", () => {
     expect(asked.filter((path) => path.includes("__scratch__"))).toHaveLength(1);
   });
 
+  it("counts a retrying session or one with running work as live in Ungrouped, as the server does", async () => {
+    answers.set("/api/projects", []);
+    answers.set("/api/sessions/tree?projectId=__scratch__&limit=200", {
+      items: [
+        row("busy", "2026-10-01T10:00:00.000Z", { projectId: null, activityStatus: "busy" }),
+        row("retry", "2026-10-02T10:00:00.000Z", { projectId: null, activityStatus: "retry" }),
+        row("bg", "2026-10-03T10:00:00.000Z", { projectId: null, activityStatus: "idle", runningWorkCount: 2 }),
+        row("idle", "2026-10-04T10:00:00.000Z", { projectId: null, activityStatus: "idle" }),
+      ],
+      nextBefore: null,
+    });
+    const tree = useSessionTreeStore();
+    await tree.loadProjects();
+
+    expect(tree.ungrouped?.liveCount).toBe(3);
+  });
+
   it("has no Ungrouped entry while every session has a project", async () => {
     answers.set("/api/projects", []);
     answers.set("/api/sessions/tree?projectId=__scratch__&limit=200", { items: [], nextBefore: null });

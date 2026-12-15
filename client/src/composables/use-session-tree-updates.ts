@@ -11,8 +11,8 @@ export const TREE_ACTIVITY_SETTLE_MS = 1000;
 const ROW_EVENTS = new Set(["session_created", "session_changed", "session_unarchived"]);
 /** The sessions an event takes out of the list. */
 const GONE_EVENTS = new Set(["session_archived", "session_deleted"]);
-/** Events that move a session's state or activity, and so the counts above it. */
-const ACTIVITY_EVENTS = new Set(["activity_status", "session_activity"]);
+/** Events that move a session's state or activity (a turn, or work it left running), and so the counts above it. */
+const ACTIVITY_EVENTS = new Set(["activity_status", "session_activity", "work.started", "work.ended"]);
 
 function sessionIdOf(event: DomainEvent): string | null {
   const payload = event.payload as { sessionId?: unknown } | null | undefined;

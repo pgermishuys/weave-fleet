@@ -12,11 +12,12 @@ public sealed class SessionTreeServiceTests
 {
     private readonly InMemorySessionRepository _sessions = new();
     private readonly SessionActivityTracker _activity = new();
+    private readonly InMemoryDelegationRepository _work = new();
     private readonly SessionTreeService _sut;
 
     public SessionTreeServiceTests()
     {
-        _sut = new SessionTreeService(_sessions, _activity);
+        _sut = new SessionTreeService(_sessions, _activity, _work);
         _sessions.Seed(
             Make("root", 0),
             Make("kid", 1, startedBy: "root"),
@@ -64,6 +65,29 @@ public sealed class SessionTreeServiceTests
         projects["p1"].LiveCount.ShouldBe(1);
         projects["p1"].WaitingCount.ShouldBe(1);
         projects["p1"].RootCount.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task A_session_with_running_work_counts_as_live_even_between_turns()
+    {
+        _work.Seed(
+            new Delegation { Id = "d1", ParentSessionId = "grandkid", Status = "running", Kind = "shell" },
+            new Delegation { Id = "d2", ParentSessionId = "kid", Status = "completed", Kind = "shell" },
+            new Delegation { Id = "d3", ParentSessionId = "stopped", Status = "running", Kind = "shell" });
+
+        var page = (await _sut.RootsAsync("p1", null, null, null)).Value;
+
+        page.Entries[0].Rollup.LiveCount.ShouldBe(1);
+        (await _sut.ProjectRollupsAsync())["p1"].LiveCount.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task Running_work_in_a_session_that_is_also_busy_counts_once()
+    {
+        _activity.Update("grandkid", ActivityStatuses.Busy, "user-1");
+        _work.Seed(new Delegation { Id = "d1", ParentSessionId = "grandkid", Status = "running", Kind = "shell" });
+
+        (await _sut.ProjectRollupsAsync())["p1"].LiveCount.ShouldBe(1);
     }
 
     [Fact]
