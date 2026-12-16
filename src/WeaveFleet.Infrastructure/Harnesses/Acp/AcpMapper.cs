@@ -262,6 +262,43 @@ internal sealed class AcpMapper(string sessionId, Func<string, JsonElement, Flee
         ContextSplit = new ContextSplit { Messages = (int)Math.Max(0, conversation ?? 0), Setup = setup, Remainder = "agent" };
     }
 
+    /// <summary>
+    /// The view an MCP tool returned, as the metadata Fleet's card reads (<c>mcpApp</c>: the server, its <c>ui://</c>
+    /// resource and the result the view gets), from weave-copilot's <c>_meta.uiResource</c>; null for any other call.
+    /// The view's HTML isn't kept here: the card reads it through the session (<c>_fleet/mcp_app/read</c>). The result the
+    /// view gets is the tool's own (<c>_meta.mcpResult</c>) when the agent passes it, else its text.
+    /// </summary>
+    internal static JsonElement? McpAppMetadata(JsonElement update, string? output)
+    {
+        if (!update.TryGetProperty("_meta", out var meta) || meta.ValueKind != JsonValueKind.Object
+            || !meta.TryGetProperty("uiResource", out var ui) || ui.ValueKind != JsonValueKind.Object
+            || Str(ui, "server") is not { Length: > 0 } server || Str(ui, "uri") is not { } uri || !uri.StartsWith("ui://", StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        var app = new JsonObject { ["server"] = server, ["resourceUri"] = uri };
+        // The tool's own result (MCP blocks, structuredContent, _meta), when the agent passes it (_meta.mcpResult).
+        if (meta.TryGetProperty("mcpResult", out var result) && result.ValueKind == JsonValueKind.Object)
+        {
+            app["content"] = result.TryGetProperty("content", out var blocks) && blocks.ValueKind == JsonValueKind.Array
+                ? JsonNode.Parse(blocks.GetRawText())
+                : new JsonArray();
+            if (result.TryGetProperty("structuredContent", out var structured) && structured.ValueKind is not (JsonValueKind.Null or JsonValueKind.Undefined))
+                app["structuredContent"] = JsonNode.Parse(structured.GetRawText());
+            if (result.TryGetProperty("_meta", out var resultMeta) && resultMeta.ValueKind == JsonValueKind.Object)
+                app["meta"] = JsonNode.Parse(resultMeta.GetRawText());
+            return Json(new JsonObject { ["mcpApp"] = app });
+        }
+
+        // Otherwise the result's text, which is what the model read.
+        var text = update.TryGetProperty("rawOutput", out var raw) && raw.ValueKind == JsonValueKind.Object && Str(raw, "content") is { } content
+            ? content
+            : output;
+        app["content"] = text is null ? new JsonArray() : new JsonArray(new JsonObject { ["type"] = "text", ["text"] = text });
+        return Json(new JsonObject { ["mcpApp"] = app });
+    }
+
     /// <summary>The call's tokens in <c>_meta.call</c>, each counted once; null when the update has none.</summary>
     private static ContextCall? SplitCall(JsonElement update)
     {
@@ -573,18 +610,20 @@ internal sealed class AcpMapper(string sessionId, Func<string, JsonElement, Flee
             : null;
         if (status is "completed" or "failed")
             _arguments.Remove(callId);
+        // A view the MCP tool returned (views from MCP tools): weave-copilot names it in _meta.uiResource.
+        var metadata = fleet?.Metadata ?? (status == "completed" ? McpAppMetadata(update, output) : null);
         ToolInvocationState state = status switch
         {
             "completed" => new ToolCompletedState
             {
-                Input = Json(node), Output = output is null ? null : Json(output), Title = fleet?.Title ?? Str(update, "title"), Metadata = fleet?.Metadata,
+                Input = Json(node), Output = output is null ? null : Json(output), Title = fleet?.Title ?? Str(update, "title"), Metadata = metadata,
             },
             "failed" => new ToolErrorState { Input = Json(node), Output = output is null ? null : Json(output), Error = output ?? "The tool call failed." },
             "pending" => new ToolPendingState { Input = Json(node) },
             _ => new ToolRunningState { Input = Json(node) },
         };
         var useState = status switch { "completed" => ToolUseState.Completed, "failed" => ToolUseState.Error, "pending" => ToolUseState.Pending, _ => ToolUseState.Running };
-        UpsertTool(events, callId, name, node, state, useState, output, fleet);
+        UpsertTool(events, callId, name, node, state, useState, output, fleet, metadata);
 
         var changes = status is "completed" or "failed" && _changes.Remove(callId, out var made) ? made : [];
         if (status == "completed" && name == "edit" && (FirstPath(update) ?? node["path"]?.GetValue<string>()) is { } written)
@@ -599,7 +638,7 @@ internal sealed class AcpMapper(string sessionId, Func<string, JsonElement, Flee
 
     private void UpsertTool(
         List<HarnessEvent> events, string callId, string name, JsonNode input, ToolInvocationState state, ToolUseState useState, string? output = null,
-        FleetToolCallRecord? fleet = null)
+        FleetToolCallRecord? fleet = null, JsonElement? metadata = null)
     {
         if (_detached.TryGetValue(callId, out var detached))
         {
@@ -618,7 +657,7 @@ internal sealed class AcpMapper(string sessionId, Func<string, JsonElement, Flee
             Output = output is null ? null : Json(output),
             Error = useState == ToolUseState.Error ? output : null,
             Title = fleet?.Title,
-            Metadata = fleet?.Metadata,
+            Metadata = metadata ?? fleet?.Metadata,
         };
         if (existing)
         {
