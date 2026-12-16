@@ -116,6 +116,61 @@ internal sealed partial class OpenCode2HttpClient(HttpClient http, HttpClient ev
         return string.IsNullOrWhiteSpace(text) ? null : JsonNode.Parse(text) is JsonObject reply && reply.TryGetPropertyValue("output", out var output) ? output : null;
     }
 
+    /// <summary>
+    /// Reads a resource of MCP server <paramref name="server"/> for a view in the session (<c>POST
+    /// /api/experimental/mcp/{server}/app/resource</c>, 2.5.0 and later with the <c>mcp_apps</c> flag): MCP's read result,
+    /// <c>{ "contents": [...] }</c>. A refusal (the server isn't connected, the flag is off, the user said no) throws
+    /// <see cref="McpViewRefusedException"/> with V2's reason. Waits without a timeout: a resource other than the view's
+    /// own asks the user first.
+    /// </summary>
+    public async Task<JsonElement> ReadMcpAppResourceAsync(string server, string directory, string sessionId, string uri, CancellationToken ct)
+    {
+        var body = new JsonObject { ["sessionID"] = sessionId, ["uri"] = uri };
+        return await McpAppAsync(server, "resource", directory, body, "read the view", ct).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Calls tool <paramref name="name"/> of MCP server <paramref name="server"/> for a view in the session (<c>POST
+    /// /api/experimental/mcp/{server}/app/call</c>): V2 asks the user as it would for the model's call, and runs only a
+    /// tool the server lets its view call. Returns MCP's call result; a refused or failed call comes back with
+    /// <c>isError</c>. Waits without a timeout, for the user's answer.
+    /// </summary>
+    public async Task<JsonElement> CallMcpAppAsync(string server, string directory, string sessionId, string name, JsonElement? arguments, CancellationToken ct)
+    {
+        var body = new JsonObject { ["sessionID"] = sessionId, ["name"] = name };
+        if (arguments is { ValueKind: JsonValueKind.Object } args)
+            body["arguments"] = JsonNode.Parse(args.GetRawText());
+        try
+        {
+            return await McpAppAsync(server, "call", directory, body, "call the view's tool", ct).ConfigureAwait(false);
+        }
+        catch (McpViewRefusedException ex)
+        {
+            // The view expects a result either way; V2 answers a refusal of the call itself as one too.
+            var refused = new JsonObject { ["isError"] = true, ["content"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = ex.Message }) };
+            using var document = JsonDocument.Parse(refused.ToJsonString());
+            return document.RootElement.Clone();
+        }
+    }
+
+    private async Task<JsonElement> McpAppAsync(string server, string route, string directory, JsonObject body, string action, CancellationToken ct)
+    {
+        using var content = new StringContent(body.ToJsonString(), System.Text.Encoding.UTF8, "application/json");
+        using var response = await events.PostAsync(
+            $"api/experimental/mcp/{Uri.EscapeDataString(server)}/app/{route}?{LocationQuery(directory)}", content, ct).ConfigureAwait(false);
+        var text = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+        if (!response.IsSuccessStatusCode)
+        {
+            var reason = ReadableBody(text);
+            throw new McpViewRefusedException(response.StatusCode == HttpStatusCode.NotFound && reason.Length == 0
+                ? $"The {server} server isn't connected."
+                : reason.Length > 300 ? TextCut.Head(reason, 300) : reason.Length > 0 ? reason : $"OpenCode 2 couldn't {action}.");
+        }
+
+        using var reply = JsonDocument.Parse(text);
+        return reply.RootElement.TryGetProperty("data", out var data) ? data.Clone() : reply.RootElement.Clone();
+    }
+
     public Task<OpenCode2ServerInfo?> GetInfoAsync(CancellationToken ct)
         => http.GetFromJsonAsync("api/info", OpenCode2JsonContext.Default.OpenCode2ServerInfo, ct);
 
