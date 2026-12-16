@@ -279,7 +279,8 @@ internal sealed class AcpMapper(string sessionId, Func<string, JsonElement, Flee
 
         var app = new JsonObject { ["server"] = server, ["resourceUri"] = uri };
         // The tool's own result (MCP blocks, structuredContent, _meta), when the agent passes it (_meta.mcpResult).
-        if (meta.TryGetProperty("mcpResult", out var result) && result.ValueKind == JsonValueKind.Object)
+        // A result too large to pass (omitted: "tooLarge") falls back to the text.
+        if (meta.TryGetProperty("mcpResult", out var result) && result.ValueKind == JsonValueKind.Object && Str(result, "omitted") is null)
         {
             app["content"] = result.TryGetProperty("content", out var blocks) && blocks.ValueKind == JsonValueKind.Array
                 ? JsonNode.Parse(blocks.GetRawText())

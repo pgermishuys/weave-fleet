@@ -68,6 +68,19 @@ public sealed class AcpMcpViewsTests
         metadata.GetProperty("content")[0].GetProperty("text").GetString().ShouldBe("p95 now 212 ms");
     }
 
+    [Fact]
+    public void A_result_too_large_to_pass_falls_back_to_the_text()
+    {
+        var metadata = AcpMapper.McpAppMetadata(J("""
+            {"rawOutput":{"content":"p95 now 212 ms"},
+             "_meta":{"uiResource":{"uri":"ui://harbor-metrics/latency","server":"harbor-metrics","tool":"get_latency"},
+              "mcpResult":{"omitted":"tooLarge","size":2000000}}}
+            """), null)!.Value.GetProperty("mcpApp");
+
+        metadata.GetProperty("content")[0].GetProperty("text").GetString().ShouldBe("p95 now 212 ms");
+        metadata.TryGetProperty("structuredContent", out _).ShouldBeFalse();
+    }
+
     [Theory]
     [InlineData("""{"status":"completed"}""")]
     [InlineData("""{"_meta":{"uiResource":{"uri":"https://harbor.example/x","server":"harbor-metrics"}}}""")]
