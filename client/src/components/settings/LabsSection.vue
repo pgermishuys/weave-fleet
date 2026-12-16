@@ -158,15 +158,16 @@ function openRoute(path: string): void {
       <SettingRow
         id="mcp-views"
         title="Views from MCP tools"
-        summary="Draw the view an MCP server attaches to a tool, under the call (OpenCode 2 for now)."
+        summary="Draw the view an MCP server attaches to a tool, under the call (OpenCode 2 and GitHub Copilot)."
         :adds="addsWhenOn(mcpViews.enabled.value, 'A view under each MCP tool call that has one; Open in side panel')"
         no-open
       >
         <template #more>
           The view runs in a sandbox. Before it calls one of its server's tools, you're asked, with the tool and the view
           named; Always lets that tool run for the rest of the session. The text result is always kept. Works with
-          OpenCode 2 now; GitHub Copilot, Claude Code and Pi can't hand Fleet a view yet. Takes effect on the agent's
-          next session or restart of its server. Off: nothing is fetched and nothing changes.
+          OpenCode 2 and GitHub Copilot; Claude Code and Pi can't hand Fleet a view yet. A session already running gets
+          views once its harness restarts: OpenCode 2's server when it's idle, a GitHub Copilot session's own process on
+          its next start. Off: nothing is fetched and nothing changes.
         </template>
         <template #control>
           <SettingSwitch

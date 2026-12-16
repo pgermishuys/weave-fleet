@@ -7,6 +7,7 @@ using WeaveFleet.Application.Analytics;
 using WeaveFleet.Application.Configuration;
 using WeaveFleet.Application.FleetTools;
 using WeaveFleet.Application.Harnesses;
+using WeaveFleet.Application.McpViews;
 using WeaveFleet.Application.Sessions;
 using WeaveFleet.Domain.Entities;
 using WeaveFleet.Domain.Harnesses;
@@ -186,6 +187,7 @@ public sealed partial class CopilotHarnessRuntime(
     public async Task<IHarnessSession> SpawnAsync(HarnessSpawnOptions options, CancellationToken ct)
     {
         HarnessHelpers.ValidateWorkingDirectory(options.WorkingDirectory);
+        var mcpViews = await IsOnAsync(options.OwnerUserId, McpViewsFeature.PreferenceKey).ConfigureAwait(false);
         var agent = await StartAsync(options.OwnerUserId, options.WorkingDirectory, ct).ConfigureAwait(false);
         var token = FleetTools.Issue(options.SessionId, options.OwnerUserId);
         try
@@ -200,6 +202,8 @@ public sealed partial class CopilotHarnessRuntime(
             {
                 OnEnded = () => Ended(options.SessionId, token, made),
                 ReadFleetTools = () => ReadFleetToolsAsync(options.OwnerUserId, options.SessionId),
+                ReadMcpViews = () => IsOnAsync(options.OwnerUserId, McpViewsFeature.PreferenceKey),
+                McpViews = mcpViews,
                 Relaunch = async relaunchCt => await StartAsync(options.OwnerUserId, options.WorkingDirectory, relaunchCt).ConfigureAwait(false),
                 McpServers = mcpServers,
                 SkillDirectory = skills,
@@ -231,6 +235,7 @@ public sealed partial class CopilotHarnessRuntime(
         if (options.DelegatedChild)
             return new AcpChildSession($"copilot-{Guid.NewGuid():N}", options.ResumeToken, () => FindParentAsync(options));
         HarnessHelpers.ValidateWorkingDirectory(options.WorkingDirectory);
+        var mcpViews = await IsOnAsync(options.OwnerUserId, McpViewsFeature.PreferenceKey).ConfigureAwait(false);
         var agent = await StartAsync(options.OwnerUserId, options.WorkingDirectory, ct).ConfigureAwait(false);
         var token = FleetTools.Issue(options.SessionId, options.OwnerUserId);
         try
@@ -242,6 +247,8 @@ public sealed partial class CopilotHarnessRuntime(
             {
                 OnEnded = () => Ended(options.SessionId, token, made),
                 ReadFleetTools = () => ReadFleetToolsAsync(options.OwnerUserId, options.SessionId),
+                ReadMcpViews = () => IsOnAsync(options.OwnerUserId, McpViewsFeature.PreferenceKey),
+                McpViews = mcpViews,
                 Relaunch = async relaunchCt => await StartAsync(options.OwnerUserId, options.WorkingDirectory, relaunchCt).ConfigureAwait(false),
                 FleetTools = tools,
             };
@@ -320,20 +327,14 @@ public sealed partial class CopilotHarnessRuntime(
         if (InstallerInstance.ManagedCli() is { } cli && string.IsNullOrWhiteSpace(await ReadPreferenceAsync(ownerUserId, PathPreferenceKey).ConfigureAwait(false)))
             arguments.AddRange(["--copilot-cli", cli]);
 
+        // Views from MCP tools (Labs): weave-copilot 0.3.0 reads it once per process, so a running session gets the
+        // change when its process starts again.
+        var mcpApps = await IsOnAsync(ownerUserId, McpViewsFeature.PreferenceKey).ConfigureAwait(false);
         var agent = AcpAgentProcess.Start(await ExecutableAsync(ownerUserId).ConfigureAwait(false), arguments, workingDirectory,
             new Dictionary<string, string>(), loggers.CreateLogger<AcpAgentProcess>());
         try
         {
-            await agent.Client.RequestAsync("initialize", new JsonObject
-            {
-                ["protocolVersion"] = 1,
-                ["clientCapabilities"] = new JsonObject
-                {
-                    ["fs"] = new JsonObject { ["readTextFile"] = false, ["writeTextFile"] = false },
-                    ["terminal"] = false,
-                },
-                ["clientInfo"] = new JsonObject { ["name"] = "weave-fleet", ["version"] = "1" },
-            }, AcpClient.StartupTimeout, ct).ConfigureAwait(false);
+            await agent.Client.RequestAsync("initialize", InitializeRequest(mcpApps), AcpClient.StartupTimeout, ct).ConfigureAwait(false);
             return agent;
         }
         catch (AcpException ex)
@@ -342,6 +343,27 @@ public sealed partial class CopilotHarnessRuntime(
             await agent.DisposeAsync().ConfigureAwait(false);
             throw StartFailure(stderr.Length > 0 ? new InvalidOperationException($"{ex.Message} {stderr}", ex) : ex);
         }
+    }
+
+    /// <summary>
+    /// What Fleet tells weave-copilot when it starts: no file system or terminal of the client's, and with
+    /// <paramref name="mcpApps"/> the opt-in to views from MCP tools (<c>_meta.mcpApps</c>).
+    /// </summary>
+    internal static JsonObject InitializeRequest(bool mcpApps)
+    {
+        var capabilities = new JsonObject
+        {
+            ["fs"] = new JsonObject { ["readTextFile"] = false, ["writeTextFile"] = false },
+            ["terminal"] = false,
+        };
+        if (mcpApps)
+            capabilities["_meta"] = new JsonObject { ["mcpApps"] = true };
+        return new JsonObject
+        {
+            ["protocolVersion"] = 1,
+            ["clientCapabilities"] = capabilities,
+            ["clientInfo"] = new JsonObject { ["name"] = "weave-fleet", ["version"] = "1" },
+        };
     }
 
     private static Task<JsonElement> NewSessionAsync(AcpAgentProcess agent, string directory, JsonArray mcpServers, string? skillDirectory, CancellationToken ct)

@@ -102,6 +102,12 @@ internal sealed partial class AcpHarnessSession : IHarnessSession
     /// <summary>Which of Fleet's tools the session should have now; null where Fleet can't tell (tests).</summary>
     internal Func<Task<FleetToolSwitches?>>? ReadFleetTools { get; init; }
 
+    /// <summary>Whether the process was started with views from MCP tools on (Labs), which Copilot reads once per process.</summary>
+    internal bool McpViews { get; set; }
+
+    /// <summary>Whether views from MCP tools are on now; a change takes a new process, like a change of Fleet's tools.</summary>
+    internal Func<Task<bool>>? ReadMcpViews { get; init; }
+
     /// <summary>Starts a new agent process for the session, as the first one was; null where the session can't restart (tests).</summary>
     internal Func<CancellationToken, Task<IAcpAgent>>? Relaunch { get; init; }
 
@@ -225,6 +231,7 @@ internal sealed partial class AcpHarnessSession : IHarnessSession
     /// <summary>
     /// Copilot lists the tools of Fleet's MCP server once, when its process starts, so a switch that changed since
     /// (Settings → Browser, memory, messages between sessions) takes a new process, which loads the conversation again.
+    /// So does views from MCP tools (Labs), which Copilot reads once per process too.
     /// When that fails, the session carries on with the process it has.
     /// </summary>
     private async Task RefreshFleetToolsAsync(CancellationToken ct)
@@ -235,8 +242,10 @@ internal sealed partial class AcpHarnessSession : IHarnessSession
         await _relaunch.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            if (await ReadFleetTools().ConfigureAwait(false) is { } wanted && wanted != FleetTools)
-                await RelaunchAsync(wanted, ct).ConfigureAwait(false);
+            var tools = await ReadFleetTools().ConfigureAwait(false);
+            var views = ReadMcpViews is null ? McpViews : await ReadMcpViews().ConfigureAwait(false);
+            if ((tools is not null && tools != FleetTools) || views != McpViews)
+                await RelaunchAsync(tools ?? FleetTools, views, ct).ConfigureAwait(false);
         }
         finally
         {
@@ -244,7 +253,7 @@ internal sealed partial class AcpHarnessSession : IHarnessSession
         }
     }
 
-    private async Task RelaunchAsync(FleetToolSwitches wanted, CancellationToken ct)
+    private async Task RelaunchAsync(FleetToolSwitches? wanted, bool views, CancellationToken ct)
     {
         IAcpAgent? next = null;
         var old = _agent;
@@ -280,6 +289,7 @@ internal sealed partial class AcpHarnessSession : IHarnessSession
         }
 
         FleetTools = wanted;
+        McpViews = views;
         LoseRunningWork();
         await old.DisposeAsync().ConfigureAwait(false);
     }
@@ -400,6 +410,61 @@ internal sealed partial class AcpHarnessSession : IHarnessSession
 
     /// <inheritdoc />
     /// <remarks>What weave-copilot last said the context is made of; null until a weave-copilot that says so does.</remarks>
+    /// <inheritdoc />
+    /// <remarks>
+    /// weave-copilot's <c>_fleet/mcp_app/read</c> (0.3.0 and later), for a process Fleet started with views on
+    /// (<c>clientCapabilities._meta.mcpApps</c>). An agent without it can't hand Fleet views (null); one whose session
+    /// has views off says so, and the card shows its words.
+    /// </remarks>
+    public async Task<JsonElement?> ReadMcpViewResourceAsync(string server, string uri, CancellationToken ct)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        try
+        {
+            return await _agent.Client.RequestAsync("_fleet/mcp_app/read",
+                new JsonObject { ["sessionId"] = ResumeToken, ["server"] = server, ["uri"] = uri }, ct).ConfigureAwait(false);
+        }
+        catch (AcpException ex) when (ex.Code == MethodNotFound)
+        {
+            return null;
+        }
+        catch (AcpException ex)
+        {
+            throw new McpViewRefusedException(ex.Message, ex);
+        }
+    }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// weave-copilot's <c>_fleet/mcp_app/call</c>: it asks first with <c>session/request_permission</c> (the CLI itself
+    /// wouldn't), and Fleet's card names the view. A refusal, or any failure, goes back to the view as a failed result.
+    /// </remarks>
+    public async Task<JsonElement?> CallMcpViewToolAsync(string server, string name, JsonElement? arguments, CancellationToken ct)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        var request = new JsonObject { ["sessionId"] = ResumeToken, ["server"] = server, ["tool"] = name };
+        if (arguments is { ValueKind: JsonValueKind.Object } args)
+            request["arguments"] = JsonNode.Parse(args.GetRawText());
+        try
+        {
+            return await _agent.Client.RequestAsync("_fleet/mcp_app/call", request, ct).ConfigureAwait(false);
+        }
+        catch (AcpException ex) when (ex.Code == MethodNotFound)
+        {
+            return null;
+        }
+        catch (AcpException ex)
+        {
+            var reason = ex.Code == PermissionRefused ? "The user said no to this call." : ex.Message;
+            var refused = new JsonObject { ["isError"] = true, ["content"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = reason }) };
+            using var document = JsonDocument.Parse(refused.ToJsonString());
+            return document.RootElement.Clone();
+        }
+    }
+
+    /// <summary>weave-copilot's answer to a view's call the user refused or never answered.</summary>
+    private const int PermissionRefused = -32003;
+
     public Task<ContextSplit?> GetContextSplitAsync(CancellationToken ct) => Task.FromResult(_mapper.ContextSplit);
 
     /// <summary>
@@ -508,15 +573,18 @@ internal sealed partial class AcpHarnessSession : IHarnessSession
             return Outcome(parameters, decision);
 
         var id = Guid.NewGuid().ToString("N");
+        var view = ViewOf(call);
         var ask = new PermissionAsk
         {
             Id = id,
             SessionId = _fleetSessionId,
             Kind = PermissionKinds.Classify(tool),
             Tool = tool,
-            Title = _mapper.CommandOf(call, AcpMapper.Str(call, "toolCallId")) ?? AcpMapper.Str(call, "title"),
+            // A view's call shows what it's called with; the tool and the view are on the card already.
+            Title = view is not null ? ViewArguments(call) ?? AcpMapper.Str(call, "title") : _mapper.CommandOf(call, AcpMapper.Str(call, "toolCallId")) ?? AcpMapper.Str(call, "title"),
             CallId = AcpMapper.Str(call, "toolCallId"),
             Directory = _workingDirectory,
+            View = view,
         };
         var answer = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
         _asks[id] = answer;
@@ -526,6 +594,21 @@ internal sealed partial class AcpHarnessSession : IHarnessSession
         var reply = await answer.Task.ConfigureAwait(false);
         return Outcome(parameters, reply);
     }
+
+    /// <summary>
+    /// The server whose view asks to call one of its tools (weave-copilot puts <c>_meta.mcpApp</c> on that ask); null
+    /// for the agent's own calls.
+    /// </summary>
+    internal static string? ViewOf(JsonElement call)
+        => call.TryGetProperty("_meta", out var meta) && meta.ValueKind == JsonValueKind.Object
+           && meta.TryGetProperty("mcpApp", out var app) && app.ValueKind == JsonValueKind.Object
+            ? AcpMapper.Str(app, "server")
+            : null;
+
+    private static string? ViewArguments(JsonElement call)
+        => call.TryGetProperty("rawInput", out var input) && input.ValueKind == JsonValueKind.Object && input.EnumerateObject().Any()
+            ? input.GetRawText()
+            : null;
 
     /// <summary>
     /// The ACP answer for Fleet's: the option of the matching kind, or for Always one that allows once when the agent offers
@@ -566,10 +649,14 @@ internal sealed partial class AcpHarnessSession : IHarnessSession
         if (!_asks.TryRemove(id, out var answer))
             return;
         answer.TrySetResult(reply);
-        if (_permissions.Pending.Remove(id) is { } settled)
+        var settled = _permissions.Pending.Remove(id);
+        if (settled is not null)
             Emit(PermissionEvents.Replied(settled.Ask, reply, _fleetSessionId));
         if (!_permissions.Pending.Any && Status == HarnessSessionStatus.Running)
             Emit(_mapper.Status(ActivityStatuses.Busy));
+        // A view's call can come between turns: answered, the session is idle again, not waiting on the user.
+        else if (!_permissions.Pending.Any && settled?.Ask.View is not null)
+            Emit(_mapper.Status(ActivityStatuses.Idle));
     }
 
     private void OnNotification(string method, JsonElement parameters)
