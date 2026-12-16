@@ -26,6 +26,8 @@ export interface PermissionAsk {
   callId?: string | null;
   /** Set when a subagent asked rather than the session's own agent. */
   subagent?: string | null;
+  /** Set when a view an MCP tool returned asks to call one of its server's tools: the server's name. */
+  view?: string | null;
   askedAt: string;
   /** Set on Fleet's own ask: an agent wants to send work to another machine set to Ask. */
   handoff?: HandoffAsk | null;
@@ -93,6 +95,7 @@ export function toPermissionAsk(value: unknown): PermissionAsk | null {
     always: toStrings(raw.always),
     callId: optionalString(raw.callId),
     subagent: optionalString(raw.subagent),
+    view: optionalString(raw.view),
     askedAt: typeof raw.askedAt === "string" ? raw.askedAt : new Date().toISOString(),
     handoff: toHandoffAsk(raw.handoff),
   };

@@ -7,6 +7,7 @@ import { parseToolOutput } from "@/lib/tool-output";
 import { asRecord, getTool } from "@/lib/tools";
 import { pageAddress } from "@/lib/server-canvas";
 import { pageChoiceRowTitle } from "@/lib/page-choice";
+import { readMcpViewRef, type McpViewRef } from "@/lib/mcp-views";
 
 export interface DiffLine {
   type: "add" | "remove" | "context";
@@ -68,6 +69,8 @@ export interface ToolCardItem {
   delegation?: ToolCardDelegation;
   screenshot?: ToolCardScreenshot;
   page?: ToolCardPage;
+  /** The view an MCP tool's result names (MCP Apps), drawn under the call when views are on in Labs. */
+  mcpView?: McpViewRef;
   /** The harness's id for the call, which browser steps name. */
   callId?: string;
   /** Loaded one of Fleet's built-in skills, which the row offers to improve. */
@@ -300,6 +303,7 @@ export function toToolCardItem(
     canvasId,
     screenshot: toolScreenshot(part),
     page: toolPage(part),
+    mcpView: toolStatus(part) === "completed" ? readMcpViewRef(asRecord(state?.metadata)) : undefined,
     callId: part.callId,
     input: input ?? undefined,
     durationMs: toolDurationMs(state),

@@ -48,11 +48,12 @@ export type FoldedMessage = ActivityMessage & FoldMark;
 const OPENS_SOMETHING: ReadonlySet<string> = new Set(["fleet_page_show", "fleet_app_start", "fleet_browser_open", "fleet_walkthrough_show"]);
 
 /**
- * The call produced something the user opens (a page, an app run, a browser tab, a walkthrough, any canvas): its Show
+ * The call produced something the user opens (a page, an app run, a browser tab, a walkthrough, any canvas, a view an
+ * MCP tool returned): its Show
  * button must stay on screen, so it stays out of the fold and isn't counted as "other".
  */
 function isPageShow(tool: ToolCardItem): boolean {
-  return Boolean(tool.page || tool.canvasId) || OPENS_SOMETHING.has(getTool(tool.kind).name);
+  return Boolean(tool.page || tool.canvasId || tool.mcpView) || OPENS_SOMETHING.has(getTool(tool.kind).name);
 }
 
 /** Claude Code's ExitPlanMode hands over the plan: it reads nothing and changes no file. */

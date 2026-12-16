@@ -2,6 +2,8 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, useTemplateRef, watch } from "vue";
 import { ArrowDown, ArrowUpRight, Bot, Bug, CornerDownRight, Puzzle, RotateCw, TerminalSquare, TriangleAlert, Workflow } from "lucide-vue-next";
 import { useMachineTarget } from "@/lib/machine-target";
+import { MCP_VIEWS_PREFERENCE_KEY, withoutMcpViews } from "@/lib/mcp-views";
+import { usePreferencesStore } from "@/stores/preferences";
 import { useRouter } from "@tanstack/vue-router";
 import type { PeerSender } from "@/lib/session-messages";
 import MessageBubble from "@/components/session/MessageBubble.vue";
@@ -388,7 +390,11 @@ const turnStats = useTurnStats({
   wanted: () => hasWholeFileWrite.value,
   refreshOn: () => isStreaming.value,
 });
-const foldedMessages = computed(() => foldTurns(withFileStats(mergedMessages.value, fileStats.value, selectedSession.value?.workspaceDirectory, turnStats.value), {
+// Views from MCP tools are a Labs switch: off, a call's view is as if it weren't there.
+const viewPreferences = usePreferencesStore(machine);
+const viewsOn = computed(() => viewPreferences.get(MCP_VIEWS_PREFERENCE_KEY, "false") === "true");
+const viewedMessages = computed(() => (viewsOn.value ? mergedMessages.value : withoutMcpViews(mergedMessages.value)));
+const foldedMessages = computed(() => foldTurns(withFileStats(viewedMessages.value, fileStats.value, selectedSession.value?.workspaceDirectory, turnStats.value), {
   running: isStreaming.value,
   keepLast: watchedLastTurn.value,
   directory: selectedSession.value?.workspaceDirectory,

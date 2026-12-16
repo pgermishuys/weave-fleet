@@ -131,3 +131,22 @@ describe("The Allowed list row for a canvas action", () => {
     expect(allowedRuleWording(rule)).toEqual({ lead: "Run", code: "deploy", tail: " on the asking canvas without asking", broad: false });
   });
 });
+
+describe("A view's call (views from MCP tools)", () => {
+  const view = ask("other", "harbor-metrics · set_alert", { title: '{"overMs":300}', always: ["harbor-metrics:set_alert"], view: "harbor-metrics" });
+
+  it("is headed by the view that asks, Always is for this session, and its Allowed row names the view and the tool", () => {
+    expect(permissionHeading(view)).toBe("The harbor-metrics view wants to call a tool");
+    expect(dontAskAgainWording(view)).toEqual({ lead: "Always allow for this session", code: null });
+    const rule = { kind: "other", tool: "mcp_view", patterns: ["harbor-metrics:set_alert"] };
+    expect(allowedRuleWording(rule)).toEqual({ lead: "Let the harbor-metrics view call", code: "set_alert", tail: " without asking", broad: false });
+  });
+
+  it("the card says which tool, and that it's a view asking, not the agent", () => {
+    const card = mount(PermissionCard, { props: { ask: view, onAnswer: vi.fn() } });
+    expect(card.get("[data-testid='permission-from-view']").text()).toBe("View");
+    expect(card.get("[data-testid='permission-view-tool']").text()).toContain("harbor-metrics · set_alert");
+    expect(card.get("article").attributes("aria-label")).toBe("The harbor-metrics view wants to call a tool");
+    card.unmount();
+  });
+});

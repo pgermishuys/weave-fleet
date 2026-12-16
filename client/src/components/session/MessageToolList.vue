@@ -4,6 +4,7 @@ import { ChevronRight, FileText } from "lucide-vue-next";
 import ToolCard from "@/components/session/ToolCard.vue";
 import ToolScreenshot from "@/components/session/ToolScreenshot.vue";
 import ConversationPage from "@/components/session/ConversationPage.vue";
+import McpViewCard from "@/components/session/McpViewCard.vue";
 import BrowserSteps from "@/components/session/BrowserSteps.vue";
 import AgentTaskRow from "@/components/session/AgentTaskRow.vue";
 import type { ToolCardItem } from "@/components/session/activity-stream-tool-card";
@@ -11,6 +12,9 @@ import { getTool } from "@/lib/tools";
 import { groupReads } from "@/lib/tool-row";
 import StatusGlyph from "@/components/sessions/StatusGlyph.vue";
 import type { VisualPayload } from "@/lib/visual-payload";
+import { MCP_VIEWS_PREFERENCE_KEY } from "@/lib/mcp-views";
+import { usePreferencesStore } from "@/stores/preferences";
+import { useMachineTarget } from "@/lib/machine-target";
 
 /** A message's tool calls: a row per call in one box, then the pages the calls showed, outside it. */
 const props = defineProps<{
@@ -52,6 +56,13 @@ watch(() => props.tools, (tools) => {
 });
 
 const pagedTools = computed(() => (props.tools ?? []).filter((tool) => tool.page && !tool.delegation));
+
+// Views from MCP tools are a Labs switch, off by default: with it off, a call's view is never asked for.
+const preferences = usePreferencesStore(useMachineTarget());
+preferences.ensureLoaded();
+const viewTools = computed(() => props.sessionId && preferences.get(MCP_VIEWS_PREFERENCE_KEY, "false") === "true"
+  ? (props.tools ?? []).filter((tool) => tool.mcpView && tool.callId && !tool.delegation)
+  : []);
 
 /** Calls that can take browser steps: OpenCode 2's Code Mode, and Fleet's own browser tools. */
 function usesBrowser(kind: string | undefined): boolean {
@@ -174,6 +185,15 @@ function handleExpandVisual(payload: VisualPayload): void {
     :key="`page-${tool.id}`"
     :page="tool.page!"
     :title="tool.title"
+  />
+
+  <McpViewCard
+    v-for="tool in viewTools"
+    :key="`view-${tool.id}`"
+    :session-id="sessionId!"
+    :call-id="tool.callId!"
+    :view="tool.mcpView!"
+    :tool-input="tool.input ?? {}"
   />
 </template>
 

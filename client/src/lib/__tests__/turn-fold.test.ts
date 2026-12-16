@@ -117,6 +117,12 @@ describe("foldTurns", () => {
     expect(out[1]!.tools?.map((t) => t.id)).toEqual(["d", "p"]);
   });
 
+  it("keeps a call whose MCP tool returned a view out of the fold, so the view stays on screen", () => {
+    const m = [msg({ id: "u", role: "user" }), msg({ id: "a", role: "assistant", body: "x", tools: [tool("v", "harbor-metrics_get_latency", { mcpView: { server: "harbor-metrics", uri: "ui://harbor-metrics/latency", result: { content: [] } } }), tool("r", "read")] as never })];
+    const out = foldTurns(m, { running: false, open });
+    expect(out[1]!.tools?.map((t) => t.id)).toEqual(["v"]);
+  });
+
   it("shows everything again when the turn is opened, with the fold row kept", () => {
     const out = foldTurns(turn(), { running: false, directory: "/work/demo", open: new Set(["u1"]) });
     expect(out.map((m) => m.id)).toEqual(["u1", "a1", "a2", "a3"]);

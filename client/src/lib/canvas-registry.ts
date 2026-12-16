@@ -18,6 +18,7 @@ import BrowserCanvas from "@/components/canvas/BrowserCanvas.vue";
 import DeclaredCanvas from "@/components/canvas/DeclaredCanvas.vue";
 import AgentsCanvas from "@/components/canvas/AgentsCanvas.vue";
 import ChangesCanvas from "@/components/canvas/ChangesCanvas.vue";
+import McpViewCanvas from "@/components/canvas/McpViewCanvas.vue";
 import ModKindCanvas from "@/components/canvas/ModKindCanvas.vue";
 import ModPaneCanvas from "@/components/canvas/ModPaneCanvas.vue";
 import PageCanvas from "@/components/canvas/PageCanvas.vue";
@@ -139,6 +140,14 @@ canvasTypes.contribute("core", ([
       if (canvas.file) useFileBuffersStore().remove(sessionId, canvas.file.path);
     },
     isDirty: (sessionId, canvas) => !!canvas.file && useFileBuffersStore().isDirty(sessionId, canvas.file.path),
+  },
+  {
+    kind: "mcp-view",
+    label: "View",
+    icon: PanelsTopLeft,
+    component: McpViewCanvas,
+    props: (canvas, sessionId) => (canvas.mcpView ? { sessionId, mcpView: canvas.mcpView } : { sessionId }),
+    title: (canvas) => canvas.mcpView?.title ?? "View",
   },
   {
     kind: "mod",

@@ -16,11 +16,14 @@ interface Ask {
   title?: string | null;
   /** Set on Fleet's own ask about sending work to another machine. */
   handoff?: { machine: string; task?: string | null } | null;
+  /** Set when a view an MCP tool returned asks to call one of its server's tools: the server's name. */
+  view?: string | null;
 }
 
 /** "Run a command", "Edit a file", …: what the agent wants, as the ask's heading. */
-export function permissionHeading(ask: Pick<Ask, "kind" | "tool"> & Partial<Pick<Ask, "title" | "handoff">>): string {
+export function permissionHeading(ask: Pick<Ask, "kind" | "tool"> & Partial<Pick<Ask, "title" | "handoff" | "view">>): string {
   if (ask.handoff) return ask.title ?? `Send work to ${ask.handoff.machine}`;
+  if (ask.view) return `The ${ask.view} view wants to call a tool`;
   switch (ask.kind) {
     case "shell": return "Run a command";
     case "edit": return "Edit a file";
@@ -32,7 +35,9 @@ export function permissionHeading(ask: Pick<Ask, "kind" | "tool"> & Partial<Pick
 }
 
 /** What "Don't ask again" covers: the harness's patterns, or the whole kind of thing when there are none. */
-export function dontAskAgainWording(ask: Pick<Ask, "kind" | "tool" | "always"> & Partial<Pick<Ask, "handoff" | "title">>): { lead: string; code: string | null } {
+export function dontAskAgainWording(ask: Pick<Ask, "kind" | "tool" | "always"> & Partial<Pick<Ask, "handoff" | "title" | "view">>): { lead: string; code: string | null } {
+  // A view's call: "Always" lets that tool of that view run unasked for the rest of the session.
+  if (ask.view) return { lead: "Always allow for this session", code: null };
   // Fleet's ask about another machine: "always" saves that machine's setting.
   if (ask.handoff) return { lead: `Always for ${ask.handoff.machine}`, code: null };
   // A canvas action's ask: "Always" saves a rule for this action on this canvas only, and the words say so.
@@ -87,6 +92,11 @@ export function allowedRuleWording(rule: Pick<AllowedRule, "kind" | "tool" | "pa
   if (rule.tool === "fleet_canvas_act" && patterns.length === 1) {
     const [kind, , ...action] = patterns[0]!.split(":");
     if (kind && action.length > 0) return { lead: "Run", code: action.join(":"), tail: ` on the ${kind} canvas without asking`, broad: false };
+  }
+  // A view's Always (views from MCP tools): one pattern, "server:tool" (McpViewGate on the server).
+  if (rule.tool === "mcp_view" && patterns.length === 1) {
+    const [server, ...tool] = patterns[0]!.split(":");
+    if (server && tool.length > 0) return { lead: `Let the ${server} view call`, code: tool.join(":"), tail, broad: false };
   }
   const code = broad ? null : patterns.join(", ");
   switch (rule.kind) {

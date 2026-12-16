@@ -7,10 +7,10 @@ import { useCanvasesStore, type CanvasInstance } from "@/stores/canvases";
 describe("canvas kinds", () => {
   it("has these kinds, each with its own label", () => {
     expect(canvasTypes.items.value.map((type) => type.kind)).toEqual([
-      "changes", "files", "context", "progress", "turns", "agents", "visual", "browser", "page", "file", "mod",
+      "changes", "files", "context", "progress", "turns", "agents", "visual", "browser", "page", "file", "mcp-view", "mod",
     ]);
     expect(canvasTypes.items.value.map((type) => type.label)).toEqual([
-      "Changes", "Files", "Context", "Progress", "Turns", "Agents", "Document", "Browser", "Page", "File", "Mod",
+      "Changes", "Files", "Context", "Progress", "Turns", "Agents", "Document", "Browser", "Page", "File", "View", "Mod",
     ]);
     for (const type of canvasTypes.items.value) {
       expect(type.component).toBeTruthy();
