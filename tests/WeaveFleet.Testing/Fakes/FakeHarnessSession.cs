@@ -129,6 +129,18 @@ public sealed class FakeHarnessSession : IHarnessSession
         return CompactBehavior?.Invoke(options, ct) ?? Task.CompletedTask;
     }
 
+    /// <summary>What a view's resource read returns (views from MCP tools); null: the harness can't hand Fleet views.</summary>
+    public Func<string, string, Task<System.Text.Json.JsonElement?>>? ReadMcpViewResourceBehavior { get; set; }
+
+    /// <summary>What a view's tool call returns; null: the harness can't pass it on.</summary>
+    public Func<string, string, System.Text.Json.JsonElement?, Task<System.Text.Json.JsonElement?>>? CallMcpViewToolBehavior { get; set; }
+
+    public Task<System.Text.Json.JsonElement?> ReadMcpViewResourceAsync(string server, string uri, CancellationToken ct)
+        => ReadMcpViewResourceBehavior?.Invoke(server, uri) ?? Task.FromResult<System.Text.Json.JsonElement?>(null);
+
+    public Task<System.Text.Json.JsonElement?> CallMcpViewToolAsync(string server, string name, System.Text.Json.JsonElement? arguments, CancellationToken ct)
+        => CallMcpViewToolBehavior?.Invoke(server, name, arguments) ?? Task.FromResult<System.Text.Json.JsonElement?>(null);
+
     public Task StopAsync(CancellationToken ct)
     {
         StopCalled = true;

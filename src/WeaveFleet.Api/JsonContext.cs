@@ -634,6 +634,11 @@ internal sealed record ErrorResponse(string Error);
 [JsonSerializable(typeof(CleanWorktreesRequest))]
 [JsonSerializable(typeof(WeaveFleet.Application.Workspaces.WorktreeCleanupReport))]
 [JsonSerializable(typeof(WeaveFleet.Application.Workspaces.FolderSize))]
+[JsonSerializable(typeof(WeaveFleet.Api.Endpoints.McpViewOpenRequest))]
+[JsonSerializable(typeof(WeaveFleet.Api.Endpoints.McpViewCallRequest))]
+[JsonSerializable(typeof(WeaveFleet.Api.Endpoints.McpViewReadRequest))]
+[JsonSerializable(typeof(WeaveFleet.Application.McpViews.McpViewInfo))]
+[JsonSerializable(typeof(System.Text.Json.JsonElement))]
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 internal sealed partial class ApiJsonContext : JsonSerializerContext
 {

@@ -226,6 +226,12 @@ public sealed record PermissionAsk
     /// <summary>The subagent that asked, when it wasn't the session's own agent.</summary>
     public string? Subagent { get; init; }
 
+    /// <summary>
+    /// The MCP server whose view (a view an MCP tool returned) asks to call one of its tools, when it wasn't the agent:
+    /// the card says "The {View} view wants to call a tool".
+    /// </summary>
+    public string? View { get; init; }
+
     /// <summary>When Fleet heard the ask.</summary>
     public DateTimeOffset AskedAt { get; init; } = DateTimeOffset.UtcNow;
 

@@ -21,11 +21,14 @@ public sealed class MachineHandoffAsks
     /// <summary>What every ask Fleet raises for a canvas action starts with (<c>fleet_canvas_act</c> on an action that asks).</summary>
     public const string CanvasActionIdPrefix = "fleet-canvas-act-";
 
+    /// <summary>What every ask Fleet raises for a view's tool call starts with (views from MCP tools, <c>McpViewService</c>).</summary>
+    public const string McpViewIdPrefix = "fleet-mcp-view-";
+
     public static readonly TimeSpan Round = TimeSpan.FromSeconds(50);
 
     public static readonly TimeSpan Cap = TimeSpan.FromHours(24);
 
-    private sealed record Wait(PermissionAsk Ask, string MachineId, DateTimeOffset Expires)
+    private sealed record Wait(PermissionAsk Ask, string MachineId, DateTimeOffset Expires, string Afterwards = ActivityStatuses.Busy)
     {
         public TaskCompletionSource<string> Answer { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
@@ -60,7 +63,10 @@ public sealed class MachineHandoffAsks
     };
 
     /// <summary>Whether <paramref name="askId"/> is an ask Fleet raised itself (for a hand-off or a canvas action), not a harness.</summary>
-    public static bool Owns(string? askId) => askId?.StartsWith(IdPrefix, StringComparison.Ordinal) == true || IsCanvasAction(askId);
+    public static bool Owns(string? askId) => askId?.StartsWith(IdPrefix, StringComparison.Ordinal) == true || IsCanvasAction(askId) || IsMcpView(askId);
+
+    /// <summary>Whether <paramref name="askId"/> is an ask for a view's tool call: Always means "for this session", and saves no machine setting.</summary>
+    public static bool IsMcpView(string? askId) => askId?.StartsWith(McpViewIdPrefix, StringComparison.Ordinal) == true;
 
     /// <summary>Whether <paramref name="askId"/> is an ask for a canvas action: Always means "for this session", and saves no machine setting.</summary>
     public static bool IsCanvasAction(string? askId) => askId?.StartsWith(CanvasActionIdPrefix, StringComparison.Ordinal) == true;
@@ -86,9 +92,11 @@ public sealed class MachineHandoffAsks
     /// Shows <paramref name="ask"/> in its session and starts the wait for its answer. False when nothing serves the
     /// session, so nobody could see it.
     /// </summary>
-    public bool Ask(string key, string machineId, PermissionAsk ask)
+    /// <param name="afterwards">The status the session goes back to once it's answered: busy for an agent's call that
+    /// waits, or idle for an ask no turn waits on (a view's call between turns).</param>
+    public bool Ask(string key, string machineId, PermissionAsk ask, string afterwards = ActivityStatuses.Busy)
     {
-        var wait = new Wait(ask, machineId, _clock.GetUtcNow() + Cap);
+        var wait = new Wait(ask, machineId, _clock.GetUtcNow() + Cap, afterwards);
         if (!_waits.TryAdd((ask.SessionId, key), wait))
             return true;
         if (!_events.RaisePermissionAsked(ask))
@@ -169,7 +177,7 @@ public sealed class MachineHandoffAsks
         if (!_waits.Values.Any(other => other != wait && other.Ask.SessionId == session && !other.Answer.Task.IsCompleted)
             && _activity.Get(session)?.ActivityStatus == ActivityStatuses.WaitingInput)
         {
-            _events.RaiseStatus(session, ActivityStatuses.Busy);
+            _events.RaiseStatus(session, wait.Afterwards);
         }
 
         return true;

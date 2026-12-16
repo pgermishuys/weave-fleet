@@ -108,6 +108,24 @@ public interface IHarnessSession : IAsyncDisposable
     Task<ConversationFork?> ForkConversationAsync(CancellationToken ct)
         => Task.FromResult<ConversationFork?>(null);
 
+    /// <summary>
+    /// Reads a resource of one of the session's MCP servers for a view an MCP tool returned (MCP Apps): the view's own
+    /// <c>ui://</c> document, or a resource the view asks for, which the harness asks the user about as it would for the
+    /// agent. Returns MCP's read result (<c>{ "contents": [...] }</c>), or null when the harness can't hand Fleet views.
+    /// Throws <see cref="McpViewRefusedException"/> when the harness refused, with its reason.
+    /// </summary>
+    Task<JsonElement?> ReadMcpViewResourceAsync(string server, string uri, CancellationToken ct)
+        => Task.FromResult<JsonElement?>(null);
+
+    /// <summary>
+    /// Calls a tool of one of the session's MCP servers for a view (MCP Apps). The harness asks the user first, as it
+    /// would for the agent's own call, and runs only a tool the server lets its view call. Returns MCP's call result
+    /// (<c>{ "content": [...], "isError": … }</c>; a refused or failed call is a result with <c>isError</c>), or null
+    /// when the harness can't.
+    /// </summary>
+    Task<JsonElement?> CallMcpViewToolAsync(string server, string name, JsonElement? arguments, CancellationToken ct)
+        => Task.FromResult<JsonElement?>(null);
+
     /// <summary>Abort the current agent operation.</summary>
     Task AbortAsync(CancellationToken ct);
 

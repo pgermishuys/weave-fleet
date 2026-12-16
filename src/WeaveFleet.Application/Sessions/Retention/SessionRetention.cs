@@ -39,7 +39,8 @@ public sealed partial class SessionRetention(
     SessionRecapService? sessionRecaps = null,
     SessionNotifier? sessionNotifier = null,
     ISessionScreenshotStore? sessionScreenshots = null,
-    IPageStore? sessionPages = null)
+    IPageStore? sessionPages = null,
+    WeaveFleet.Application.McpViews.IMcpViewStore? sessionViews = null)
 {
     public async Task<Result<Unit>> ArchiveSessionAsync(string id, CancellationToken ct = default)
     {
@@ -134,7 +135,7 @@ public sealed partial class SessionRetention(
         }
     }
 
-    /// <summary>Deletes the pages the session's agents showed. Best effort: it never fails the caller.</summary>
+    /// <summary>Deletes the pages the session's agents showed, and the views its MCP tools returned. Best effort: it never fails the caller.</summary>
     private async Task DeletePagesAsync(string sessionId, CancellationToken ct)
     {
         if (sessionPages is null)
@@ -143,6 +144,8 @@ public sealed partial class SessionRetention(
         try
         {
             await sessionPages.DeleteSessionAsync(sessionId, ct);
+            if (sessionViews is not null)
+                await sessionViews.DeleteSessionAsync(sessionId, ct);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

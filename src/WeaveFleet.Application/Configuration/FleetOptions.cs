@@ -133,6 +133,10 @@ public sealed class FleetOptions
     public string ResolvedPageDirectory
         => Path.Combine(Path.GetDirectoryName(Path.GetFullPath(DatabasePath)) ?? ".", "pages");
 
+    /// <summary>Where the views MCP tools returned are kept, per session: "mcp-views" next to <see cref="DatabasePath"/>.</summary>
+    public string ResolvedMcpViewDirectory
+        => Path.Combine(Path.GetDirectoryName(Path.GetFullPath(DatabasePath)) ?? ".", "mcp-views");
+
     // ─── Claude Code ─────────────────────────────────────────────────────────
 
     /// <summary>Claude Code harness configuration.</summary>
