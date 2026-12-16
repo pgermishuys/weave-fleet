@@ -10,6 +10,7 @@ import { useWorkflowsFeature } from "@/composables/use-workflows-feature";
 import { CANVAS_KINDS_PREFERENCE_KEY } from "@/lib/canvas-kinds";
 import { CONTEXT_BREAKDOWN_PREFERENCE_KEY } from "@/lib/context-breakdown";
 import { JOBS_PREFERENCE_KEY } from "@/lib/jobs";
+import { MCP_VIEWS_PREFERENCE_KEY } from "@/lib/mcp-views";
 import { MEMORY_PREFERENCE_KEY, MEMORY_SEARCH_PREFERENCE_KEY } from "@/lib/agent-memory";
 import { LIVE_MACHINES_PREFERENCE_KEY } from "@/lib/machines";
 import { MISSION_CONTROL_PREFERENCE_KEY } from "@/lib/mission-control";
@@ -27,6 +28,7 @@ const liveMachines = usePreferenceSwitch(LIVE_MACHINES_PREFERENCE_KEY);
 const jobs = usePreferenceSwitch(JOBS_PREFERENCE_KEY);
 const contextBreakdown = usePreferenceSwitch(CONTEXT_BREAKDOWN_PREFERENCE_KEY);
 const canvasKinds = usePreferenceSwitch(CANVAS_KINDS_PREFERENCE_KEY);
+const mcpViews = usePreferenceSwitch(MCP_VIEWS_PREFERENCE_KEY);
 const terminalSessions = usePreferenceSwitch(TERMINAL_SESSIONS_PREFERENCE_KEY);
 const missionControl = usePreferenceSwitch(MISSION_CONTROL_PREFERENCE_KEY);
 const memorySearch = usePreferenceSwitch(MEMORY_SEARCH_PREFERENCE_KEY);
@@ -149,6 +151,31 @@ function openRoute(path: string): void {
             aria-label="Enable canvas kinds"
             data-testid="canvas-kinds-switch"
             @click="canvasKinds.toggle"
+          />
+        </template>
+      </SettingRow>
+
+      <SettingRow
+        id="mcp-views"
+        title="Views from MCP tools"
+        summary="Draw the view an MCP server attaches to a tool, under the call (OpenCode 2 for now)."
+        :adds="addsWhenOn(mcpViews.enabled.value, 'A view under each MCP tool call that has one; Open in side panel')"
+        no-open
+      >
+        <template #more>
+          The view runs in a sandbox. Before it calls one of its server's tools, you're asked, with the tool and the view
+          named; Always lets that tool run for the rest of the session. The text result is always kept. Works with
+          OpenCode 2 now; GitHub Copilot, Claude Code and Pi can't hand Fleet a view yet. Takes effect on the agent's
+          next session or restart of its server. Off: nothing is fetched and nothing changes.
+        </template>
+        <template #control>
+          <SettingSwitch
+            :checked="mcpViews.enabled.value"
+            :saving="mcpViews.saving.value"
+            :disabled="preferencesStore.isLoading || mcpViews.saving.value"
+            aria-label="Enable views from MCP tools"
+            data-testid="mcp-views-switch"
+            @click="mcpViews.toggle"
           />
         </template>
       </SettingRow>

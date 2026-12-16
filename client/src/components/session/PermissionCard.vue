@@ -152,7 +152,7 @@ function openSettings(): void {
     class="pcard"
     data-testid="permission-card"
     tabindex="-1"
-    :aria-label="`The agent asks: ${heading}`"
+    :aria-label="ask.view ? heading : `The agent asks: ${heading}`"
     @keydown="handleCardKeydown"
   >
     <header class="pcard__head">
@@ -165,11 +165,25 @@ function openSettings(): void {
         v-if="ask.subagent"
         class="pcard__from"
       >Subagent</span>
+      <span
+        v-if="ask.view"
+        class="pcard__from"
+        data-testid="permission-from-view"
+      >View</span>
       <span class="pcard__needs">
         <StatusGlyph status="waiting_input" />
         Needs you
       </span>
     </header>
+
+    <!-- A view an MCP tool returned asks to call its server's tool: which tool; its input follows -->
+    <p
+      v-if="ask.view"
+      class="pcard__note"
+      data-testid="permission-view-tool"
+    >
+      Tool: <code>{{ ask.tool }}</code>
+    </p>
 
     <!-- Work for another machine: what goes there, and under whose permission level -->
     <template v-if="handoff">
@@ -338,8 +352,8 @@ function openSettings(): void {
           v-model="denyText"
           type="text"
           class="pcard__deny-input"
-          placeholder="Deny, and tell the agent what to do instead…"
-          aria-label="Deny, with an optional message for the agent"
+          :placeholder="ask.view ? 'Deny the view\'s call…' : 'Deny, and tell the agent what to do instead…'"
+          :aria-label="ask.view ? 'Deny the view\'s call' : 'Deny, with an optional message for the agent'"
           data-testid="permission-deny-input"
           :disabled="loading"
         >

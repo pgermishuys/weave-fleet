@@ -2,6 +2,7 @@ import { defineStore } from "pinia";
 import { shallowRef } from "vue";
 import type { CanvasEvent } from "@/lib/domain-events";
 import type { DeclaredCanvasData } from "@/lib/declared-canvas";
+import type { McpViewRef } from "@/lib/mcp-views";
 import { canvasTypes, isCanvasClosable } from "@/lib/canvas-registry";
 import type { BrowserPage, ServerCanvasSnapshot, ShownPage } from "@/lib/server-canvas";
 import type { VisualPayload } from "@/lib/visual-payload";
@@ -67,6 +68,16 @@ export interface CanvasInstance {
   file?: FileTab;
   /** Present on mod panes: which pane of which mod this tab draws. */
   modPane?: { paneId: string; title: string; mod: string };
+  /** Present on views from MCP tools opened in the side panel: the call's view and what it was given. */
+  mcpView?: McpViewTab;
+}
+
+/** A view from an MCP tool in a tab: the call it came from, its title ("<server> view"), the view and the call's input. */
+export interface McpViewTab {
+  callId: string;
+  title: string;
+  view: McpViewRef;
+  toolInput: Record<string, unknown>;
 }
 
 export interface SessionCanvases {
@@ -115,6 +126,10 @@ export function visualCanvasId(payload: VisualPayload): string {
 /** A pane id belongs to its mod: two mods may use the same one. */
 export function modPaneCanvasId(mod: string, paneId: string): string {
   return `mod:${mod}:${paneId}`;
+}
+
+export function mcpViewCanvasId(callId: string): string {
+  return `mcp-view:${callId}`;
 }
 
 export function fileCanvasId(path: string): string {
@@ -281,6 +296,21 @@ export const useCanvasesStore = defineStore("canvases", () => {
     const id = modPaneCanvasId(modPane.mod, modPane.paneId);
     update(sessionId, (current) => {
       const next: CanvasInstance = { id, kind: "mod", modPane };
+      const exists = current.canvases.some((canvas) => canvas.id === id);
+      return {
+        ...current,
+        canvases: exists ? current.canvases.map((canvas) => (canvas.id === id ? next : canvas)) : [...current.canvases, next],
+        activeId: id,
+      };
+    });
+    return id;
+  }
+
+  /** Open (or bring forward) the tab for a call's view from an MCP tool. A call has one tab. */
+  function openMcpView(sessionId: string, mcpView: McpViewTab): string {
+    const id = mcpViewCanvasId(mcpView.callId);
+    update(sessionId, (current) => {
+      const next: CanvasInstance = { id, kind: "mcp-view", mcpView };
       const exists = current.canvases.some((canvas) => canvas.id === id);
       return {
         ...current,
@@ -512,6 +542,7 @@ export const useCanvasesStore = defineStore("canvases", () => {
     introduce,
     openVisual,
     openModPane,
+    openMcpView,
     updateModPane,
     openFile,
     keepFile,
