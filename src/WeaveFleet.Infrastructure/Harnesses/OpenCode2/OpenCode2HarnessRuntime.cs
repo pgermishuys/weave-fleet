@@ -10,6 +10,7 @@ using WeaveFleet.Application.Configuration;
 using WeaveFleet.Application.FleetTools;
 using WeaveFleet.Application.Harnesses;
 using WeaveFleet.Application.Machines;
+using WeaveFleet.Application.McpViews;
 using WeaveFleet.Application.Memory;
 using WeaveFleet.Application.Mods;
 using WeaveFleet.Application.Pages;
@@ -618,7 +619,7 @@ public sealed partial class OpenCode2HarnessRuntime : IHarnessRuntime, IAsyncDis
     private async Task<OpenCode2ServerSetup> GetSetupAsync(string ownerUserId, OpenCode2Profile? profile)
     {
         var fleetUrl = ResolveLocalFleetUrl();
-        var (builtInSkills, sessionMessages, workflows, memoryFolder, agentHandoff, mods, memorySearch, canvasKinds) = await ReadOwnerSettingsAsync(ownerUserId).ConfigureAwait(false);
+        var (builtInSkills, sessionMessages, workflows, memoryFolder, agentHandoff, mods, memorySearch, canvasKinds, mcpApps) = await ReadOwnerSettingsAsync(ownerUserId).ConfigureAwait(false);
 
         string? plugin = null;
         List<string> skills = [];
@@ -650,7 +651,8 @@ public sealed partial class OpenCode2HarnessRuntime : IHarnessRuntime, IAsyncDis
             AgentHandoff: agentHandoff && plugin is not null,
             Mods: mods && plugin is not null,
             MemorySearch: memorySearch && plugin is not null,
-            CanvasKinds: canvasKinds && plugin is not null);
+            CanvasKinds: canvasKinds && plugin is not null,
+            McpApps: mcpApps);
     }
 
     /// <inheritdoc />
@@ -661,7 +663,7 @@ public sealed partial class OpenCode2HarnessRuntime : IHarnessRuntime, IAsyncDis
     /// </remarks>
     public async Task BuiltInSkillsChangedAsync(string ownerUserId, CancellationToken ct)
     {
-        var (builtInSkills, _, _, _, _, _, _, _) = await ReadOwnerSettingsAsync(ownerUserId).ConfigureAwait(false);
+        var (builtInSkills, _, _, _, _, _, _, _, _) = await ReadOwnerSettingsAsync(ownerUserId).ConfigureAwait(false);
         SyncBuiltInSkills(ownerUserId, builtInSkills);
     }
 
@@ -687,7 +689,7 @@ public sealed partial class OpenCode2HarnessRuntime : IHarnessRuntime, IAsyncDis
     /// The built-in skills the owner turned on that this Fleet ships, in name order, whether messages between sessions
     /// and workflows are on, and the folder with the owner's memory notes when memory is on.
     /// </summary>
-    private async Task<(OwnerSkills BuiltInSkills, bool SessionMessages, bool Workflows, string? MemoryFolder, bool AgentHandoff, bool Mods, bool MemorySearch, bool CanvasKinds)> ReadOwnerSettingsAsync(string ownerUserId)
+    private async Task<(OwnerSkills BuiltInSkills, bool SessionMessages, bool Workflows, string? MemoryFolder, bool AgentHandoff, bool Mods, bool MemorySearch, bool CanvasKinds, bool McpApps)> ReadOwnerSettingsAsync(string ownerUserId)
     {
         using var userScope = BackgroundUserContext.BeginScope(ownerUserId);
         using var scope = _scopeFactory.CreateScope();
@@ -713,7 +715,9 @@ public sealed partial class OpenCode2HarnessRuntime : IHarnessRuntime, IAsyncDis
             && await searchFeature.IsEnabledAsync().ConfigureAwait(false);
         var canvasKinds = scope.ServiceProvider.GetService<CanvasKindsFeature>() is { } canvasKindsFeature
             && await canvasKindsFeature.IsEnabledAsync().ConfigureAwait(false);
-        return (builtInSkills, sessionMessages, workflows, memoryFolder, agentHandoff, mods, memorySearch, canvasKinds);
+        var mcpApps = scope.ServiceProvider.GetService<McpViewsFeature>() is { } mcpViewsFeature
+            && await mcpViewsFeature.IsEnabledAsync().ConfigureAwait(false);
+        return (builtInSkills, sessionMessages, workflows, memoryFolder, agentHandoff, mods, memorySearch, canvasKinds, mcpApps);
     }
 
     /// <summary>
@@ -790,6 +794,8 @@ public sealed partial class OpenCode2HarnessRuntime : IHarnessRuntime, IAsyncDis
             environment[ModsFeature.EnvironmentVariable] = "1";
         if (setup.CanvasKinds)
             environment[CanvasKindsFeature.EnvironmentVariable] = "1";
+        if (setup.McpApps)
+            environment[McpAppsFlags.Variable] = McpAppsFlags.With(Environment.GetEnvironmentVariable(McpAppsFlags.Variable));
 
         // Lets the plugin tell whether the process that started it is Fleet or a launcher (Windows' bun shim) between
         // Fleet and the server. Fleet-owned, so the agent's shells don't keep it.

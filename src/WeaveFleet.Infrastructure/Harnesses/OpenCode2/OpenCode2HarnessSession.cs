@@ -69,6 +69,9 @@ internal sealed partial class OpenCode2HarnessSession : IHarnessSession, IOpenCo
     // The session's permission level, the asks waiting on the user, and what they said not to ask again about; and the
     // level V2's session rules were last set for.
     private readonly PermissionGate _permissions = new();
+
+    /// <summary>The tools views are calling now, by the name V2 asks under, with the server whose view calls.</summary>
+    private readonly ConcurrentDictionary<string, string> _viewCalls = new(StringComparer.Ordinal);
     private string? _rulesLevel;
 
     // The prompts sent that V2 hasn't taken into the conversation yet, by the id Fleet gave them. A user message V2
@@ -596,6 +599,51 @@ internal sealed partial class OpenCode2HarnessSession : IHarnessSession, IOpenCo
     }
 
     /// <inheritdoc />
+    /// <inheritdoc />
+    /// <remarks>V2 2.5.0 and later, started with the <c>mcp_apps</c> flag (Settings → Labs → Views from MCP tools).</remarks>
+    public async Task<JsonElement?> ReadMcpViewResourceAsync(string server, string uri, CancellationToken ct)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        var attached = await AttachedServerAsync(ct).ConfigureAwait(false);
+        if (!attached.Setup.McpApps)
+            return null;
+        return await attached.Client.ReadMcpAppResourceAsync(server, _context.WorkingDirectory, ResumeToken, uri, ct).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// V2 asks under the tool's own name, as for the model's call, with <c>metadata.app</c>; Fleet remembers which server's
+    /// view is calling, so the ask can say so (<see cref="PermissionAsk.View"/>).
+    /// </remarks>
+    public async Task<JsonElement?> CallMcpViewToolAsync(string server, string name, JsonElement? arguments, CancellationToken ct)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        var attached = await AttachedServerAsync(ct).ConfigureAwait(false);
+        if (!attached.Setup.McpApps)
+            return null;
+        var action = McpToolAction(server, name);
+        _viewCalls[action] = server;
+        try
+        {
+            return await attached.Client.CallMcpAppAsync(server, _context.WorkingDirectory, ResumeToken, name, arguments, ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            _viewCalls.TryRemove(action, out _);
+        }
+    }
+
+    /// <summary>The name V2 asks under for an MCP tool: the server and the tool, each with anything but letters, digits, <c>_</c> and <c>-</c> made <c>_</c>.</summary>
+    internal static string McpToolAction(string server, string tool)
+        => $"{McpSafeName(server)}_{McpSafeName(tool)}";
+
+    private static string McpSafeName(string name)
+        => string.Create(name.Length, name, static (span, source) =>
+        {
+            for (var i = 0; i < source.Length; i++)
+                span[i] = char.IsAsciiLetterOrDigit(source[i]) || source[i] is '_' or '-' ? source[i] : '_';
+        });
+
     public async Task<ContextSplit?> GetContextSplitAsync(CancellationToken ct)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -1349,6 +1397,9 @@ internal sealed partial class OpenCode2HarnessSession : IHarnessSession, IOpenCo
             Always = SavedPatterns(PermissionEvents.Strings(data, "save"), action, resources),
             CallId = data.TryGetProperty("source", out var source) ? PermissionEvents.String(source, "id") : null,
             Subagent = subagent || harnessSessionId != ResumeToken ? "subagent" : null,
+            View = metadata.ValueKind == JsonValueKind.Object && metadata.TryGetProperty("app", out var app) && app.ValueKind == JsonValueKind.True
+                ? _viewCalls.TryGetValue(action, out var viewServer) ? viewServer : "MCP"
+                : null,
         };
 
         if (_permissions.Pending.Add(ask, harnessSessionId))
