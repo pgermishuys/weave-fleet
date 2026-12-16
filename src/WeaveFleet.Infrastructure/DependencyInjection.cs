@@ -524,6 +524,12 @@ public static class DependencyInjection
             sp.GetRequiredService<FleetOptions>().ResolvedPageDirectory,
             sp.GetRequiredService<ILogger<PageStore>>()));
         services.AddScoped<PageBridge>();
+        services.AddSingleton<WeaveFleet.Application.McpViews.IMcpViewStore>(sp => new WeaveFleet.Infrastructure.McpViews.McpViewStore(
+            sp.GetRequiredService<FleetOptions>().ResolvedMcpViewDirectory,
+            sp.GetRequiredService<ILogger<WeaveFleet.Infrastructure.McpViews.McpViewStore>>()));
+        services.AddScoped<WeaveFleet.Application.McpViews.McpViewsFeature>();
+        services.AddScoped<WeaveFleet.Application.McpViews.McpViewGate>();
+        services.AddScoped<WeaveFleet.Application.McpViews.McpViewService>();
         services.AddSingleton<FleetSessionEvents>();
         services.AddSingleton<PageChoices>();
         services.AddScoped<WeaveFleet.Application.Walkthroughs.WalkthroughBridge>();
