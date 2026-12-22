@@ -32,6 +32,11 @@ export interface OutboxDeps {
   load: () => Promise<QueuedMessage[]>;
   save: (messages: QueuedMessage[]) => void;
   newId: () => string;
+  /**
+   * Whether the machine can be reached now (its connection is up). One that can't isn't tried: its messages wait,
+   * without a spinner, until `nudge` says it's back. Every machine is, when it isn't given.
+   */
+  reachable?: (machineId: string) => boolean;
   schedule?: (run: () => void, ms: number) => () => void;
   now?: () => number;
 }
@@ -58,10 +63,12 @@ export class Outbox {
   private away = new Map<string, { tries: number; cancel: () => void }>();
   private schedule: NonNullable<OutboxDeps["schedule"]>;
   private now: NonNullable<OutboxDeps["now"]>;
+  private reachable: NonNullable<OutboxDeps["reachable"]>;
 
   constructor(private deps: OutboxDeps) {
     this.schedule = deps.schedule ?? later;
     this.now = deps.now ?? Date.now;
+    this.reachable = deps.reachable ?? (() => true);
     this.loaded = deps.load().then(
       (saved) => {
         // One that was on its way when the app closed may or may not have arrived: its id makes sending it again safe.
@@ -139,12 +146,15 @@ export class Outbox {
     this.drain();
   }
 
-  /** Each session sends its first message, when nothing of it is on its way, refused or waiting out a pause. */
+  /**
+   * Each session sends its first message, when nothing of it is on its way, refused or waiting out a pause, and its
+   * machine can be reached.
+   */
   private drain() {
     const firsts = new Map<string, QueuedMessage>();
     for (const m of this.messages) if (m.state !== "sent" && !firsts.has(sessionKey(m))) firsts.set(sessionKey(m), m);
     for (const [key, first] of firsts) {
-      if (first.state !== "waiting" || this.away.has(key)) continue;
+      if (first.state !== "waiting" || this.away.has(key) || !this.reachable(first.machineId)) continue;
       void this.sendFirst(key, first);
     }
   }
@@ -186,7 +196,8 @@ export class Outbox {
   /** The pause is over: try the session's first message again, keeping count of tries. */
   private retrySession(key: string) {
     const first = this.messages.find((m) => m.state !== "sent" && sessionKey(m) === key);
-    if (!first) {
+    if (!first || !this.reachable(first.machineId)) {
+      // Gone, or its machine with it: `nudge` sends it when the machine is back.
       this.away.delete(key);
       return;
     }

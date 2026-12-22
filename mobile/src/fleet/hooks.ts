@@ -7,6 +7,7 @@ import { FleetManager } from "~/fleet/manager";
 import { machines, storage } from "~/fleet/machines";
 import { offline } from "~/fleet/offline";
 import { makeOutbox } from "~/fleet/outbox";
+import { makeProjectOutbox } from "~/fleet/project-outbox";
 import { Roster } from "~/fleet/your-fleet-core";
 import type { MachineData } from "~/fleet/machine-data";
 import { mergeProjectItems } from "~/fleet/projects-core";
@@ -15,6 +16,15 @@ import type { Resource, ResourceState } from "~/fleet/resource";
 export const manager = new FleetManager(machines, undefined, undefined, new Roster(storage), offline);
 /** Messages sent but not yet taken by their machine, sent in order as each machine can be reached. */
 export const outbox = makeOutbox(manager);
+
+/** Projects made on the phone that their machine hasn't made yet, made in order as each machine can be reached. */
+export const projectOutbox = makeProjectOutbox(manager);
+
+/** The projects still waiting to be made, oldest first. */
+export function usePendingProjects() {
+  const version = useSyncExternalStore(projectOutbox.subscribe, projectOutbox.snapshot);
+  return useMemo(() => projectOutbox.all(), [version]); // eslint-disable-line react-hooks/exhaustive-deps
+}
 
 /** A session's messages still in the outbox, oldest first. */
 export function useQueued(machineId: string, sessionId: string) {

@@ -4,7 +4,7 @@ import { Image, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   AddressList, NoFleetYet, PairWarningView, ReachNoteView, Button, Card, Chip, Composer, EmptyState, FleetMark, glyphStatusOf, InterruptedCard, InterruptionBanner, Markdown, ModelChip, Notice, OptionRow, PageCard, PageChoiceBar, PagePickCard,
-  PageReplyBar, PageRow, PermissionCard, Pill, ProjectRow, QuestionCard, RouteLine, SearchField, SectionHeader, TextField, Segments, SessionGroup, SessionRow, SessionTabBar, Sheet, TerminalKeys, TerminalTabs, StatusGlyph, Text,
+  PageReplyBar, PageRow, PermissionCard, Pill, PendingProjectRow, ProjectRow, QuestionCard, RouteLine, SearchField, SectionHeader, TextField, Segments, SessionGroup, SessionRow, SessionTabBar, Sheet, TerminalKeys, TerminalTabs, StatusGlyph, Text,
   ToolBox, ToolRow, UserBubble, WhereLine, QueuedMessageSheet, SessionActionsSheet, type BubbleStatus, type GlyphStatus,
 } from "~/kit";
 import { moveAddress, type MachineAddress } from "~/fleet/routes-core";
@@ -247,6 +247,9 @@ function Gallery({ override, setOverride }: { override: Scheme | null; setOverri
             <ProjectRow name="Ledger export" working={1} age="40m" machine="falcon" onPress={noop} />
             <ProjectRow name="Scratch" age="3d" onPress={noop} />
             <ProjectRow name="Marketing site" onPress={noop} />
+            <PendingProjectRow name="Billing audit" state="waiting" status="Waiting for falcon" onPress={noop} />
+            <PendingProjectRow name="Onboarding emails" state="creating" status="Creating…" onPress={noop} />
+            <PendingProjectRow name="Docs refresh" state="failed" status="Not created: A project with that name exists." onPress={noop} />
           </View>
         </Section>
 
