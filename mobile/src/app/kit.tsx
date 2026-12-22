@@ -291,6 +291,8 @@ function Gallery({ override, setOverride }: { override: Scheme | null; setOverri
           <UserBubble text="And open a PR." status="failed" reason="The session was deleted." onPress={() => setQueued("failed")} />
           <UserBubble text="Here are the logs from last night" files={KIT_FILES} />
           <UserBubble text="" files={KIT_FILES.slice(0, 1)} />
+          <UserBubble text="The header overlaps here" pictures={KIT_PHOTOS.map((photo, i) => ({ uri: photo.uri, name: `photo-${i + 1}.jpeg` }))} />
+          <UserBubble text="" pictures={[{ uri: KIT_PHOTO, name: "photo.jpeg" }]} />
           <Markdown text={MARKDOWN} />
         </Section>
 

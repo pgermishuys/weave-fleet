@@ -556,7 +556,7 @@ onUnmounted(() => {
                 </button>
               </div>
               <span
-                v-if="block.steered || block.images || block.sentBy"
+                v-if="block.steered || block.images.length || block.sentBy"
                 class="ph-umsg-meta"
               >
                 <template v-if="block.sentBy">Sent by {{ block.sentBy }}</template>
@@ -564,10 +564,10 @@ onUnmounted(() => {
                   :size="12"
                   aria-hidden="true"
                 /> sent into the turn</template>
-                <template v-if="block.images"><ImageIcon
+                <template v-if="block.images.length"><ImageIcon
                   :size="12"
                   aria-hidden="true"
-                /> {{ block.images }} image{{ block.images === 1 ? "" : "s" }}</template>
+                /> {{ block.images.length }} image{{ block.images.length === 1 ? "" : "s" }}</template>
               </span>
             </template>
             <PhoneMarkdown
