@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { isStreamWorking } from "@fleet/lib/domain-event-reducer";
 import { chooseDock, pendingQuestion } from "@fleet/lib/phone/dock-state";
 import { hasNewer, holdNewest } from "~/fleet/chat-hold";
+import { catchingUp } from "~/fleet/session-store";
 import { foldMessages, groupTools, stepDetail, stepRow, type FoldedStep, type PhoneItem } from "@fleet/lib/phone/fold-steps";
 import { headerStatus, type HeaderTone } from "@fleet/lib/phone/session-status";
 import { formatElapsedSince, formatRelative, formatTimestamp } from "@fleet/lib/format";
@@ -25,7 +26,7 @@ import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
 import { isPageNew, pagesSeen, usePagesSeen } from "~/fleet/pages-seen";
 import {
-  Button, Composer, EmptyState, Icon, InterruptedCard, OptionRow, Panel, Markdown, PageCard, PagePickCard, PageRow, PermissionCard, QuestionCard, QueuedMessageSheet, SectionHeader,
+  Button, Composer, EmptyState, Icon, InterruptedCard, LoadingLine, OptionRow, Panel, Markdown, PageCard, PagePickCard, PageRow, PermissionCard, QuestionCard, QueuedMessageSheet, SectionHeader,
   SessionTabBar, Sheet, StatusGlyph, Text, ToolBox, ToolRow, UserBubble, type GlyphStatus, type SessionTab,
 } from "~/kit";
 import { runningCount, SessionLineage } from "~/ui/session-lineage";
@@ -92,7 +93,10 @@ export default function Session() {
 
   // The session's store keeps the conversation, the pages and the asks live (and reads the asks again on each status
   // change and permission event); answering one reads them again at once.
-  const { stream: state, title, pages, permissions, older, store } = useSession(machine, id);
+  const { stream: state, title, pages, permissions, older, current, store } = useSession(machine, id);
+  // Opened on what the phone had (its copy, or what it showed last time): until the machine's snapshot comes, a line
+  // where new messages land says they may be on their way, so the conversation moving then is expected.
+  const checking = catchingUp({ stream: state, current }, machines.find((m) => m.machineId === machine)?.state);
   const refreshAsks = () => void store.permissions.load();
   const streamStatus = state?.sessionStatus ?? null;
 
@@ -410,6 +414,8 @@ export default function Session() {
                 onDismiss={() => void resolveInterruption(() => api?.dismissInterruption(id))}
               />
             </View>
+          ) : checking ? (
+            <View style={{ paddingTop: 14 }}><LoadingLine testID="catching-up" label="Checking for new messages…" /></View>
           ) : showWorkingRow ? (
             <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingTop: 14 }}>
               <StatusGlyph status="working" size={10} />

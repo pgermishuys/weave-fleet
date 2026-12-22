@@ -5,7 +5,7 @@ import { Resource } from "./resource";
 import { createSessionStreamState } from "@fleet/lib/domain-event-reducer";
 import type { SavedSession } from "./offline-core";
 import type { SessionPage } from "./pages";
-import { SessionStore, type SessionApi, type SessionHub, type SessionKeep } from "./session-store";
+import { catchingUp, SessionStore, type SessionApi, type SessionHub, type SessionKeep } from "./session-store";
 import type { TerminalSummary } from "./terminal-core";
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -295,5 +295,59 @@ describe("the phone's copy", () => {
     const saved = writes.at(-1)!();
     expect(saved.stream.messages.map((m) => m.messageId)).toEqual(["m1", "m2"]);
     expect(saved).toMatchObject({ title: "Plan the weekly shop", cursor: "c1", hasMore: true });
+  });
+});
+
+describe("catching up", () => {
+  const savedCopy = (): SavedSession => ({
+    title: "Plan the weekly shop", stream: createSessionStreamState(page(["m1"], null) as SessionSnapshot), cursor: null, hasMore: false, pages: null,
+  });
+  const keep = (): SessionKeep => ({ read: () => Promise.resolve(savedCopy()), save: () => {} });
+
+  test("the phone's copy isn't current until the machine's snapshot comes", async () => {
+    const { store, snapshot } = setup([], {}, keep());
+    store.subscribe(() => {});
+    await tick();
+    expect(ids(store)).toEqual(["m1"]);
+    expect(store.snapshot().current).toBe(false);
+    snapshot(page(["m1", "m2"], null));
+    expect(store.snapshot().current).toBe(true);
+  });
+
+  test("left and opened again, what it showed is no longer current until a new snapshot comes", async () => {
+    const { store, snapshot } = setup();
+    const leave = store.subscribe(() => {});
+    snapshot(page(["m1"], null));
+    leave();
+    expect(store.snapshot().current).toBe(false);
+    store.subscribe(() => {});
+    expect(store.snapshot().current).toBe(false);
+    expect(ids(store)).toEqual(["m1"]);
+    snapshot(page(["m1", "m2"], null));
+    expect(store.snapshot().current).toBe(true);
+  });
+
+  test("a second screen on a session already followed keeps it current", () => {
+    const { store, snapshot } = setup();
+    store.subscribe(() => {});
+    snapshot(page(["m1"], null));
+    store.subscribe(() => {});
+    expect(store.snapshot().current).toBe(true);
+  });
+
+  const shown = { stream: createSessionStreamState(page(["m1"], null) as SessionSnapshot) };
+
+  test("the line shows while the machine is reached, or reached but its snapshot hasn't come", () => {
+    expect(catchingUp({ ...shown, current: false }, "connecting")).toBe(true);
+    expect(catchingUp({ ...shown, current: false }, "connected")).toBe(true);
+    expect(catchingUp({ ...shown, current: true }, "reconnecting")).toBe(true);
+  });
+
+  test("no line once the snapshot is in, with nothing to show yet, or with the machine away", () => {
+    expect(catchingUp({ ...shown, current: true }, "connected")).toBe(false);
+    expect(catchingUp({ stream: null, current: false }, "connecting")).toBe(false);
+    expect(catchingUp({ ...shown, current: false }, "offline")).toBe(false);
+    expect(catchingUp({ ...shown, current: false }, "signed-out")).toBe(false);
+    expect(catchingUp({ ...shown, current: false }, undefined)).toBe(false);
   });
 });
