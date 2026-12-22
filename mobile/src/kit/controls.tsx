@@ -119,3 +119,20 @@ export function EmptyState({ title, body, action }: { title: string; body?: stri
     </View>
   );
 }
+
+/**
+ * A quiet line saying more is on its way, drawn where it will land (a chat's newest end while the machine's copy of the
+ * conversation comes): a small spinner in the muted colour and a few words, as the Working line is drawn.
+ */
+export function LoadingLine({ label, testID }: { label: string; testID?: string }) {
+  const { color } = useTheme();
+  return (
+    <View testID={testID} accessible accessibilityRole="progressbar" accessibilityLabel={label} accessibilityLiveRegion="polite"
+      style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+      <View style={{ width: 12, height: 12, alignItems: "center", justifyContent: "center" }}>
+        <ActivityIndicator size="small" color={color.muted} style={{ transform: [{ scale: 0.6 }] }} />
+      </View>
+      <Text tone="muted" size={13}>{label}</Text>
+    </View>
+  );
+}

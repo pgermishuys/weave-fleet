@@ -3,7 +3,7 @@ import { useState, type ReactNode } from "react";
 import { Image, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
-  AddressList, NoFleetYet, PairWarningView, ReachNoteView, Button, Card, Chip, Composer, EmptyState, FleetMark, glyphStatusOf, InterruptedCard, InterruptionBanner, Markdown, ModelChip, Notice, OptionRow, PageCard, PageChoiceBar, PagePickCard,
+  AddressList, NoFleetYet, PairWarningView, ReachNoteView, Button, Card, Chip, Composer, EmptyState, FleetMark, glyphStatusOf, InterruptedCard, InterruptionBanner, LoadingLine, Markdown, ModelChip, Notice, OptionRow, PageCard, PageChoiceBar, PagePickCard,
   PageReplyBar, PageRow, PermissionCard, Pill, ProjectRow, QuestionCard, RouteLine, SearchField, SectionHeader, TextField, Segments, SessionGroup, SessionRow, SessionTabBar, Sheet, TerminalKeys, TerminalTabs, StatusGlyph, Text,
   ToolBox, ToolRow, UserBubble, WhereLine, QueuedMessageSheet, SessionActionsSheet, type BubbleStatus, type GlyphStatus,
 } from "~/kit";
@@ -200,6 +200,10 @@ function Gallery({ override, setOverride }: { override: Scheme | null; setOverri
           <InterruptionBanner text="Fleet restarted. Continuing 2 sessions." onPress={noop} onStopAll={noop} />
           <InterruptedCard waiting={false} auto={false} lastCall="bun test" changedFiles={3} onContinue={noop} onDismiss={noop} />
           <InterruptedCard waiting auto lastCall={null} changedFiles={null} onContinue={noop} onDismiss={noop} />
+        </Section>
+
+        <Section label="Loading line">
+          <LoadingLine label="Checking for new messages…" />
         </Section>
 
         <Section label="Tool box">
