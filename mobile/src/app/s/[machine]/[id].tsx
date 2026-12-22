@@ -539,7 +539,12 @@ function ItemRow({ item, pages, waiting, onOpen, sentBy }: { sentBy?: string; it
     {
       // A message sent with files ends with a note naming them (see attached-files): shown as file chips, as on desktop.
       const { text, files } = parseAttachedNote(item.text);
-      return <UserBubble text={text} sentBy={sentBy} files={files.map((file) => ({ label: fileExtensionLabel(file.name), name: file.name, detail: file.details }))} />;
+      return (
+        <UserBubble
+          text={text} sentBy={sentBy} pictures={item.images.map((image) => ({ uri: image.url, name: image.filename }))}
+          files={files.map((file) => ({ label: fileExtensionLabel(file.name), name: file.name, detail: file.details }))}
+        />
+      );
     }
     case "text":
       return <Markdown text={item.text} />;
@@ -582,9 +587,12 @@ function ItemRow({ item, pages, waiting, onOpen, sentBy }: { sentBy?: string; it
 // The conversation is folded again on every event, so a row's item is a new object even when nothing in it changed.
 // Rows compare what they draw instead: only the streaming one, or one whose page changed, draws again.
 const prints = new WeakMap<object, string>();
+// A picture comes as a data: URL of a megabyte or more: printed in full, every row would copy it on every event.
+const shortData = (_: string, value: unknown) =>
+  typeof value === "string" && value.startsWith("data:") ? `data:${value.length}:${value.slice(-48)}` : value;
 const printOf = (value: object) => {
   let print = prints.get(value);
-  if (print === undefined) { print = JSON.stringify(value); prints.set(value, print); }
+  if (print === undefined) { print = JSON.stringify(value, shortData); prints.set(value, print); }
   return print;
 };
 const pagesPrint = (pages: readonly SessionPage[]) => pages.map((p) => `${p.key}@${p.shownAt}:${p.title}`).join("|");

@@ -140,8 +140,10 @@ const BUBBLE_STATUS: Record<BubbleStatus, string> = {
   failed: "Not sent",
 };
 
-export function UserBubble({ text, sentBy, status, reason, onPress, testID, files }: {
+export function UserBubble({ text, sentBy, status, reason, onPress, testID, files, pictures }: {
   text: string; sentBy?: string;
+  /** The pictures sent with it, drawn over the words as the desktop draws them. `uri` may be a `data:` URL. */
+  pictures?: { uri: string; name: string }[];
   /** The files the message's note names (see attached-files), as chips under it. */
   files?: { label: string; name: string; detail: string }[];
   /** A message still in the phone's queue: a line under it says where it is, and the bubble is dimmed until it's sent. */
@@ -150,7 +152,7 @@ export function UserBubble({ text, sentBy, status, reason, onPress, testID, file
   reason?: string;
   onPress?: () => void; testID?: string;
 }) {
-  const { color } = useTheme();
+  const { color, radius } = useTheme();
   const failed = status === "failed";
   const bubble = (
     <View style={{
@@ -163,6 +165,16 @@ export function UserBubble({ text, sentBy, status, reason, onPress, testID, file
   return (
     <View testID={testID} style={{ alignSelf: "flex-end", maxWidth: "84%", gap: 3, alignItems: "flex-end" }}>
       {sentBy ? <Text size={12} tone="muted">Sent by {sentBy}</Text> : null}
+      {pictures?.length ? (
+        <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end", gap: 6 }}>
+          {pictures.map((picture, index) => (
+            <Image
+              key={index} testID={`sent-picture-${index}`} source={{ uri: picture.uri }} resizeMode="cover" accessibilityLabel={picture.name}
+              style={{ width: pictures.length === 1 ? 180 : 96, height: pictures.length === 1 ? 180 : 96, borderRadius: radius.button, borderWidth: 1, borderColor: color.border, backgroundColor: color.tint5 }}
+            />
+          ))}
+        </View>
+      ) : null}
       {onPress ? (
         <Pressable onPress={onPress} accessibilityRole="button" accessibilityHint={failed ? "Try again, edit or remove it" : "Edit or remove it"}>{bubble}</Pressable>
       ) : text ? bubble : null}
