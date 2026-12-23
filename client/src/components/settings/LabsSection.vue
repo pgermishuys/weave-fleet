@@ -9,6 +9,7 @@ import { useSettingsNav } from "@/composables/use-settings-nav";
 import { useWorkflowsFeature } from "@/composables/use-workflows-feature";
 import { CANVAS_KINDS_PREFERENCE_KEY } from "@/lib/canvas-kinds";
 import { CONTEXT_BREAKDOWN_PREFERENCE_KEY } from "@/lib/context-breakdown";
+import { HARNESS_SELF_UPDATE_PREFERENCE_KEY } from "@/lib/harness-updates";
 import { JOBS_PREFERENCE_KEY } from "@/lib/jobs";
 import { MCP_VIEWS_PREFERENCE_KEY } from "@/lib/mcp-views";
 import { MEMORY_PREFERENCE_KEY, MEMORY_SEARCH_PREFERENCE_KEY } from "@/lib/agent-memory";
@@ -25,6 +26,7 @@ const { setActiveSection } = useSettingsNav();
 preferencesStore.ensureLoaded();
 
 const liveMachines = usePreferenceSwitch(LIVE_MACHINES_PREFERENCE_KEY);
+const harnessSelfUpdate = usePreferenceSwitch(HARNESS_SELF_UPDATE_PREFERENCE_KEY);
 const jobs = usePreferenceSwitch(JOBS_PREFERENCE_KEY);
 const contextBreakdown = usePreferenceSwitch(CONTEXT_BREAKDOWN_PREFERENCE_KEY);
 const canvasKinds = usePreferenceSwitch(CANVAS_KINDS_PREFERENCE_KEY);
@@ -105,6 +107,29 @@ function openRoute(path: string): void {
             aria-label="Show Claude Code sessions from a terminal"
             data-testid="terminal-sessions-switch"
             @click="terminalSessions.toggle"
+          />
+        </template>
+      </SettingRow>
+
+      <SettingRow
+        id="harness-self-update"
+        title="Update harnesses too"
+        summary="OpenCode 2 and Claude Code update by themselves, under this machine's update rule."
+        :adds="addsWhenOn(harnessSelfUpdate.enabled.value, 'A line in a harness\'s row when it updated by itself')"
+        @open="setActiveSection('updates')"
+      >
+        <template #more>
+          The same switch as in Updates &amp; about. A machine on Ask me never updates them by itself. Off: Fleet only tells
+          you an update is out.
+        </template>
+        <template #control>
+          <SettingSwitch
+            :checked="harnessSelfUpdate.enabled.value"
+            :saving="harnessSelfUpdate.saving.value"
+            :disabled="preferencesStore.isLoading || harnessSelfUpdate.saving.value"
+            aria-label="Update harnesses too"
+            data-testid="labs-harness-self-update-switch"
+            @click="harnessSelfUpdate.toggle"
           />
         </template>
       </SettingRow>

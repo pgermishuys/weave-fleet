@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using WeaveFleet.Application.Harnesses;
 
 namespace WeaveFleet.Application.Updates;
 
@@ -41,8 +42,8 @@ public sealed record LastUpdate(
 
 /// <summary>
 /// What a Fleet remembers about updating itself, in <c>&lt;db name&gt;.update.json</c> next to the database: the rule it
-/// follows (null until someone gives it one), the restart it is in the middle of, and the update it last made. A node
-/// acts on its rule alone, so the rule lives here even when the home Fleet that set it is off.
+/// follows (null until someone gives it one), the restart it is in the middle of, the update it last made, and the last one
+/// it made to each harness. A node acts on its rule alone, so the rule lives here even when the home Fleet that set it is off.
 /// </summary>
 public sealed class UpdateRuleStore(string filePath)
 {
@@ -71,6 +72,14 @@ public sealed class UpdateRuleStore(string filePath)
     public void CompleteUpdate(string currentVersion) => Change(state => state.Pending is null
         ? state
         : state with { Pending = null, Last = string.Equals(state.Pending.To, currentVersion, StringComparison.OrdinalIgnoreCase) ? state.Pending : state.Last });
+
+    /// <summary>The update Fleet last made to this harness by itself, if it has.</summary>
+    public HarnessLastUpdate? LastHarnessUpdate(string harnessType) => Read().Harnesses?.GetValueOrDefault(harnessType);
+
+    public void RecordHarnessUpdate(string harnessType, HarnessLastUpdate update) => Change(state => state with
+    {
+        Harnesses = new Dictionary<string, HarnessLastUpdate>(state.Harnesses ?? [], StringComparer.Ordinal) { [harnessType] = update },
+    });
 
     private State Read()
     {
@@ -106,7 +115,7 @@ public sealed class UpdateRuleStore(string filePath)
         }
     }
 
-    internal sealed record State(string? Rule = null, LastUpdate? Pending = null, LastUpdate? Last = null, string? Channel = null);
+    internal sealed record State(string? Rule = null, LastUpdate? Pending = null, LastUpdate? Last = null, string? Channel = null, Dictionary<string, HarnessLastUpdate>? Harnesses = null);
 }
 
 [JsonSerializable(typeof(UpdateRuleStore.State))]

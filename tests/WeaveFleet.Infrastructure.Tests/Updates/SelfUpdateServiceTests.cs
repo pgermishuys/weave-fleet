@@ -6,6 +6,7 @@ using WeaveFleet.Application.Configuration;
 using WeaveFleet.Application.Machines;
 using WeaveFleet.Application.Updates;
 using WeaveFleet.Infrastructure.Updates;
+using WeaveFleet.Testing.Fakes;
 
 namespace WeaveFleet.Infrastructure.Tests.Updates;
 
@@ -33,6 +34,7 @@ public sealed class SelfUpdateServiceTests : IDisposable
     public void Dispose() => Directory.Delete(_root, recursive: true);
 
     private readonly UserActivityClock _activity;
+    private readonly FakeHarnessUpdateService _harnessUpdates = new();
 
     private SelfUpdateService Service()
     {
@@ -41,7 +43,7 @@ public sealed class SelfUpdateServiceTests : IDisposable
             NullLogger<UpdateRestartService>.Instance, code => { _exits.Add(code); _exited.TrySetResult(); },
             name => _canRestart && name == UpdateRestartService.LauncherVariable ? "85" : null,
             () => _staged, () => Task.FromResult(new MachineSessionCounts(_working, _needsYou)), rules: _rules);
-        return new SelfUpdateService(_rules, restart, new ServiceCollection().BuildServiceProvider().GetRequiredService<IServiceScopeFactory>(), _time, NullLogger<SelfUpdateService>.Instance, () => Task.FromResult(new MachineSessionCounts(_working, _needsYou)), _activity);
+        return new SelfUpdateService(_rules, restart, new ServiceCollection().BuildServiceProvider().GetRequiredService<IServiceScopeFactory>(), _time, NullLogger<SelfUpdateService>.Instance, () => Task.FromResult(new MachineSessionCounts(_working, _needsYou)), _activity, _harnessUpdates);
     }
 
     [Theory]
@@ -118,6 +120,20 @@ public sealed class SelfUpdateServiceTests : IDisposable
         _time.Advance(TimeSpan.FromSeconds(90));
         (await service.TickAsync()).ShouldBeFalse();
         _time.Advance(TimeSpan.FromSeconds(30));
+        (await service.TickAsync()).ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task It_lets_a_harness_update_finish_before_restarting()
+    {
+        _rules.SetRule("idle");
+        var service = Service();
+        await service.TickAsync();
+        _time.Advance(TimeSpan.FromMinutes(15));
+
+        _harnessUpdates.IsUpdating = true;
+        (await service.TickAsync()).ShouldBeFalse("the restart would cut the harness's updater off");
+        _harnessUpdates.IsUpdating = false;
         (await service.TickAsync()).ShouldBeTrue();
     }
 

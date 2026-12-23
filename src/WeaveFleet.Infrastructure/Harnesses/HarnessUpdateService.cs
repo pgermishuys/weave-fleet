@@ -8,6 +8,7 @@ using WeaveFleet.Application.Harnesses;
 using WeaveFleet.Application.Processes;
 using WeaveFleet.Application.Sessions;
 using WeaveFleet.Application.Terminals;
+using WeaveFleet.Application.Updates;
 using WeaveFleet.Domain.Common;
 using WeaveFleet.Domain.Harnesses;
 
@@ -16,13 +17,14 @@ namespace WeaveFleet.Infrastructure.Harnesses;
 /// <summary>
 /// Looks up each harness's latest version on npm (kept for an hour, and looked up again in the background so the harness
 /// list never waits for npm) and runs a harness's own updater when the
-/// user asks. An update waits until no session is working, runs for at most five minutes, then checks the version
+/// user asks, or when <see cref="HarnessSelfUpdateService"/> finds the machine's rule allows it. An update waits until no session is working, runs for at most five minutes, then checks the version
 /// the harness reports. One update per harness at a time; its result stays until the user dismisses it.
 /// </summary>
 internal sealed partial class HarnessUpdateService(
     IHarnessRegistry registry,
     SessionActivityTracker activity,
     IHttpClientFactory httpClientFactory,
+    UpdateRuleStore history,
     ILogger<HarnessUpdateService> logger,
     TimeProvider? timeProvider = null) : IHarnessUpdateService
 {
@@ -36,6 +38,8 @@ internal sealed partial class HarnessUpdateService(
     private readonly TimeProvider _time = timeProvider ?? TimeProvider.System;
     private readonly ConcurrentDictionary<string, (string? Version, DateTimeOffset Expires)> _latest = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, UpdateRun> _runs = new(StringComparer.OrdinalIgnoreCase);
+    // The version each harness was last updated to without anyone asking, so one that fails isn't tried over and over.
+    private readonly ConcurrentDictionary<string, string> _tried = new(StringComparer.OrdinalIgnoreCase);
     private readonly Lock _lookupGate = new();
     // The npm lookups running now, one per package.
     private readonly Dictionary<string, Task> _lookingUp = new(StringComparer.Ordinal);
@@ -100,6 +104,8 @@ internal sealed partial class HarnessUpdateService(
                 MinimumVersion = runtime.MinimumVersion,
                 Command = command?.Display,
                 Job = _runs.TryGetValue(harness.Type, out var run) ? run.Job : null,
+                // Someone has updated it since: what Fleet did last is no longer how it got here.
+                LastUpdate = history.LastHarnessUpdate(harness.Type) is { } last && last.To == harness.Version ? last : null,
             };
         }
         return Task.FromResult<IReadOnlyDictionary<string, HarnessUpdateInfo>>(result);
@@ -137,16 +143,48 @@ internal sealed partial class HarnessUpdateService(
             return FleetError.ValidationError("Harness", $"Fleet can't update {harness.DisplayName}. Update it the way you installed it.");
 
         var run = new UpdateRun(new HarnessUpdateJob(HarnessUpdatePhases.Waiting, null, null, WorkingSessions(), availability.Version, null));
-        if (!_runs.TryAdd(harness.Type, run))
-        {
-            if (!_runs.TryGetValue(harness.Type, out var existing) || !existing.IsFinished || !_runs.TryUpdate(harness.Type, run, existing))
-                return new FleetError("Harness.Conflict", $"{harness.DisplayName} is already being updated.");
-        }
+        if (!TryBegin(harness.Type, run))
+            return new FleetError("Harness.Conflict", $"{harness.DisplayName} is already being updated.");
 
         // The update outlives the request that started it.
         _ = Task.Run(() => RunAsync(harness.Type, harness.DisplayName, runtime, command, installer, availability.Version, run), CancellationToken.None);
         return run.Job;
     }
+
+    public bool IsUpdating => _runs.Values.Any(run => run.Job.Phase == HarnessUpdatePhases.Running);
+
+    public async Task<bool> UpdateByItselfAsync(string harnessType, CancellationToken ct)
+    {
+        if (registry.GetRuntimeByType(harnessType) is not { LatestVersionPackage: { } package } runtime || registry.GetByType(harnessType) is not { } harness)
+            return false;
+
+        var availability = await runtime.CheckAvailabilityAsync(ct).ConfigureAwait(false);
+        if (availability is not { ExecutablePath: not null, Version: { } from }
+            || await LatestVersionNowAsync(package).ConfigureAwait(false) is not { } latest
+            || !HarnessVersion.IsOlder(from, latest)
+            || _tried.GetValueOrDefault(harness.Type) == latest
+            || runtime.GetSelfUpdateCommand(availability, latest) is not { } command)
+            return false;
+
+        var run = new UpdateRun(new HarnessUpdateJob(HarnessUpdatePhases.Waiting, null, null, WorkingSessions(), from, null));
+        if (!TryBegin(harness.Type, run))
+            return false;
+
+        _tried[harness.Type] = latest;
+        await RunAsync(harness.Type, harness.DisplayName, runtime, command, installer: null, from, run).ConfigureAwait(false);
+        if (run.Job is not { Phase: HarnessUpdatePhases.Succeeded, ToVersion: { } to })
+            return false;
+
+        // Nobody asked, so there's no result to dismiss: one line in the harness's row says it happened.
+        history.RecordHarnessUpdate(harness.Type, new HarnessLastUpdate(from, to, _time.GetUtcNow().ToString("O")));
+        _runs.TryRemove(new KeyValuePair<string, UpdateRun>(harness.Type, run));
+        return true;
+    }
+
+    /// <summary>Makes <paramref name="run"/> the harness's update, unless one is waiting or running.</summary>
+    private bool TryBegin(string harnessType, UpdateRun run) =>
+        _runs.TryAdd(harnessType, run)
+        || (_runs.TryGetValue(harnessType, out var existing) && existing.IsFinished && _runs.TryUpdate(harnessType, run, existing));
 
     public Result<Unit> Dismiss(string harnessType)
     {

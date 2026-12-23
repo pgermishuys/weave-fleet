@@ -373,6 +373,7 @@ public sealed class HarnessEndpointsTests :
             MinimumVersion = "1.15.10",
             Command = "/home/you/.opencode/bin/opencode upgrade 1.18.31",
             Job = new HarnessUpdateJob(HarnessUpdatePhases.Waiting, null, null, 2, "1.18.20", null),
+            LastUpdate = new HarnessLastUpdate("1.18.19", "1.18.20", "2026-12-23T03:12:00.0000000+00:00"),
         };
         var factory = _updateServer.Factory;
         using var client = factory.CreateClient(NoRedirect);
@@ -386,6 +387,9 @@ public sealed class HarnessEndpointsTests :
             update.GetProperty("updateAvailable").GetBoolean().ShouldBeTrue();
             update.GetProperty("minimumVersion").GetString().ShouldBe("1.15.10");
             update.GetProperty("command").GetString().ShouldBe("/home/you/.opencode/bin/opencode upgrade 1.18.31");
+            var last = update.GetProperty("lastUpdate");
+            (last.GetProperty("from").GetString(), last.GetProperty("to").GetString(), last.GetProperty("at").GetString())
+                .ShouldBe(("1.18.19", "1.18.20", "2026-12-23T03:12:00.0000000+00:00"));
             var job = update.GetProperty("job");
             (job.GetProperty("phase").GetString(), job.GetProperty("workingSessions").GetInt32()).ShouldBe(("waiting", 2));
         }

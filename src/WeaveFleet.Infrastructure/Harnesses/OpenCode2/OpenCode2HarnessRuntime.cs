@@ -184,6 +184,13 @@ public sealed partial class OpenCode2HarnessRuntime : IHarnessRuntime, IAsyncDis
             : null;
 
     /// <inheritdoc />
+    /// <remarks>The same command, which pins the version, unless V2's own settings turn its automatic updates off.</remarks>
+    public HarnessCommand? GetSelfUpdateCommand(HarnessAvailability availability, string version)
+        => availability.ExecutablePath is { } path && !_install.UpdatesAreLeftToTheUser(path)
+            ? GetUpdateCommand(availability, version)
+            : null;
+
+    /// <inheritdoc />
     /// <remarks>
     /// Idle servers stop now and the next request starts one on the new binary; a busy one is replaced once it's idle.
     /// </remarks>

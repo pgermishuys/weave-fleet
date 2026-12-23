@@ -36,6 +36,13 @@ public interface IHarnessRuntime
     HarnessCommand? GetUpdateCommand(HarnessAvailability availability, string? version) => null;
 
     /// <summary>
+    /// The command Fleet runs to update this install to <paramref name="version"/> without anyone asking.
+    /// <see langword="null"/> when Fleet leaves it alone: it has no updater to run unattended, or the user's own settings
+    /// for the harness turn its automatic updates off.
+    /// </summary>
+    HarnessCommand? GetSelfUpdateCommand(HarnessAvailability availability, string version) => null;
+
+    /// <summary>
     /// For a harness Fleet downloads and installs itself, at versions it pins, instead of running the vendor's installer
     /// or updater. <see langword="null"/> for the rest.
     /// </summary>

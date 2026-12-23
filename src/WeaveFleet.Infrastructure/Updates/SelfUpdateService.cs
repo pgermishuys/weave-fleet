@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using WeaveFleet.Application.Harnesses;
 using WeaveFleet.Application.Machines;
 using WeaveFleet.Application.Updates;
 using WeaveFleet.Infrastructure.Users;
@@ -21,7 +22,8 @@ public sealed partial class SelfUpdateService(
     ILogger<SelfUpdateService> logger,
     // For tests: how many sessions are working or waiting for an answer.
     Func<Task<MachineSessionCounts>>? workingSessions = null,
-    UserActivityClock? activity = null) : BackgroundService
+    UserActivityClock? activity = null,
+    IHarnessUpdateService? harnessUpdates = null) : BackgroundService
 {
     public static readonly TimeSpan Tick = TimeSpan.FromSeconds(15);
 
@@ -42,7 +44,8 @@ public sealed partial class SelfUpdateService(
             ? TimeSpan.FromSeconds(seconds)
             : null;
 
-    private DateTimeOffset? _lastWorking;
+    // UTC ticks; 0 until the first look. The harness updates look too, on their own timer.
+    private long _lastWorking;
 
     /// <summary>Whether the rule lets a restart happen now. Pure, so the table of cases is a table of tests.</summary>
     public static bool MayRestart(string? rule, TimeSpan quietFor, TimeSpan localTimeOfDay, TimeSpan? quietOverride = null)
@@ -55,7 +58,7 @@ public sealed partial class SelfUpdateService(
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        _lastWorking = time.GetUtcNow();
+        Interlocked.Exchange(ref _lastWorking, time.GetUtcNow().UtcTicks);
         using var timer = new PeriodicTimer(Tick, time);
         try
         {
@@ -70,27 +73,16 @@ public sealed partial class SelfUpdateService(
     /// <summary>One look: remembers whether anything is in use, and restarts when the rule allows. Returns whether it began a restart.</summary>
     public async Task<bool> TickAsync()
     {
-        var now = time.GetUtcNow();
-        _lastWorking ??= now;
         try
         {
-            using var background = BackgroundUserContext.BeginScope("local-user");
-            if ((await WorkingAsync()).Busy > 0)
-            {
-                _lastWorking = now;
-                return false;
-            }
-
-            var rule = rules.Rule;
-            if (!UpdateRules.IsKnown(rule) || rule == UpdateRules.Ask || restart.PendingUpdate() is not { } staged || restart.RolledBack()?.To == staged)
+            // A restart would cut a harness's updater off half way.
+            if (!await RuleAllowsNowAsync() || StagedUpdate() is not { } staged || harnessUpdates?.IsUpdating == true)
                 return false;
 
-            if (!restart.Capability().CanRestart || !MayRestart(rule, now - LastInUse(_lastWorking.Value), time.GetLocalNow().TimeOfDay, QuietOverride))
-                return false;
-
-            var result = await restart.BeginAsync(rule!);
+            var rule = rules.Rule!;
+            var result = await restart.BeginAsync(rule);
             if (result.Outcome == RestartOutcome.Accepted)
-                LogSelfUpdate(rule!, staged);
+                LogSelfUpdate(rule, staged);
             return result.Outcome == RestartOutcome.Accepted;
         }
         catch (Exception ex)
@@ -100,8 +92,29 @@ public sealed partial class SelfUpdateService(
         }
     }
 
-    private DateTimeOffset LastInUse(DateTimeOffset lastWorking)
-        => activity?.Last is { } sent && sent > lastWorking ? sent : lastWorking;
+    /// <summary>
+    /// Whether this machine's rule lets it update something by itself now: nothing is in use, and hasn't been for as long
+    /// as the rule asks. Never on Ask me. Remembers when it last saw a session at work.
+    /// </summary>
+    public async Task<bool> RuleAllowsNowAsync()
+    {
+        var now = time.GetUtcNow();
+        Interlocked.CompareExchange(ref _lastWorking, now.UtcTicks, 0);
+        using var background = BackgroundUserContext.BeginScope("local-user");
+        if ((await WorkingAsync()).Busy > 0)
+        {
+            Interlocked.Exchange(ref _lastWorking, now.UtcTicks);
+            return false;
+        }
+
+        var lastWorking = new DateTimeOffset(Interlocked.Read(ref _lastWorking), TimeSpan.Zero);
+        var lastInUse = activity?.Last is { } sent && sent > lastWorking ? sent : lastWorking;
+        return MayRestart(rules.Rule, now - lastInUse, time.GetLocalNow().TimeOfDay, QuietOverride);
+    }
+
+    /// <summary>The update this Fleet can restart into, unless it's one that already failed to start here.</summary>
+    public string? StagedUpdate()
+        => restart.PendingUpdate() is { } staged && restart.RolledBack()?.To != staged && restart.Capability().CanRestart ? staged : null;
 
     private async Task<MachineSessionCounts> WorkingAsync()
     {

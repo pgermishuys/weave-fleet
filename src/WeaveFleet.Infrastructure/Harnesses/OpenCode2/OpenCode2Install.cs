@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using WeaveFleet.Domain.Harnesses;
 
@@ -393,6 +394,46 @@ internal sealed partial class OpenCode2Install
             ? $"curl -fsSL {InstallerUrl} | HOME={home} bash -s -- --no-modify-path{pin}"
             : $"curl -fsSL {InstallerUrl} | bash -s -- --no-modify-path{pin}";
         return new HarnessCommand(ExecutableResolver.Resolve("bash"), ["-c", display], display);
+    }
+
+    /// <summary>
+    /// Whether the user has turned V2's automatic updates off for the install at <paramref name="executablePath"/>:
+    /// <c>OPENCODE_DISABLE_AUTOUPDATE</c>, or <c>update</c> (V1's <c>autoupdate</c>) in its user config, read as V2's own
+    /// updater reads it. "notify" counts: they asked to be told, not updated. So does a config that can't be read.
+    /// </summary>
+    public bool UpdatesAreLeftToTheUser(string executablePath)
+    {
+        if (_environment("OPENCODE_DISABLE_AUTOUPDATE")?.ToLowerInvariant() is "1" or "true")
+            return true;
+
+        var folder = UserConfigDirectory(IsUnder(executablePath, SeparateBin) ? OpenCode2InstallMode.Separate : OpenCode2InstallMode.Default);
+        bool? leftAlone = null;
+        foreach (var name in (string[])["config.json", "opencode.json", "opencode.jsonc"])
+        {
+            if (!HarnessSettingsFile.TryRead(Path.Combine(folder, name), out var settings))
+                return true;
+            using (settings)
+                leftAlone = LeavesUpdatesAlone(settings) ?? leftAlone;
+        }
+        return leftAlone == true;
+    }
+
+    /// <summary>What one config file says about updates; <see langword="null"/> when it says nothing.</summary>
+    private static bool? LeavesUpdatesAlone(JsonDocument? settings)
+    {
+        if (settings is null)
+            return null;
+        if (settings.RootElement.TryGetProperty("update", out var update))
+            return update.ValueKind == JsonValueKind.String ? update.GetString() is "disable" or "notify" : null;
+        if (!settings.RootElement.TryGetProperty("autoupdate", out var legacy))
+            return null;
+        return legacy.ValueKind switch
+        {
+            JsonValueKind.False => true,
+            JsonValueKind.True => false,
+            JsonValueKind.String when legacy.ValueEquals("notify") => true,
+            _ => null,
+        };
     }
 
     /// <summary>

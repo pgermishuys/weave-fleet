@@ -35,7 +35,7 @@ public static class HarnessEndpoints
             // Harnesses are updated on the machine Fleet runs on; in cloud mode that's the server, not the user's.
             var updateInfo = fleetOptions.Cloud.Enabled
                 ? null
-                : await updates.DescribeAsync(harnesses, checkLatest: AreUpdateChecksOn(preferenceValues), ct);
+                : await updates.DescribeAsync(harnesses, checkLatest: HarnessPreferences.AreUpdateChecksOn(preferenceValues), ct);
 
             var response = harnesses.Select(harness => harness with
             {
@@ -160,13 +160,6 @@ public static class HarnessEndpoints
 
         return new HarnessCatalogResponse(true, agents, providers, catalog.DefaultAgent, defaultModel);
     }
-
-    /// <summary>Set to "false" to stop Fleet looking up harnesses' latest versions.</summary>
-    internal const string UpdateChecksPreference = "harnessUpdates.check";
-
-    private static bool AreUpdateChecksOn(IReadOnlyDictionary<string, string> preferenceValues) =>
-        !preferenceValues.TryGetValue(UpdateChecksPreference, out var value)
-        || !string.Equals(value, "false", StringComparison.OrdinalIgnoreCase);
 
     private static IResult UpdateError(WeaveFleet.Domain.Common.FleetError error) => error.Code switch
     {
