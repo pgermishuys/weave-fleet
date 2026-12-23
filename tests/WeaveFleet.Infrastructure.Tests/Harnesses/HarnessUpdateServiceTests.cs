@@ -1,14 +1,18 @@
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
 using WeaveFleet.Application.Harnesses;
 using WeaveFleet.Application.Sessions;
+using WeaveFleet.Application.Updates;
 using WeaveFleet.Domain.Harnesses;
 using WeaveFleet.Infrastructure.Harnesses;
 using WeaveFleet.Testing.Fakes;
 
 namespace WeaveFleet.Infrastructure.Tests.Harnesses;
 
-public sealed class HarnessUpdateServiceTests
+public sealed class HarnessUpdateServiceTests : IDisposable
 {
+    private readonly string _folder = Directory.CreateTempSubdirectory("fleet-harness-updates-").FullName;
+
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
 
     private readonly FakeHarnessRuntime _runtime = new("opencode")
@@ -16,6 +20,7 @@ public sealed class HarnessUpdateServiceTests
         Availability = HarnessAvailability.Ready("1.18.20", "/home/you/.opencode/bin/opencode"),
         LatestVersionPackage = "opencode-ai",
         MinimumVersion = "1.15.10",
+        SelfUpdateCommand = (_, version) => new HarnessCommand("/bin/bash", ["-c", $"install {version}"], $"install {version}"),
         UpdateCommand = (availability, version) => availability.ExecutablePath is null
             ? null
             : new HarnessCommand(availability.ExecutablePath, ["upgrade", version ?? ""], $"{availability.ExecutablePath} upgrade {version}"),
@@ -24,6 +29,8 @@ public sealed class HarnessUpdateServiceTests
     private readonly SessionActivityTracker _activity = new();
     private readonly List<string> _lookups = [];
     private readonly List<HarnessCommand> _ran = [];
+
+    public void Dispose() => Directory.Delete(_folder, recursive: true);
 
     [Fact]
     public async Task Says_an_update_is_available_when_npm_has_a_newer_version()
@@ -207,15 +214,96 @@ public sealed class HarnessUpdateServiceTests
         started.Error!.Description.ShouldBe("Fleet can't update opencode. Update it the way you installed it.");
     }
 
+    [Fact]
+    public async Task An_update_nobody_asked_for_installs_the_version_it_found_and_leaves_one_line_instead_of_a_result()
+    {
+        var service = NewService(result: _ => Installed("1.18.31"));
+
+        (await service.UpdateByItselfAsync("opencode", CancellationToken.None)).ShouldBeTrue();
+
+        _ran.ShouldHaveSingleItem().Display.ShouldBe("install 1.18.31");
+        _runtime.AfterUpdateCalls.ShouldBe(1);
+        // A new service reads it from disk, as after a restart.
+        var info = await DescribeWithLatestAsync(NewService());
+        info.Job.ShouldBeNull();
+        var last = info.LastUpdate.ShouldNotBeNull();
+        (last.From, last.To).ShouldBe(("1.18.20", "1.18.31"));
+        DateTimeOffset.Parse(last.At, System.Globalization.CultureInfo.InvariantCulture).ShouldBe(DateTimeOffset.UtcNow, TimeSpan.FromMinutes(1));
+
+        // Someone updated it since, so that line no longer says how it got here.
+        Installed("1.18.40");
+        (await DescribeWithLatestAsync(service)).LastUpdate.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task An_update_the_user_starts_shows_its_result_and_isnt_recorded_as_automatic()
+    {
+        var service = NewService(result: _ => Installed("1.18.31"));
+
+        await service.StartAsync("opencode", CancellationToken.None);
+        await JobAsync(service, job => job.Phase == HarnessUpdatePhases.Succeeded);
+
+        _ran.ShouldHaveSingleItem().Arguments.ShouldBe(["upgrade", "1.18.31"]);
+        (await DescribeWithLatestAsync(service)).LastUpdate.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task An_automatic_update_that_fails_says_so_and_isnt_tried_again_until_there_is_a_newer_version()
+    {
+        var latest = "1.18.31";
+        var time = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        var service = NewService(
+            result: _ => new HarnessUpdateService.UpdaterResult(1, "curl: (6) Could not resolve host", TimedOut: false),
+            fetchLatest: _ => Task.FromResult<string?>(latest),
+            time: time);
+
+        (await service.UpdateByItselfAsync("opencode", CancellationToken.None)).ShouldBeFalse();
+        (await service.UpdateByItselfAsync("opencode", CancellationToken.None)).ShouldBeFalse();
+
+        _ran.Count.ShouldBe(1);
+        var info = await DescribeWithLatestAsync(service);
+        info.LastUpdate.ShouldBeNull();
+        info.Job.ShouldNotBeNull().Phase.ShouldBe(HarnessUpdatePhases.Failed);
+
+        latest = "1.18.32";
+        time.Advance(HarnessUpdateService.LatestVersionTtl);
+        await service.UpdateByItselfAsync("opencode", CancellationToken.None);
+        _ran.Select(command => command.Display).ShouldBe(["install 1.18.31", "install 1.18.32"]);
+    }
+
+    [Fact]
+    public async Task Nothing_updates_by_itself_when_it_is_current_missing_or_left_to_the_user()
+    {
+        var service = NewService();
+
+        Installed("1.18.31");
+        (await service.UpdateByItselfAsync("opencode", CancellationToken.None)).ShouldBeFalse();
+        _runtime.Availability = HarnessAvailability.NotInstalled("opencode isn't installed.");
+        (await service.UpdateByItselfAsync("opencode", CancellationToken.None)).ShouldBeFalse();
+        Installed("1.18.20");
+        _runtime.SelfUpdateCommand = (_, _) => null;
+        (await service.UpdateByItselfAsync("opencode", CancellationToken.None)).ShouldBeFalse();
+
+        _ran.ShouldBeEmpty();
+        (await DescribeWithLatestAsync(service)).Job.ShouldBeNull();
+    }
+
+    private HarnessUpdateService.UpdaterResult Installed(string version)
+    {
+        _runtime.Availability = HarnessAvailability.Ready(version, "/home/you/.opencode/bin/opencode");
+        return new HarnessUpdateService.UpdaterResult(0, "", TimedOut: false);
+    }
+
     private HarnessUpdateService NewService(
         Func<HarnessCommand, HarnessUpdateService.UpdaterResult>? result = null,
         Func<HarnessCommand, Task<HarnessUpdateService.UpdaterResult>>? resultAsync = null,
-        Func<string, Task<string?>>? fetchLatest = null)
+        Func<string, Task<string?>>? fetchLatest = null,
+        TimeProvider? time = null)
     {
         var registry = new FakeHarnessRegistry();
         registry.Register(new FakeHarness("opencode", "opencode"));
         registry.Register(_runtime);
-        return new HarnessUpdateService(registry, _activity, new NoHttpClientFactory(), NullLogger<HarnessUpdateService>.Instance)
+        return new HarnessUpdateService(registry, _activity, new NoHttpClientFactory(), new UpdateRuleStore(Path.Combine(_folder, "fleet.update.json")), NullLogger<HarnessUpdateService>.Instance, time)
         {
             WaitPoll = TimeSpan.FromMilliseconds(20),
             FetchLatest = (package, _) =>

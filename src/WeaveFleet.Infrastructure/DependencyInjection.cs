@@ -606,7 +606,8 @@ public static class DependencyInjection
         services.AddSingleton<UpdateRestartService>();
         services.AddHostedService(sp => sp.GetRequiredService<UpdateRestartService>());
         services.TryAddSingleton(sp => new WeaveFleet.Application.Updates.UpdateRuleStore(WeaveFleet.Application.Updates.UpdateRuleStore.GetFilePath(sp.GetRequiredService<FleetOptions>().DatabasePath)));
-        services.AddHostedService<SelfUpdateService>();
+        services.AddSingleton<SelfUpdateService>();
+        services.AddHostedService(sp => sp.GetRequiredService<SelfUpdateService>());
         services.AddSingleton<UpdateRulePushService>();
         services.AddHostedService(sp => sp.GetRequiredService<UpdateRulePushService>());
         services.AddSingleton<IUpdateNodes, HttpUpdateNodes>();
@@ -743,7 +744,9 @@ public static class DependencyInjection
             sp.GetRequiredService<IHarnessRegistry>(),
             sp.GetRequiredService<SessionActivityTracker>(),
             sp.GetRequiredService<IHttpClientFactory>(),
+            sp.GetRequiredService<WeaveFleet.Application.Updates.UpdateRuleStore>(),
             sp.GetRequiredService<ILogger<HarnessUpdateService>>()));
+        services.AddHostedService<HarnessSelfUpdateService>();
         services.AddBunRuntime();
 
         // OpenCode harness — singleton to match HarnessRegistry lifetime.

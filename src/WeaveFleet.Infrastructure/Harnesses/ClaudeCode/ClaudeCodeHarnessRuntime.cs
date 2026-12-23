@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using WeaveFleet.Application.Analytics;
 using WeaveFleet.Application.Configuration;
 using WeaveFleet.Application.Harnesses;
+using WeaveFleet.Application.TerminalSessions;
 using WeaveFleet.Domain.Entities;
 using WeaveFleet.Domain.Harnesses;
 
@@ -153,6 +154,16 @@ public sealed class ClaudeCodeHarnessRuntime : IHarnessRuntime
         return UpdateCommands.IsWingetInstall(path)
             ? UpdateCommands.Winget("Anthropic.ClaudeCode")
             : UpdateCommands.Native(path, ["update"]);
+    }
+
+    /// <inheritdoc />
+    /// <remarks>Installs exactly <paramref name="version"/> where it can (<see cref="ClaudeCodeUpdates.PinnedCommand"/>): <c>claude update</c> takes no version.</remarks>
+    public HarnessCommand? GetSelfUpdateCommand(HarnessAvailability availability, string version)
+    {
+        if (availability.ExecutablePath is not { } path
+            || ClaudeCodeUpdates.AreLeftToTheUser(ClaudeTranscriptLocator.ConfigDirectory(), Environment.GetEnvironmentVariable))
+            return null;
+        return ClaudeCodeUpdates.PinnedCommand(path, version) ?? GetUpdateCommand(availability, version);
     }
 
     /// <inheritdoc />

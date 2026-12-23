@@ -6,8 +6,27 @@ public static class HarnessPreferences
     /// <summary>The preference that keeps the harness a session starts on when it names none (Settings → Harnesses → Set default).</summary>
     public const string DefaultHarnessKey = "defaultHarnessType";
 
+    /// <summary>Set to "false" to stop Fleet looking up harnesses' latest versions.</summary>
+    public const string UpdateChecksKey = "harnessUpdates.check";
+
+    /// <summary>
+    /// "Update harnesses too" (Labs): "true" lets this machine update its harnesses by itself, under the rule it follows
+    /// for Fleet's own updates. Off until the user turns it on.
+    /// </summary>
+    public const string SelfUpdateKey = "harnessUpdates.auto";
+
     /// <summary>The default harness while the user hasn't picked one and Fleet knows of none that's ready.</summary>
     public const string FallbackDefaultHarness = "opencode2";
+
+    public static bool AreUpdateChecksOn(IReadOnlyDictionary<string, string> preferenceValues)
+        => !preferenceValues.TryGetValue(UpdateChecksKey, out var value)
+            || !string.Equals(value, "false", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Whether harnesses may update by themselves here. With update checks off Fleet doesn't know of a newer version, so it can't.</summary>
+    public static bool UpdateThemselves(IReadOnlyDictionary<string, string> preferenceValues)
+        => AreUpdateChecksOn(preferenceValues)
+            && preferenceValues.TryGetValue(SelfUpdateKey, out var value)
+            && string.Equals(value, "true", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Whether <paramref name="harnessType"/> is on. Every harness is on until the user turns it off, so a computer with

@@ -620,6 +620,13 @@ export interface HarnessUpdateJob {
   toVersion?: string | null;
 }
 
+/** The last time Fleet updated a harness by itself (`HarnessLastUpdate` on the server). */
+export interface HarnessLastUpdate {
+  from: string;
+  to: string;
+  at: string;
+}
+
 /** A harness's latest version and any update Fleet is running. Missing in cloud mode. */
 export interface HarnessUpdateInfo {
   latestVersion?: string | null;
@@ -632,6 +639,8 @@ export interface HarnessUpdateInfo {
   /** What Fleet's own install or update downloads, and where it goes. */
   installPlan?: string | null;
   job?: HarnessUpdateJob | null;
+  /** The update Fleet made by itself that put it on this version. */
+  lastUpdate?: HarnessLastUpdate | null;
 }
 
 /** How to install a harness or sign in to it on the machine Fleet runs on. Fleet types these; the user runs them. */

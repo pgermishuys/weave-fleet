@@ -36,6 +36,18 @@ public sealed class FakeHarnessUpdateService : IHarnessUpdateService
         return Task.FromResult(StartResult);
     }
 
+    /// <summary>The harnesses <see cref="UpdateByItselfAsync"/> was asked to update, and what it does and answers for one.</summary>
+    public List<string> UpdatedThemselves { get; } = [];
+    public Func<string, bool> UpdateItself { get; set; } = _ => true;
+
+    public Task<bool> UpdateByItselfAsync(string harnessType, CancellationToken ct)
+    {
+        UpdatedThemselves.Add(harnessType);
+        return Task.FromResult(UpdateItself(harnessType));
+    }
+
+    public bool IsUpdating { get; set; }
+
     public Result<Unit> Dismiss(string harnessType)
     {
         Dismissed.Add(harnessType);

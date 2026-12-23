@@ -70,6 +70,11 @@ public sealed class FakeHarnessRuntime : IHarnessRuntime
 
     public HarnessCommand? GetUpdateCommand(HarnessAvailability availability, string? version) => UpdateCommand(availability, version);
 
+    /// <summary>What <see cref="GetSelfUpdateCommand"/> returns; null leaves the harness alone.</summary>
+    public Func<HarnessAvailability, string, HarnessCommand?> SelfUpdateCommand { get; set; } = (_, _) => null;
+
+    public HarnessCommand? GetSelfUpdateCommand(HarnessAvailability availability, string version) => SelfUpdateCommand(availability, version);
+
     public int AfterUpdateCalls { get; private set; }
 
     public Task AfterUpdateAsync(CancellationToken ct)

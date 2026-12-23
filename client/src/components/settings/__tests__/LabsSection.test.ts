@@ -55,6 +55,18 @@ describe("LabsSection", () => {
     expect(wrapper.find("[data-setting-row='your-fleet']").exists()).toBe(false);
   });
 
+  it("offers Update harnesses too, off, and saves the choice", async () => {
+    const wrapper = await mountSection();
+    const toggle = wrapper.get("[data-testid='labs-harness-self-update-switch']");
+    expect(toggle.attributes("aria-checked")).toBe("false");
+
+    await toggle.trigger("click");
+    await flushPromises();
+
+    expect(putMock).toHaveBeenCalledWith("/api/preferences/{key}", { params: { path: { key: "harnessUpdates.auto" } }, body: { value: "true" } });
+    expect(toggle.attributes("aria-checked")).toBe("true");
+  });
+
   it("offers Claude Code sessions from a terminal, off, and saves the choice", async () => {
     const wrapper = await mountSection();
     const toggle = wrapper.get("[data-testid='terminal-sessions-switch']");

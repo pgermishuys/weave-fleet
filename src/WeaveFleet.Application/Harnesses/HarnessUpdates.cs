@@ -33,6 +33,10 @@ public sealed record HarnessUpdateJob(
     string? FromVersion,
     string? ToVersion);
 
+/// <summary>The last time Fleet updated a harness by itself.</summary>
+/// <param name="At">When it finished (ISO 8601).</param>
+public sealed record HarnessLastUpdate(string From, string To, string At);
+
 /// <summary>A harness's update state, shown in Settings → Harnesses.</summary>
 public sealed record HarnessUpdateInfo
 {
@@ -56,11 +60,14 @@ public sealed record HarnessUpdateInfo
 
     /// <summary>The update Fleet is running or just ran.</summary>
     public HarnessUpdateJob? Job { get; init; }
+
+    /// <summary>The update Fleet last made by itself, while the harness is still on the version it installed.</summary>
+    public HarnessLastUpdate? LastUpdate { get; init; }
 }
 
 /// <summary>
 /// Updates harnesses on the machine Fleet runs on: looks up their latest versions (cached for an hour) and runs a
-/// harness's own updater when the user asks, once no session is working.
+/// harness's own updater when the user asks, or by itself when the machine's rule allows, once no session is working.
 /// </summary>
 public interface IHarnessUpdateService
 {
@@ -75,6 +82,16 @@ public interface IHarnessUpdateService
 
     /// <summary>Starts updating the harness: it waits for working sessions, then runs the updater in the background.</summary>
     Task<Result<HarnessUpdateJob>> StartAsync(string harnessType, CancellationToken ct);
+
+    /// <summary>
+    /// Updates the harness without anyone asking, when a newer version is out and it lets Fleet
+    /// (<see cref="IHarnessRuntime.GetSelfUpdateCommand"/>), and finishes when the update does. Each version is tried once.
+    /// Whether it's on the new version now; a failure is left as the harness's <see cref="HarnessUpdateInfo.Job"/>.
+    /// </summary>
+    Task<bool> UpdateByItselfAsync(string harnessType, CancellationToken ct);
+
+    /// <summary>An updater is running now: stopping Fleet would cut it off half way.</summary>
+    bool IsUpdating { get; }
 
     /// <summary>Cancels an update still waiting for sessions, or dismisses a finished one. A running update can't be stopped.</summary>
     Result<Unit> Dismiss(string harnessType);
