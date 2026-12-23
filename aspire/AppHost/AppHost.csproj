@@ -7,6 +7,8 @@
 
   <ItemGroup>
     <PackageReference Include="Aspire.Hosting.JavaScript" />
+    <!-- Aspire pulls YamlDotNet 18.1.0 in, which has an advisory; take the patched version from Directory.Packages.props. -->
+    <PackageReference Include="YamlDotNet" />
   </ItemGroup>
 
   <ItemGroup>
