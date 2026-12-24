@@ -39,6 +39,7 @@ const VERSION = 1;
 const INDEX = "sessions-index";
 const PAGE_STATES = "page-states";
 const OUTBOX = "outbox";
+const PROJECT_OUTBOX = "project-outbox";
 const MAX_PAGE_STATES = 30;
 
 /** A file name for a key: ids are uuids and hex, but nothing from a machine should become a path. */
@@ -135,8 +136,23 @@ export class OfflineStore {
 
   /** Written at once, each write after the last: a message you sent mustn't wait to be kept. */
   saveOutbox(messages: readonly unknown[]): Promise<void> {
-    const text = JSON.stringify({ v: VERSION, value: messages });
-    this.outboxWrites = this.outboxWrites.then(() => this.write(OUTBOX, text));
+    return this.writeNow(OUTBOX, messages);
+  }
+
+  // ─── Projects waiting to be made ──────────────────────────────────────────
+
+  async readProjectOutbox<T>(): Promise<T[]> {
+    return (await this.read<T[]>(PROJECT_OUTBOX)) ?? [];
+  }
+
+  /** Written at once, as the messages are. */
+  saveProjectOutbox(projects: readonly unknown[]): Promise<void> {
+    return this.writeNow(PROJECT_OUTBOX, projects);
+  }
+
+  private writeNow(key: string, value: unknown): Promise<void> {
+    const text = JSON.stringify({ v: VERSION, value });
+    this.outboxWrites = this.outboxWrites.then(() => this.write(key, text));
     return this.outboxWrites;
   }
 

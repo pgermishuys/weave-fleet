@@ -33,6 +33,7 @@ export function machineApi(machine: Pick<Machine, "baseUrl" | "token">, onSigned
     });
     let response: Response;
     try {
+      if (init.signal?.aborted) throw new Error("aborted");
       response = await send().catch(async (error: unknown) => {
         // Only reads go again: a write that never arrived can't be told from one whose answer was lost.
         if ((init.method ?? "GET") !== "GET" || !(await onUnreachable())) throw error;
@@ -61,8 +62,12 @@ export function machineApi(machine: Pick<Machine, "baseUrl" | "token">, onSigned
     projectSessions: (projectId: string) => request<SessionListItem[]>(`/api/sessions?limit=300&offset=0&projectId=${id(projectId)}`),
     /** The machine's projects, which name and order the Projects screen's rows. */
     projects: () => request<ProjectSummary[]>("/api/projects"),
-    /** A new project on this machine, as the desktop's New project makes one; it has no sessions yet. */
-    createProject: (name: string, description?: string) => post<ProjectSummary>("/api/projects", { name, ...(description ? { description } : {}) }),
+    /**
+     * A new project on this machine, as the desktop's New project makes one; it has no sessions yet. `signal` calls it
+     * off (the machine's connection dropped): it fails as "Fleet didn't answer.", and may or may not have arrived.
+     */
+    createProject: (name: string, description?: string, signal?: AbortSignal) =>
+      request<ProjectSummary>("/api/projects", { method: "POST", body: JSON.stringify({ name, ...(description ? { description } : {}) }), signal }),
     /**
      * `correlationId` names the message: the machine takes a message sent again under the same one once.
      * `attachments` are pictures, base64, as the desktop sends a pasted image. `steer` sends it into a running turn (only
@@ -74,10 +79,15 @@ export function machineApi(machine: Pick<Machine, "baseUrl" | "token">, onSigned
       correlationId = `phone-${Date.now().toString(36)}`,
       attachments?: { mime: string; filename: string; data: string }[],
       delivery?: "steer",
+      signal?: AbortSignal,
     ) =>
-      post<{ correlationId: string; messageId?: string | null }>(`/api/sessions/${id(sessionId)}/prompt`, {
-        text, agent: null, model: null, attachments: attachments?.length ? attachments : null, userMessageId: null, effort: null, correlationId,
-        ...(delivery ? { delivery } : {}),
+      request<{ correlationId: string; messageId?: string | null }>(`/api/sessions/${id(sessionId)}/prompt`, {
+        method: "POST",
+        body: JSON.stringify({
+          text, agent: null, model: null, attachments: attachments?.length ? attachments : null, userMessageId: null, effort: null, correlationId,
+          ...(delivery ? { delivery } : {}),
+        }),
+        signal,
       }),
     /**
      * Saves a file in the session's folder for the agent to read (the desktop's upload): the file's bytes are the body.
@@ -96,8 +106,8 @@ export function machineApi(machine: Pick<Machine, "baseUrl" | "token">, onSigned
     catalog: (harnessType: string, directory?: string) =>
       request<HarnessCatalog>(`/api/harnesses/${id(harnessType)}/catalog${directory ? `?directory=${id(directory)}` : ""}`),
     /** Starts a session from the desktop's request builder's answer; the first message goes along as `initialPrompt`. */
-    createSession: ({ directory, options }: NewSessionRequest) =>
-      post<CreateSessionResponse>("/api/sessions", { directory: directory ?? null, ...options }),
+    createSession: ({ directory, options }: NewSessionRequest, signal?: AbortSignal) =>
+      request<CreateSessionResponse>("/api/sessions", { method: "POST", body: JSON.stringify({ directory: directory ?? null, ...options }), signal }),
     /** The session's long-press actions, as the desktop's session menu does them. Pinned goes at the end of Pinned. */
     pin: (sessionId: string) => request(`/api/sessions/${id(sessionId)}/pin`, { method: "PUT", body: JSON.stringify({ beforeSessionId: null }) }),
     unpin: (sessionId: string) => request(`/api/sessions/${id(sessionId)}/pin`, { method: "DELETE" }),

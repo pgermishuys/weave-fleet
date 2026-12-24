@@ -3,6 +3,7 @@
 import { interruptedEntries, interruptionOf, type InterruptedEntry, type Interruption } from "~/fleet/interruption-core";
 import { applySessionsEvent, sectionSessions, type SessionEntry, type SessionSection } from "~/fleet/session-list";
 import { pinnedEntries, projectEntries, type ProjectEntry, type ProjectSummary } from "~/fleet/projects-core";
+import { whileConnected } from "~/fleet/reach-core";
 import { machineApi, type MachineApi, type SessionListItem } from "~/fleet/api";
 import { MachineHub, type ConnectionState } from "~/fleet/hub";
 import { phoneTailnet, type PhoneTailnet } from "@fleet/lib/phone-reach";
@@ -427,6 +428,21 @@ export class FleetManager {
   onMachineLive(listener: (machineId: string) => void): () => void {
     this.liveListeners.add(listener);
     return () => this.liveListeners.delete(listener);
+  }
+
+  /** Whether the machine's connection is up: what the phone sends waits until it is. */
+  isConnected(machineId: string): boolean {
+    return this.conns.get(machineId)?.hub.state === "connected";
+  }
+
+  /** A signal for one send to the machine, aborted when its connection goes (see reach-core). */
+  whileConnected(machineId: string): { signal: AbortSignal; done: () => void } {
+    return whileConnected(() => this.isConnected(machineId), this.subscribe);
+  }
+
+  /** The machine's projects as last read, or null before they have been. */
+  projectsOf(machineId: string): readonly ProjectSummary[] | null {
+    return this.conns.get(machineId)?.projects ?? null;
   }
 
   hubFor(machineId: string): MachineHub | undefined {

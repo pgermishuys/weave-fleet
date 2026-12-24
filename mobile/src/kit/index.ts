@@ -2,7 +2,7 @@ export { Text } from "./text";
 export { Icon, FleetMark, type IconName } from "./icons";
 export { StatusGlyph, glyphStatusOf, type GlyphStatus } from "./glyph";
 export { Button, Panel, Card, Chip, Pill, SectionHeader, EmptyState } from "./controls";
-export { SessionRow, SessionGroup, ProjectRow, SessionTabBar, PermissionCard, QuestionCard, type SessionTab } from "./session";
+export { SessionRow, SessionGroup, ProjectRow, PendingProjectRow, SessionTabBar, PermissionCard, QuestionCard, type SessionTab } from "./session";
 export { ToolBox, ToolRow } from "./tools";
 export { Composer, FileChip, QueuedMessageSheet, UserBubble, type BubbleStatus } from "./composer";
 export { Sheet } from "./sheet";

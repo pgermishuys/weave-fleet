@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Pressable, View } from "react-native";
+import { ActivityIndicator, Pressable, View } from "react-native";
 import { useTheme } from "~/theme";
 import { Button, Card } from "./controls";
 import { StatusGlyph, type GlyphStatus } from "./glyph";
@@ -177,6 +177,35 @@ export function ProjectRow({ name, needsYou, working, age, machine, onPress, tes
       </View>
       {age ? <Text size={12} tone="muted" style={{ fontVariant: ["tabular-nums"] }}>{age}</Text> : null}
       <Icon name="chevron-right" size={16} color={color.muted} />
+    </Pressable>
+  );
+}
+
+/**
+ * A project made on the phone that its machine hasn't made yet: dimmed, with a dashed mark, and a line that says where
+ * it is ("Waiting for Studio", "Creating…", "Not created: …"). Tapping it offers Try again and Remove.
+ */
+export function PendingProjectRow({ name, status, state, machine, onPress, testID }: {
+  name: string; status: string; state: "waiting" | "creating" | "failed"; machine?: string; onPress: () => void; testID?: string;
+}) {
+  const { color } = useTheme();
+  const failed = state === "failed";
+  return (
+    <Pressable
+      onPress={onPress} testID={testID} accessibilityRole="button" accessibilityLabel={[name, status, machine ?? ""].filter(Boolean).join(", ")}
+      accessibilityHint={failed ? "Try again or remove it" : "Remove it"}
+      style={({ pressed }) => ({ minHeight: 60, paddingHorizontal: 16, paddingVertical: 10, flexDirection: "row", gap: 12, alignItems: "center", backgroundColor: pressed ? color.tint5 : "transparent" })}
+    >
+      <View style={{ width: 34, height: 34, borderRadius: 9, borderWidth: 1, borderStyle: "dashed", borderColor: failed ? color.error : color.border, alignItems: "center", justifyContent: "center", opacity: failed ? 1 : 0.75 }}>
+        <Text size={15} weight="semibold" tone="muted">{name.slice(0, 1).toUpperCase()}</Text>
+      </View>
+      <View style={{ flex: 1, gap: 3 }}>
+        <Text size={15.5} weight="semibold" numberOfLines={1} style={{ opacity: failed ? 1 : 0.75 }}>{name}</Text>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
+          {state === "creating" ? <ActivityIndicator size="small" color={color.muted} style={{ transform: [{ scale: 0.6 }] }} /> : <Icon name={failed ? "alert" : "send"} size={12} color={failed ? color.error : color.muted} />}
+          <Text size={12} tone={failed ? "error" : "muted"} numberOfLines={2} style={{ flexShrink: 1 }}>{status}{machine ? ` · ${machine}` : ""}</Text>
+        </View>
+      </View>
     </Pressable>
   );
 }

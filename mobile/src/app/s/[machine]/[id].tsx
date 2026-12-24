@@ -281,7 +281,7 @@ export default function Session() {
 
   // Text goes through the outbox: it shows at once, and goes when the machine can be reached, in order. The outbox
   // holds text only, so a message with pictures or files goes straight to the machine, and stays in the composer if
-  // it can't.
+  // it can't (at once when the machine isn't connected).
   async function send() {
     const text = draft.trim();
     const sent = photos;
@@ -296,6 +296,8 @@ export default function Session() {
     if (!api) return;
     setSending(true);
     setError(null);
+    // Called off if the connection goes while it's on its way: what you picked stays in the composer to send again.
+    const reach = manager.whileConnected(machine);
     try {
       // Files go first: a small text file into the message, any other saved in the session's folder and named in it.
       const message = sentFiles.length
@@ -305,14 +307,15 @@ export default function Session() {
         })
         : text;
       // Steered where the harness steers by default, as the outbox sends: otherwise it waits out a running turn.
-      await api.prompt(id, message, undefined, promptAttachments(sent), await deliveryOf(manager, machine, id));
+      await api.prompt(id, message, undefined, promptAttachments(sent), await deliveryOf(manager, machine, id), reach.signal);
       setDraft("");
       // Pictures and files picked while it was sending stay for the next message.
       setPhotos((held) => held.filter((photo) => !sent.includes(photo)));
       setFiles((held) => held.filter((file) => !sentFiles.includes(file)));
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(reach.signal.aborted ? `${machineName || "The machine"} isn't connected. Send it again when it's back.` : e instanceof Error ? e.message : String(e));
     } finally {
+      reach.done();
       setSending(false);
     }
   }

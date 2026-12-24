@@ -82,15 +82,21 @@ export default function NewSession() {
     if (!built.ok) return setError(built.error);
     setSending(true);
     setError(null);
+    // Called off if the connection goes while it waits: Send doesn't sit there until the phone's network gives up.
+    const reach = manager.whileConnected(machineId);
     try {
-      const created = await api.createSession(built);
+      const created = await api.createSession(built, reach.signal);
       newSessionRecents.draft = "";
       await newSessionRecents.remember(machineId, folderPath || undefined, harness.type, model?.ref ?? null).catch(() => {});
       manager.refresh().catch(() => {});
       router.replace(`/s/${machineId}/${created.session.id}`);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Fleet didn't start it.");
+      setError(reach.signal.aborted
+        ? `The connection to ${machine?.machineName ?? "the machine"} dropped before it answered. It may have started: look in the list before you send it again.`
+        : e instanceof Error ? e.message : "Fleet didn't start it.");
       setSending(false);
+    } finally {
+      reach.done();
     }
   };
 
