@@ -3,7 +3,6 @@ using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading.Channels;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using WeaveFleet.Application.Analytics;
 using WeaveFleet.Application.FleetTools;
@@ -11,7 +10,6 @@ using WeaveFleet.Application.Harnesses;
 using WeaveFleet.Domain.Events;
 using WeaveFleet.Domain.Harnesses;
 using WeaveFleet.Domain.Identity;
-using WeaveFleet.Infrastructure.Harnesses.OpenCode2;
 
 namespace WeaveFleet.Infrastructure.Harnesses.Acp;
 
@@ -19,12 +17,19 @@ namespace WeaveFleet.Infrastructure.Harnesses.Acp;
 /// A Fleet session on an ACP agent, one agent process per session. Prompts run as a long <c>session/prompt</c> request
 /// whose updates stream into Fleet's events; permission asks wait for the user; a restart loads the session again with
 /// <c>session/load</c>, which replays the conversation.
+/// <para>
+/// This is standard ACP, for any agent: <see cref="AcpAgentIdentity"/> says which one. What an agent adds of its own goes
+/// in a session that derives from this one, as <see cref="Copilot.CopilotHarnessSession"/> does for weave-copilot. Here a
+/// message that comes during a turn waits for it to end (ACP can't steer), and there are no agents, commands, compaction,
+/// fork, side questions or subagents.
+/// </para>
 /// </summary>
-internal sealed partial class AcpHarnessSession : IHarnessSession
+internal partial class AcpHarnessSession : IHarnessSession
 {
-    /// <summary>weave-copilot's answer to a <c>_fleet/steer</c> that arrived after the turn ended, or a <c>_fleet/shell</c> that arrived during one.</summary>
-    internal const int NoTurnRunning = -32001;
+    /// <summary>Makes the session's mapper: for its Fleet session, reading what Fleet kept of its own tools' calls, and the model in use.</summary>
+    internal delegate AcpMapper NewMapper(string fleetSessionId, Func<string, JsonElement, FleetToolCallRecord?> fleetToolCall, Func<string?> model);
 
+    private readonly AcpAgentIdentity _identity;
     private IAcpAgent _agent;
     private readonly AcpMapper _mapper;
     private readonly string _fleetSessionId;
@@ -40,7 +45,6 @@ internal sealed partial class AcpHarnessSession : IHarnessSession
     private readonly ConcurrentDictionary<string, JsonElement> _askOptions = new(StringComparer.Ordinal);
     private IReadOnlyList<ModelInfo> _models = [];
     private string? _model;
-    private string? _selectedAgent;
     private readonly IAnalyticsCollector? _analytics;
     private readonly string? _projectId;
     private readonly string? _projectName;
@@ -51,20 +55,18 @@ internal sealed partial class AcpHarnessSession : IHarnessSession
     private bool _relaunching;
     private readonly SemaphoreSlim _relaunch = new(1, 1);
     private static readonly TimeSpan RelaunchWait = TimeSpan.FromSeconds(30);
-    private bool _compacting;
     private bool _disposed;
     private int _ended;
 
-    internal AcpHarnessSession(string harnessType, string instanceId, string fleetSessionId, string acpSessionId, string workingDirectory,
+    internal AcpHarnessSession(AcpAgentIdentity identity, string instanceId, string fleetSessionId, string acpSessionId, string workingDirectory,
         IAcpAgent agent, ILogger logger, IAnalyticsCollector? analytics = null, string? projectId = null, string? projectName = null,
-        string ownerUserId = "local-user", FleetToolCallRecords? fleetToolCalls = null, IServiceScopeFactory? scopes = null)
+        string ownerUserId = "local-user", FleetToolCallRecords? fleetToolCalls = null, NewMapper? newMapper = null)
     {
-        _scopes = scopes;
+        _identity = identity;
         _analytics = analytics;
         _projectId = projectId;
         _projectName = projectName;
         _ownerUserId = ownerUserId;
-        HarnessType = harnessType;
         InstanceId = instanceId;
         _fleetSessionId = fleetSessionId;
         ResumeToken = acpSessionId;
@@ -72,7 +74,9 @@ internal sealed partial class AcpHarnessSession : IHarnessSession
         _agent = agent;
         _logger = logger;
         // A replayed call is an old one: what Fleet keeps now is for the calls of the turn running.
-        _mapper = new AcpMapper(fleetSessionId, (tool, arguments) => _replaying ? null : fleetToolCalls?.Take(fleetSessionId, tool, arguments), () => _model);
+        FleetToolCallRecord? Kept(string tool, JsonElement arguments) => _replaying ? null : fleetToolCalls?.Take(fleetSessionId, tool, arguments);
+        string? Model() => _model;
+        _mapper = newMapper?.Invoke(fleetSessionId, Kept, Model) ?? new AcpMapper(fleetSessionId, identity.ProviderId, Kept, Model);
         Attach(agent);
     }
 
@@ -90,23 +94,31 @@ internal sealed partial class AcpHarnessSession : IHarnessSession
         agent.Client.Closed -= OnClosed;
     }
 
+    private protected IAcpAgent Agent => _agent;
+
+    private protected AcpMapper Mapper => _mapper;
+
+    private protected ILogger Logger => _logger;
+
+    private protected string FleetSessionId => _fleetSessionId;
+
+    private protected string WorkingDirectory => _workingDirectory;
+
+    private protected string OwnerUserId => _ownerUserId;
+
+    /// <summary>The agent is replaying a conversation it already has: nothing it says is news.</summary>
+    private protected bool Replaying => _replaying;
+
+    private protected void ThrowIfDisposed() => ObjectDisposedException.ThrowIf(_disposed, this);
+
     /// <summary>The <c>mcpServers</c> the session's process was started with, which a new one is given again.</summary>
     internal JsonArray? McpServers { get; set; }
-
-    /// <summary>Fleet's folder of skills the session's process was given, which a new one is given again.</summary>
-    internal string? SkillDirectory { get; set; }
 
     /// <summary>Which of Fleet's tools the process listed when it started; null where Fleet can't tell.</summary>
     internal FleetToolSwitches? FleetTools { get; set; }
 
     /// <summary>Which of Fleet's tools the session should have now; null where Fleet can't tell (tests).</summary>
     internal Func<Task<FleetToolSwitches?>>? ReadFleetTools { get; init; }
-
-    /// <summary>Whether the process was started with views from MCP tools on (Labs), which Copilot reads once per process.</summary>
-    internal bool McpViews { get; set; }
-
-    /// <summary>Whether views from MCP tools are on now; a change takes a new process, like a change of Fleet's tools.</summary>
-    internal Func<Task<bool>>? ReadMcpViews { get; init; }
 
     /// <summary>Starts a new agent process for the session, as the first one was; null where the session can't restart (tests).</summary>
     internal Func<CancellationToken, Task<IAcpAgent>>? Relaunch { get; init; }
@@ -133,7 +145,7 @@ internal sealed partial class AcpHarnessSession : IHarnessSession
 
     public string? ResumeToken { get; }
 
-    public string HarnessType { get; }
+    public string HarnessType => _identity.HarnessType;
 
     public HarnessSessionStatus Status { get; private set; } = HarnessSessionStatus.Idle;
 
@@ -143,70 +155,36 @@ internal sealed partial class AcpHarnessSession : IHarnessSession
     /// <summary>Takes the model list a <c>session/new</c> or <c>session/load</c> result carries.</summary>
     internal void ReadModels(JsonElement result)
     {
-        (_models, _model) = ParseModels(result);
+        (_models, _model) = ParseModels(result, ReadModel);
     }
 
-    /// <summary>The models in a <c>session/new</c> result and the current one.</summary>
-    internal static (IReadOnlyList<ModelInfo> Models, string? Current) ParseModels(JsonElement result)
-    {
-        if (!result.TryGetProperty("models", out var models))
-            return ([], null);
-        var list = new List<ModelInfo>();
-        if (models.TryGetProperty("availableModels", out var available) && available.ValueKind == JsonValueKind.Array)
-        {
-            foreach (var model in available.EnumerateArray())
-            {
-                if (AcpMapper.Str(model, "modelId") is { } id && list.All(m => m.Id != id))
-                    list.Add(ReadModel(model, id));
-            }
-        }
+    /// <summary>The models in a <c>session/new</c> result, each read by <paramref name="read"/>, and the current one.</summary>
+    private protected static (IReadOnlyList<ModelInfo> Models, string? Current) ParseModels(JsonElement result, Func<JsonElement, string, ModelInfo> read)
+        => result.TryGetProperty("models", out var models) ? ParseModelList(models, "availableModels", read) : ([], null);
 
-        return (list, AcpMapper.Str(models, "currentModelId"));
-    }
-
-    private static readonly string[] PriceTiers = ["low", "medium", "high", "very_high"];
-
-    /// <summary>A model entry; the agent may tell its price tier and class in <c>_meta</c>, which others leave out.</summary>
-    private static ModelInfo ReadModel(JsonElement model, string id)
-    {
-        string? tier = null, capability = null;
-        if (model.TryGetProperty("_meta", out var meta) && meta.ValueKind == JsonValueKind.Object)
-        {
-            tier = AcpMapper.Str(meta, "copilotPriceTier")?.ToLowerInvariant();
-            if (!PriceTiers.Contains(tier))
-                tier = null;
-            capability = AcpMapper.Str(meta, "copilotCategory")?.Trim().ToLowerInvariant();
-            if (string.IsNullOrEmpty(capability))
-                capability = null;
-        }
-
-        return new ModelInfo { Id = id, Name = AcpMapper.Str(model, "name") ?? id, PriceTier = tier, Capability = capability };
-    }
-
-    /// <summary>The models of a <c>_fleet/models</c> result (<c>models</c>: <c>[{modelId, name}]</c>) and the current one.</summary>
-    internal static (IReadOnlyList<ModelInfo> Models, string? Current) ParseModelList(JsonElement result)
+    /// <summary>The models listed under <paramref name="name"/>, each once, and the <c>currentModelId</c> beside them.</summary>
+    private protected static (IReadOnlyList<ModelInfo> Models, string? Current) ParseModelList(JsonElement owner, string name, Func<JsonElement, string, ModelInfo> read)
     {
         var list = new List<ModelInfo>();
-        if (result.TryGetProperty("models", out var models) && models.ValueKind == JsonValueKind.Array)
+        if (owner.TryGetProperty(name, out var models) && models.ValueKind == JsonValueKind.Array)
         {
             foreach (var model in models.EnumerateArray())
             {
                 if (AcpMapper.Str(model, "modelId") is { } id && list.All(m => m.Id != id))
-                    list.Add(ReadModel(model, id));
+                    list.Add(read(model, id));
             }
         }
 
-        return (list, AcpMapper.Str(result, "currentModelId"));
+        return (list, AcpMapper.Str(owner, "currentModelId"));
     }
 
-    /// <summary>
-    /// Loads the conversation again from the agent, which replays it as updates; none of them reach Fleet as events.
-    /// <paramref name="skillDirectory"/> is Fleet's folder of skills, which a loaded session needs again.
-    /// </summary>
-    internal async Task LoadAsync(JsonArray? mcpServers, CancellationToken ct, string? skillDirectory = null)
+    /// <summary>One model the agent offers; a derived session reads what its agent adds (a price).</summary>
+    private protected virtual ModelInfo ReadModel(JsonElement model, string id) => new() { Id = id, Name = AcpMapper.Str(model, "name") ?? id };
+
+    /// <summary>Loads the conversation again from the agent, which replays it as updates; none of them reach Fleet as events.</summary>
+    internal async Task LoadAsync(JsonArray? mcpServers, CancellationToken ct)
     {
         McpServers = mcpServers;
-        SkillDirectory = skillDirectory;
         _replaying = true;
         _mapper.Replaying = true;
         try
@@ -223,15 +201,25 @@ internal sealed partial class AcpHarnessSession : IHarnessSession
     private Task<JsonElement> LoadOnAsync(IAcpAgent agent, CancellationToken ct)
     {
         var load = new JsonObject { ["sessionId"] = ResumeToken, ["cwd"] = _workingDirectory, ["mcpServers"] = McpServers?.DeepClone() ?? new JsonArray() };
-        if (SkillDirectoriesMeta(SkillDirectory) is { } meta)
+        if (LoadMeta() is { } meta)
             load["_meta"] = meta;
         return agent.Client.RequestAsync("session/load", load, AcpClient.StartupTimeout, ct);
     }
 
+    /// <summary>What a <c>session/load</c> says in <c>_meta</c>, for an agent that takes more than ACP's own; null for nothing.</summary>
+    private protected virtual JsonObject? LoadMeta() => null;
+
+    /// <summary>Whether something else the process was started with has changed, so the next prompt needs a new one.</summary>
+    private protected virtual Task<bool> NeedsNewProcessAsync() => Task.FromResult(false);
+
+    /// <summary>A new process has taken over: what only the old one knew is gone.</summary>
+    private protected virtual void OnRelaunched()
+    {
+    }
+
     /// <summary>
-    /// Copilot lists the tools of Fleet's MCP server once, when its process starts, so a switch that changed since
+    /// An agent lists the tools of Fleet's MCP server once, when its process starts, so a switch that changed since
     /// (Settings → Browser, memory, messages between sessions) takes a new process, which loads the conversation again.
-    /// So does views from MCP tools (Labs), which Copilot reads once per process too.
     /// When that fails, the session carries on with the process it has.
     /// </summary>
     private async Task RefreshFleetToolsAsync(CancellationToken ct)
@@ -243,9 +231,9 @@ internal sealed partial class AcpHarnessSession : IHarnessSession
         try
         {
             var tools = await ReadFleetTools().ConfigureAwait(false);
-            var views = ReadMcpViews is null ? McpViews : await ReadMcpViews().ConfigureAwait(false);
-            if ((tools is not null && tools != FleetTools) || views != McpViews)
-                await RelaunchAsync(tools ?? FleetTools, views, ct).ConfigureAwait(false);
+            var stale = await NeedsNewProcessAsync().ConfigureAwait(false);
+            if ((tools is not null && tools != FleetTools) || stale)
+                await RelaunchAsync(tools ?? FleetTools, ct).ConfigureAwait(false);
         }
         finally
         {
@@ -253,7 +241,7 @@ internal sealed partial class AcpHarnessSession : IHarnessSession
         }
     }
 
-    private async Task RelaunchAsync(FleetToolSwitches? wanted, bool views, CancellationToken ct)
+    private async Task RelaunchAsync(FleetToolSwitches? wanted, CancellationToken ct)
     {
         IAcpAgent? next = null;
         var old = _agent;
@@ -265,8 +253,6 @@ internal sealed partial class AcpHarnessSession : IHarnessSession
             Attach(next);
             _agent = next;
             ReadModels(await LoadOnAsync(next, ct).ConfigureAwait(false));
-            // Copilot doesn't keep a selected agent across a load: the next prompt naming one selects it again.
-            _selectedAgent = null;
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
@@ -280,7 +266,7 @@ internal sealed partial class AcpHarnessSession : IHarnessSession
 
             if (ex is OperationCanceledException)
                 throw;
-            LogRelaunchFailed(_logger, _fleetSessionId, ex);
+            LogRelaunchFailed(_logger, _identity.DisplayName, _fleetSessionId, ex);
             return;
         }
         finally
@@ -289,42 +275,26 @@ internal sealed partial class AcpHarnessSession : IHarnessSession
         }
 
         FleetTools = wanted;
-        McpViews = views;
-        LoseRunningWork();
+        OnRelaunched();
         await old.DisposeAsync().ConfigureAwait(false);
     }
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "GitHub Copilot session {SessionId} couldn't start a process with Fleet's changed tools, so it keeps the one it has")]
-    private static partial void LogRelaunchFailed(ILogger logger, string sessionId, Exception ex);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "{Agent} session {SessionId} couldn't start a process with Fleet's changed tools, so it keeps the one it has")]
+    private static partial void LogRelaunchFailed(ILogger logger, string agent, string sessionId, Exception ex);
 
     public async Task SendPromptAsync(string text, PromptOptions? options, CancellationToken ct)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         var images = options?.Attachments ?? [];
         if (images.Any(a => !a.Mime.StartsWith("image/", StringComparison.OrdinalIgnoreCase)))
-            throw new NotSupportedException("GitHub Copilot sessions take images, not other kinds of file.");
+            throw new NotSupportedException($"{_identity.DisplayName} sessions take images, not other kinds of file.");
 
-        // Not while a compaction Fleet asked for is running: Fleet queues the prompt and sends it when the session idles.
-        if (_compacting)
-            throw new HarnessBusyException("The session is compacting its context.");
-
+        ThrowIfOccupied();
         if (Status == HarnessSessionStatus.Running)
         {
             if (options?.Delivery != PromptDelivery.Steer)
-                throw new HarnessBusyException("The agent is still working on the last prompt.");
-            if (images.Count > 0)
-                throw new NotSupportedException("An image can't steer a turn that's running: send it when the turn is over.");
-            try
-            {
-                await _agent.Client.RequestAsync("_fleet/steer", new JsonObject { ["sessionId"] = ResumeToken, ["prompt"] = text }, ct).ConfigureAwait(false);
-            }
-            catch (AcpException ex) when (ex.Code == NoTurnRunning)
-            {
-                // The turn ended while this was on its way: Fleet queues it as a prompt of its own.
-                throw new HarnessBusyException("The turn had just ended, so the message can't steer it.");
-            }
-
-            Emit(_mapper.UserPrompt(text, messageId: options.MessageId, steer: true));
+                throw new HarnessBusyException(StillWorking);
+            await SteerAsync(text, options, ct).ConfigureAwait(false);
             return;
         }
 
@@ -335,45 +305,32 @@ internal sealed partial class AcpHarnessSession : IHarnessSession
             _model = model;
         }
 
-        if (options?.Agent is { Length: > 0 } agent && agent != (_selectedAgent ?? CopilotAgent))
-        {
-            try
-            {
-                await _agent.Client.RequestAsync("session/set_config_option",
-                    new JsonObject { ["sessionId"] = ResumeToken, ["configId"] = "agent", ["value"] = agent == CopilotAgent ? "" : agent }, ct).ConfigureAwait(false);
-            }
-            catch (AcpException ex)
-            {
-                // Running on another agent than the one asked for would be worse than not running.
-                throw new InvalidOperationException($"GitHub Copilot couldn't switch to the agent \"{agent}\": {ex.Message}", ex);
-            }
-
-            _selectedAgent = agent;
-        }
-
+        await SelectAgentAsync(options?.Agent, ct).ConfigureAwait(false);
         Status = HarnessSessionStatus.Running;
         Emit(_mapper.UserPrompt(text, images, options?.MessageId));
         Emit(_mapper.Status(ActivityStatuses.Busy));
-        _ = RunPromptAsync(text, images, PromptMeta(options?.ModelNotes, options?.Skills));
+        _ = RunPromptAsync(text, images, PromptMeta(options));
     }
 
-    /// <summary>
-    /// The <c>_meta</c> of a <c>session/prompt</c>: Fleet's notes, which weave-copilot puts ahead of the prompt out of the
-    /// thread, and the skills it loads ahead of it; null when there is neither.
-    /// </summary>
-    internal static JsonObject? PromptMeta(IReadOnlyList<string>? notes, IReadOnlyList<string>? skills)
+    private protected const string StillWorking = "The agent is still working on the last prompt.";
+
+    /// <summary>Throws <see cref="HarnessBusyException"/> while the session does something other than a turn: Fleet queues the prompt and sends it when the session idles.</summary>
+    private protected virtual void ThrowIfOccupied()
     {
-        var meta = new JsonObject();
-        if (notes is { Count: > 0 })
-            meta["modelNotes"] = new JsonArray([.. notes.Select(n => (JsonNode)JsonValue.Create(n))]);
-        if (skills is { Count: > 0 })
-            meta["skills"] = new JsonArray([.. skills.Select(name => (JsonNode)JsonValue.Create(name))]);
-        return meta.Count > 0 ? meta : null;
     }
 
-    /// <summary>The <c>_meta</c> of a <c>session/new</c> or <c>session/load</c> that points Copilot at Fleet's skills folder; null without one.</summary>
-    internal static JsonObject? SkillDirectoriesMeta(string? folder)
-        => string.IsNullOrEmpty(folder) ? null : new JsonObject { ["skillDirectories"] = new JsonArray(JsonValue.Create(folder)) };
+    /// <summary>Puts a message into the turn that's running. ACP has no way to, so it's busy and Fleet queues the message.</summary>
+    private protected virtual Task SteerAsync(string text, PromptOptions options, CancellationToken ct) => throw new HarnessBusyException(StillWorking);
+
+    /// <summary>Switches to the agent a prompt names, for one that has several; an agent ACP knows nothing more of has one.</summary>
+    private protected virtual Task SelectAgentAsync(string? agent, CancellationToken ct) => Task.CompletedTask;
+
+    /// <summary>What a <c>session/prompt</c> says in <c>_meta</c>: how an agent takes Fleet's notes and skills, which ACP has no field for; null for nothing.</summary>
+    private protected virtual JsonObject? PromptMeta(PromptOptions? options) => null;
+
+    /// <summary>Sets one of the options the agent offers for the session (<c>session/set_config_option</c>).</summary>
+    private protected Task SetConfigOptionAsync(string configId, string value, CancellationToken ct)
+        => _agent.Client.RequestAsync("session/set_config_option", new JsonObject { ["sessionId"] = ResumeToken, ["configId"] = configId, ["value"] = value }, ct);
 
     private async Task RunPromptAsync(string text, IReadOnlyList<HarnessAttachment> images, JsonObject? meta)
     {
@@ -395,7 +352,7 @@ internal sealed partial class AcpHarnessSession : IHarnessSession
             }
 
             Emit(_mapper.EndTurn(AcpMapper.Str(result, "stopReason")));
-            EndSyncChildren();
+            OnTurnEnded();
         }
         catch (AcpException ex)
         {
@@ -404,95 +361,13 @@ internal sealed partial class AcpHarnessSession : IHarnessSession
             SettleAbandonedAsks();
             var why = alive || _agent.Stderr.Length == 0 ? ex.Message : $"{ex.Message} {_agent.Stderr}";
             Emit(_mapper.Fail(why));
-            EndSyncChildren();
+            OnTurnEnded();
         }
     }
 
-    /// <inheritdoc />
-    /// <remarks>What weave-copilot last said the context is made of; null until a weave-copilot that says so does.</remarks>
-    /// <inheritdoc />
-    /// <remarks>
-    /// weave-copilot's <c>_fleet/mcp_app/read</c> (0.3.0 and later), for a process Fleet started with views on
-    /// (<c>clientCapabilities._meta.mcpApps</c>). An agent without it can't hand Fleet views (null); one whose session
-    /// has views off says so, and the card shows its words.
-    /// </remarks>
-    public async Task<JsonElement?> ReadMcpViewResourceAsync(string server, string uri, CancellationToken ct)
+    /// <summary>The turn is over, however it ended, and its last events are out.</summary>
+    private protected virtual void OnTurnEnded()
     {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-        try
-        {
-            return await _agent.Client.RequestAsync("_fleet/mcp_app/read",
-                new JsonObject { ["sessionId"] = ResumeToken, ["server"] = server, ["uri"] = uri }, ct).ConfigureAwait(false);
-        }
-        catch (AcpException ex) when (ex.Code == MethodNotFound)
-        {
-            return null;
-        }
-        catch (AcpException ex)
-        {
-            throw new McpViewRefusedException(ex.Message, ex);
-        }
-    }
-
-    /// <inheritdoc />
-    /// <remarks>
-    /// weave-copilot's <c>_fleet/mcp_app/call</c>: it asks first with <c>session/request_permission</c> (the CLI itself
-    /// wouldn't), and Fleet's card names the view. A refusal, or any failure, goes back to the view as a failed result.
-    /// </remarks>
-    public async Task<JsonElement?> CallMcpViewToolAsync(string server, string name, JsonElement? arguments, CancellationToken ct)
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-        var request = new JsonObject { ["sessionId"] = ResumeToken, ["server"] = server, ["tool"] = name };
-        if (arguments is { ValueKind: JsonValueKind.Object } args)
-            request["arguments"] = JsonNode.Parse(args.GetRawText());
-        try
-        {
-            return await _agent.Client.RequestAsync("_fleet/mcp_app/call", request, ct).ConfigureAwait(false);
-        }
-        catch (AcpException ex) when (ex.Code == MethodNotFound)
-        {
-            return null;
-        }
-        catch (AcpException ex)
-        {
-            var reason = ex.Code == PermissionRefused ? "The user said no to this call." : ex.Message;
-            var refused = new JsonObject { ["isError"] = true, ["content"] = new JsonArray(new JsonObject { ["type"] = "text", ["text"] = reason }) };
-            using var document = JsonDocument.Parse(refused.ToJsonString());
-            return document.RootElement.Clone();
-        }
-    }
-
-    /// <summary>weave-copilot's answer to a view's call the user refused or never answered.</summary>
-    private const int PermissionRefused = -32003;
-
-    public Task<ContextSplit?> GetContextSplitAsync(CancellationToken ct) => Task.FromResult(_mapper.ContextSplit);
-
-    /// <summary>
-    /// Asks weave-copilot to compact the session (<c>_fleet/compact</c>), which answers when Copilot is done. The session shows
-    /// as working meanwhile, so a prompt typed in the meantime waits in Fleet's queue and goes when the session idles after.
-    /// </summary>
-    public async Task CompactAsync(CompactOptions options, CancellationToken ct)
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-        if (Status == HarnessSessionStatus.Running || _compacting)
-            throw new HarnessBusyException("Wait for the agent to finish its turn, then compact.");
-
-        _compacting = true;
-        Emit(_mapper.Status(ActivityStatuses.Busy));
-        try
-        {
-            await _agent.Client.RequestAsync("_fleet/compact", new JsonObject { ["sessionId"] = ResumeToken }, ct).ConfigureAwait(false);
-        }
-        catch (AcpException ex) when (ex.Code == NoTurnRunning)
-        {
-            throw new HarnessBusyException("A turn is running; compact the session when it's over.");
-        }
-        finally
-        {
-            _compacting = false;
-            if (Status != HarnessSessionStatus.Running)
-                Emit(_mapper.Status(ActivityStatuses.Idle));
-        }
     }
 
     /// <summary>
@@ -518,7 +393,7 @@ internal sealed partial class AcpHarnessSession : IHarnessSession
             ProjectName: _projectName,
             WorkspaceDirectory: _workingDirectory,
             ModelId: _model,
-            ProviderId: "copilot",
+            ProviderId: _identity.ProviderId,
             TokensInput: input,
             TokensOutput: output,
             TokensReasoning: reasoning,
@@ -533,7 +408,7 @@ internal sealed partial class AcpHarnessSession : IHarnessSession
 
     private static string ModelId(string id) => id.Contains('/') ? id[(id.LastIndexOf('/') + 1)..] : id;
 
-    /// <summary>The list Copilot last reported, kept by the mapper (it also fills while a loaded conversation replays).</summary>
+    /// <summary>The list the agent last reported, kept by the mapper (it also fills while a loaded conversation replays).</summary>
     public Task<IReadOnlyList<TodoEntry>?> GetTodosAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<TodoEntry>?>(_mapper.Todos());
 
     public async Task AbortAsync(CancellationToken ct)
@@ -565,27 +440,24 @@ internal sealed partial class AcpHarnessSession : IHarnessSession
     private async Task<JsonNode?> OnRequestAsync(string method, JsonElement parameters)
     {
         if (method != "session/request_permission")
-            throw new AcpException($"Fleet doesn't handle {method}.", -32601);
+            throw new AcpException($"Fleet doesn't handle {method}.", AcpException.MethodNotFound);
 
         var call = parameters.GetProperty("toolCall");
-        var tool = AcpMapper.ToolNameOf(call);
+        var tool = _mapper.ToolNameOf(call);
         if (_permissions.Decide(tool, []) is { } decision)
             return Outcome(parameters, decision);
 
         var id = Guid.NewGuid().ToString("N");
-        var view = ViewOf(call);
-        var ask = new PermissionAsk
+        var ask = DescribeAsk(call, new PermissionAsk
         {
             Id = id,
             SessionId = _fleetSessionId,
             Kind = PermissionKinds.Classify(tool),
             Tool = tool,
-            // A view's call shows what it's called with; the tool and the view are on the card already.
-            Title = view is not null ? ViewArguments(call) ?? AcpMapper.Str(call, "title") : _mapper.CommandOf(call, AcpMapper.Str(call, "toolCallId")) ?? AcpMapper.Str(call, "title"),
+            Title = _mapper.CommandOf(call, AcpMapper.Str(call, "toolCallId")) ?? AcpMapper.Str(call, "title"),
             CallId = AcpMapper.Str(call, "toolCallId"),
             Directory = _workingDirectory,
-            View = view,
-        };
+        });
         var answer = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
         _asks[id] = answer;
         _permissions.Pending.Add(ask, _fleetSessionId);
@@ -595,20 +467,8 @@ internal sealed partial class AcpHarnessSession : IHarnessSession
         return Outcome(parameters, reply);
     }
 
-    /// <summary>
-    /// The server whose view asks to call one of its tools (weave-copilot puts <c>_meta.mcpApp</c> on that ask); null
-    /// for the agent's own calls.
-    /// </summary>
-    internal static string? ViewOf(JsonElement call)
-        => call.TryGetProperty("_meta", out var meta) && meta.ValueKind == JsonValueKind.Object
-           && meta.TryGetProperty("mcpApp", out var app) && app.ValueKind == JsonValueKind.Object
-            ? AcpMapper.Str(app, "server")
-            : null;
-
-    private static string? ViewArguments(JsonElement call)
-        => call.TryGetProperty("rawInput", out var input) && input.ValueKind == JsonValueKind.Object && input.EnumerateObject().Any()
-            ? input.GetRawText()
-            : null;
+    /// <summary>The ask as the user sees it, with what a derived session can tell about <paramref name="call"/>.</summary>
+    private protected virtual PermissionAsk DescribeAsk(JsonElement call, PermissionAsk ask) => ask;
 
     /// <summary>
     /// The ACP answer for Fleet's: the option of the matching kind, or for Always one that allows once when the agent offers
@@ -661,19 +521,16 @@ internal sealed partial class AcpHarnessSession : IHarnessSession
 
     private void OnNotification(string method, JsonElement parameters)
     {
-        if (_relaunching || HandleChildTraffic(method, parameters))
+        if (_relaunching)
             return;
-        IReadOnlyList<HarnessEvent> events = method switch
-        {
-            "session/update" when parameters.TryGetProperty("update", out var update) => _mapper.Update(update),
-            "_fleet/fusion" => _mapper.Fusion(parameters),
-            "_fleet/compaction" => _mapper.Compaction(parameters),
-            "_fleet/shell_command" => _mapper.ShellCommand(parameters),
-            _ => [],
-        };
+        var events = MapNotification(method, parameters);
         if (!_replaying)
             Emit(events);
     }
+
+    /// <summary>The events of a notification from the agent; a derived session adds its agent's own. None of them go out while a conversation replays.</summary>
+    private protected virtual IReadOnlyList<HarnessEvent> MapNotification(string method, JsonElement parameters)
+        => method == "session/update" && parameters.TryGetProperty("update", out var update) ? _mapper.Update(update) : [];
 
     /// <inheritdoc />
     public bool ProcessGone => Volatile.Read(ref _processGone);
@@ -694,9 +551,9 @@ internal sealed partial class AcpHarnessSession : IHarnessSession
             Settle(id, PermissionReplies.Gone, null);
     }
 
-    private void Emit(HarnessEvent evt) => _events.Writer.TryWrite(evt);
+    private protected void Emit(HarnessEvent evt) => _events.Writer.TryWrite(evt);
 
-    private void Emit(IEnumerable<HarnessEvent> events)
+    private protected void Emit(IEnumerable<HarnessEvent> events)
     {
         foreach (var evt in events)
             Emit(evt);
@@ -728,163 +585,20 @@ internal sealed partial class AcpHarnessSession : IHarnessSession
     public Task WaitForEventSubscriptionAsync(CancellationToken ct) => Task.CompletedTask;
 
     public Task<HealthCheckResult> CheckHealthAsync(CancellationToken ct)
-        => Task.FromResult(_agent.IsRunning ? new HealthCheckResult(true, null) : new HealthCheckResult(false, "The GitHub Copilot process is not running."));
+        => Task.FromResult(_agent.IsRunning ? new HealthCheckResult(true, null) : new HealthCheckResult(false, $"The {_identity.DisplayName} process is not running."));
 
     public Task<string?> GetActivityStatusAsync(CancellationToken ct) => Task.FromResult<string?>(null);
 
     public Task<IReadOnlyList<ProviderInfo>> GetProvidersAsync(CancellationToken ct)
-        => Task.FromResult<IReadOnlyList<ProviderInfo>>([new ProviderInfo { Id = "copilot", Name = "GitHub Copilot", Models = _models }]);
+        => Task.FromResult<IReadOnlyList<ProviderInfo>>([new ProviderInfo { Id = _identity.ProviderId, Name = _identity.DisplayName, Models = _models }]);
 
-    /// <summary>Copilot's own agent, and the name Fleet gives it: the session runs on it when no custom agent is selected.</summary>
-    internal const string CopilotAgent = "copilot";
+    public virtual Task<IReadOnlyList<AgentInfo>> GetAgentsAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<AgentInfo>>([]);
 
-    /// <summary>The agents of the session's folder (<c>_fleet/agents</c>), Copilot's own first.</summary>
-    public Task<IReadOnlyList<AgentInfo>> GetAgentsAsync(CancellationToken ct) => ListAgentsAsync(_agent.Client, _workingDirectory, ct);
+    public virtual Task<IReadOnlyList<CommandInfo>> GetCommandsAsync(CancellationToken ct) => Task.FromResult<IReadOnlyList<CommandInfo>>([]);
 
-    /// <summary>
-    /// <c>_fleet/agents</c> for a folder, with Copilot's own agent first. A weave-copilot too old to know it (-32601) has
-    /// no custom agents to offer, so the list is Copilot's own alone.
-    /// </summary>
-    internal static async Task<IReadOnlyList<AgentInfo>> ListAgentsAsync(AcpClient client, string directory, CancellationToken ct)
-    {
-        List<AgentInfo> agents = [new() { Name = CopilotAgent, Description = "GitHub Copilot's own agent, without a custom agent", Mode = "primary" }];
-        try
-        {
-            var result = await client.RequestAsync("_fleet/agents", new JsonObject { ["cwd"] = directory }, ct).ConfigureAwait(false);
-            if (result.TryGetProperty("agents", out var listed) && listed.ValueKind == JsonValueKind.Array)
-            {
-                foreach (var agent in listed.EnumerateArray())
-                {
-                    if (AcpMapper.Str(agent, "name") is { Length: > 0 } name && agents.All(a => a.Name != name))
-                        agents.Add(new AgentInfo { Name = name, Description = AcpMapper.Str(agent, "description") ?? AcpMapper.Str(agent, "displayName"), Mode = "primary" });
-                }
-            }
-        }
-        catch (AcpException ex) when (ex.Code == MethodNotFound)
-        {
-        }
+    public virtual Task<string?> AskOffTheRecordAsync(string prompt, CancellationToken ct) => Task.FromResult<string?>(null);
 
-        return agents;
-    }
-
-    private const int MethodNotFound = -32601;
-
-    /// <summary>The built-in commands of Copilot that Fleet offers: the rest are Fleet's own controls, or need Copilot's terminal.</summary>
-    private static readonly HashSet<string> OfferedBuiltIns = new(["init", "review", "security-review", "research", "blame", "env"], StringComparer.Ordinal);
-
-    /// <summary>The commands a session offers (<c>_fleet/commands</c>): its skills and the allow-listed built-ins; -32601 (an older weave-copilot) gives none.</summary>
-    public async Task<IReadOnlyList<CommandInfo>> GetCommandsAsync(CancellationToken ct)
-    {
-        try
-        {
-            var result = await _agent.Client.RequestAsync("_fleet/commands", new JsonObject { ["sessionId"] = ResumeToken }, ct).ConfigureAwait(false);
-            return ParseCommands(result);
-        }
-        catch (AcpException ex) when (ex.Code == MethodNotFound)
-        {
-            return [];
-        }
-    }
-
-    /// <summary>The commands of a <c>_fleet/commands</c> result Fleet shows: skills as skills, allow-listed built-ins as commands.</summary>
-    internal static IReadOnlyList<CommandInfo> ParseCommands(JsonElement result)
-    {
-        List<CommandInfo> commands = [];
-        if (!result.TryGetProperty("commands", out var listed) || listed.ValueKind != JsonValueKind.Array)
-            return commands;
-        foreach (var command in listed.EnumerateArray())
-        {
-            if (AcpMapper.Str(command, "name") is not { Length: > 0 } name || commands.Any(c => c.Name == name))
-                continue;
-            var kind = AcpMapper.Str(command, "kind") switch
-            {
-                "skill" => "skill",
-                "builtin" when OfferedBuiltIns.Contains(name) => "command",
-                _ => null,
-            };
-            if (kind is not null)
-                commands.Add(new CommandInfo { Name = name, Description = AcpMapper.Str(command, "description"), Kind = kind });
-        }
-
-        return commands;
-    }
-
-    /// <summary>A question to the model about the conversation that leaves no trace in it (<c>_fleet/ask</c>); null when it had no answer.</summary>
-    public async Task<string?> AskOffTheRecordAsync(string prompt, CancellationToken ct)
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-        var result = await _agent.Client.RequestAsync("_fleet/ask", new JsonObject { ["sessionId"] = ResumeToken, ["question"] = prompt }, ct).ConfigureAwait(false);
-        return AcpMapper.Str(result, "answer") is { Length: > 0 } answer ? answer : null;
-    }
-
-    /// <summary>
-    /// Copilot keeps nothing between <c>_fleet/ask</c> calls, so each follow-up carries the questions and answers before it
-    /// (as OpenCode 2's does).
-    /// </summary>
-    public Task<IOffTheRecordConversation?> StartOffTheRecordAsync(CancellationToken ct)
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-        return Task.FromResult<IOffTheRecordConversation?>(
-            new OpenCode2OffTheRecordConversation(AskOffTheRecordAsync, OpenCode2HarnessRuntime.ConversationQuestionTimeout));
-    }
-
-    /// <summary>
-    /// A new Copilot session holding this one's conversation (<c>_fleet/fork</c>), up to before the turn running now. The
-    /// fork's replay keys every message it copied by the newest user message or shell command before it, so the boundary is
-    /// an id that sorts after everything keyed by the last one: Fleet splits a reply into steps the agent can't count.
-    /// </summary>
-    public async Task<ConversationFork?> ForkConversationAsync(CancellationToken ct)
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-        var result = await _agent.Client.RequestAsync("_fleet/fork", new JsonObject { ["sessionId"] = ResumeToken }, ct).ConfigureAwait(false);
-        var forkId = AcpMapper.Str(result, "sessionId") ?? throw new AcpException("The agent forked the session but didn't say which one it made.");
-        if (!result.TryGetProperty("boundary", out var boundary) || boundary.ValueKind != JsonValueKind.Object || AcpMapper.Str(boundary, "id") is null)
-            return new ConversationFork(forkId, null);
-        return new ConversationFork(forkId, AscendingMessageId.Ceiling(AcpMapper.AtMillis(boundary)));
-    }
-
-    /// <summary>
-    /// Runs a command the user typed in the session's folder (<c>_fleet/shell</c>), which returns when it ends. Its message
-    /// shows from the agent's <c>_fleet/shell_command</c> notifications, under the id Fleet gave it. This waits only long
-    /// enough to hear a refusal: a turn running (Fleet's composer holds a command back until it's over).
-    /// </summary>
-    public async Task RunShellCommandAsync(ShellCommandOptions options, CancellationToken ct)
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-        if (Status == HarnessSessionStatus.Running)
-            throw new HarnessBusyException("The agent is still working on the last prompt.");
-        if (_compacting)
-            throw new HarnessBusyException("The session is compacting its context.");
-
-        _mapper.ExpectShell(options.MessageId);
-        try
-        {
-            await ShellCommandCall.RunUntilTakenAsync(
-                async token =>
-                {
-                    try
-                    {
-                        await _agent.Client.RequestAsync("_fleet/shell", new JsonObject { ["sessionId"] = ResumeToken, ["command"] = options.Command }, token).ConfigureAwait(false);
-                    }
-                    catch (AcpException ex) when (ex.Code == NoTurnRunning)
-                    {
-                        throw new HarnessBusyException("A turn is running; run the command when it's over.");
-                    }
-                },
-                ex => LogShellCommandFailed(_logger, ex),
-                CancellationToken.None).ConfigureAwait(false);
-        }
-        catch
-        {
-            _mapper.ExpectShell(null);
-            throw;
-        }
-    }
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "A shell command the user ran failed after it was taken.")]
-    private static partial void LogShellCommandFailed(ILogger logger, Exception exception);
-
-    /// <summary>Sends <c>/name arguments</c> as a prompt: weave-copilot expands it, and the conversation keeps what was typed.</summary>
+    /// <summary>Sends <c>/name arguments</c> as a prompt, as ACP has it: the agent expands it, and the conversation keeps what was typed.</summary>
     public async Task<string?> SendCommandAsync(CommandOptions options, CancellationToken ct)
     {
         await SendPromptAsync(CommandFormatting.FormatCommandPrompt(options),
@@ -893,10 +607,10 @@ internal sealed partial class AcpHarnessSession : IHarnessSession
     }
 
     public Task AnswerQuestionAsync(string requestId, IReadOnlyList<IReadOnlyList<string>> answers, CancellationToken ct)
-        => throw new NotSupportedException("GitHub Copilot sessions don't ask questions yet.");
+        => throw new NotSupportedException($"{_identity.DisplayName} sessions don't ask questions yet.");
 
     public Task RejectQuestionAsync(string requestId, CancellationToken ct)
-        => throw new NotSupportedException("GitHub Copilot sessions don't ask questions yet.");
+        => throw new NotSupportedException($"{_identity.DisplayName} sessions don't ask questions yet.");
 
     public async Task StopAsync(CancellationToken ct)
     {

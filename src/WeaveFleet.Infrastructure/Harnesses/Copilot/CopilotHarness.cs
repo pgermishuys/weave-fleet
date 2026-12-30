@@ -1,5 +1,6 @@
 using WeaveFleet.Application.Harnesses;
 using WeaveFleet.Domain.Harnesses;
+using WeaveFleet.Infrastructure.Harnesses.Acp;
 
 namespace WeaveFleet.Infrastructure.Harnesses.Copilot;
 
@@ -12,6 +13,9 @@ public sealed class CopilotHarness : IHarness
     /// <summary>The harness type, as sessions and preferences name it.</summary>
     public const string TypeName = "copilot";
 
+    /// <summary>Copilot as its ACP sessions name it.</summary>
+    internal static readonly AcpAgentIdentity Identity = new(TypeName, "copilot", "GitHub Copilot");
+
     /// <summary>The preference behind the HydraFusion switch in the harness's settings (off unless turned on).</summary>
     public const string HydraFusionPreferenceKey = "copilot.hydrafusion";
 
@@ -19,7 +23,7 @@ public sealed class CopilotHarness : IHarness
     public string Type => TypeName;
 
     /// <inheritdoc />
-    public string DisplayName => "GitHub Copilot";
+    public string DisplayName => Identity.DisplayName;
 
     /// <inheritdoc />
     public HarnessCapabilities Capabilities { get; } = new()

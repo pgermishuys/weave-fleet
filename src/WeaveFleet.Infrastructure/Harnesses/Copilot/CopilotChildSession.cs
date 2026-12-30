@@ -1,15 +1,15 @@
 using System.Runtime.CompilerServices;
 using WeaveFleet.Domain.Harnesses;
 
-namespace WeaveFleet.Infrastructure.Harnesses.Acp;
+namespace WeaveFleet.Infrastructure.Harnesses.Copilot;
 
 /// <summary>
 /// The hidden child session of a subagent Copilot ran: it has no agent process. Its conversation is the one its parent's
-/// session kept for the <c>task</c> call (<see cref="AcpHarnessSession.ChildMessages"/>), and its live events come out of
+/// session kept for the <c>task</c> call (<see cref="CopilotHarnessSession.ChildMessages"/>), and its live events come out of
 /// the parent's session, tagged with this session's id. It can't take a prompt: the subagent isn't Fleet's to talk to.
 /// </summary>
 /// <param name="findParent">The parent's live session, woken when it isn't live; null when it can't be.</param>
-internal sealed class AcpChildSession(string instanceId, string callId, Func<Task<AcpHarnessSession?>> findParent) : IHarnessSession
+internal sealed class CopilotChildSession(string instanceId, string callId, Func<Task<CopilotHarnessSession?>> findParent) : IHarnessSession
 {
     private readonly CancellationTokenSource _disposed = new();
 
@@ -19,14 +19,14 @@ internal sealed class AcpChildSession(string instanceId, string callId, Func<Tas
 
     public string? ResumeToken => callId;
 
-    public string HarnessType => "copilot";
+    public string HarnessType => CopilotHarness.TypeName;
 
     public HarnessSessionStatus Status => HarnessSessionStatus.Idle;
 
     public async Task<MessagePage> GetMessagesAsync(MessageQuery? query, CancellationToken ct)
     {
         var parent = await findParent().ConfigureAwait(false);
-        return AcpHarnessSession.Page(parent?.ChildMessages(callId) ?? [], query);
+        return CopilotHarnessSession.Page(parent?.ChildMessages(callId) ?? [], query);
     }
 
     public async IAsyncEnumerable<HarnessEvent> SubscribeAsync([EnumeratorCancellation] CancellationToken ct)

@@ -58,7 +58,7 @@ public sealed partial class CopilotHarnessRuntime(
     }
 
     /// <summary>The sessions running now, by Fleet session id: a subagent's child session finds its parent here.</summary>
-    internal ConcurrentDictionary<string, AcpHarnessSession> Live { get; } = new(StringComparer.Ordinal);
+    internal ConcurrentDictionary<string, CopilotHarnessSession> Live { get; } = new(StringComparer.Ordinal);
 
     private readonly ILogger _logger = loggers.CreateLogger<CopilotHarnessRuntime>();
     private readonly ConcurrentDictionary<(bool Hydra, string Directory), (DateTimeOffset At, HarnessCatalog Catalog)> _catalogs = new();
@@ -196,8 +196,8 @@ public sealed partial class CopilotHarnessRuntime(
             var mcpServers = CopilotFleetTools.McpServers(LocalFleetUrl(), token);
             var skills = await SkillsFolderAsync(options.OwnerUserId).ConfigureAwait(false);
             var created = await NewSessionAsync(agent, options.WorkingDirectory, mcpServers, skills, ct).ConfigureAwait(false);
-            AcpHarnessSession? made = null;
-            var session = new AcpHarnessSession(HarnessType, $"copilot-{Guid.NewGuid():N}", options.SessionId, AcpMapper.Str(created, "sessionId")!,
+            CopilotHarnessSession? made = null;
+            var session = new CopilotHarnessSession(HarnessType, $"copilot-{Guid.NewGuid():N}", options.SessionId, AcpMapper.Str(created, "sessionId")!,
                 options.WorkingDirectory, agent, _logger, analytics, options.ProjectId, options.ProjectName, options.OwnerUserId, FleetToolCalls(), scopes)
             {
                 OnEnded = () => Ended(options.SessionId, token, made),
@@ -233,7 +233,7 @@ public sealed partial class CopilotHarnessRuntime(
     public async Task<IHarnessSession> ResumeAsync(HarnessResumeOptions options, CancellationToken ct)
     {
         if (options.DelegatedChild)
-            return new AcpChildSession($"copilot-{Guid.NewGuid():N}", options.ResumeToken, () => FindParentAsync(options));
+            return new CopilotChildSession($"copilot-{Guid.NewGuid():N}", options.ResumeToken, () => FindParentAsync(options));
         HarnessHelpers.ValidateWorkingDirectory(options.WorkingDirectory);
         var mcpViews = await IsOnAsync(options.OwnerUserId, McpViewsFeature.PreferenceKey).ConfigureAwait(false);
         var agent = await StartAsync(options.OwnerUserId, options.WorkingDirectory, ct).ConfigureAwait(false);
@@ -241,8 +241,8 @@ public sealed partial class CopilotHarnessRuntime(
         try
         {
             var tools = await ReadFleetToolsAsync(options.OwnerUserId, options.SessionId, options.WorkflowStep).ConfigureAwait(false);
-            AcpHarnessSession? made = null;
-            var session = new AcpHarnessSession(HarnessType, $"copilot-{Guid.NewGuid():N}", options.SessionId, options.ResumeToken, options.WorkingDirectory, agent, _logger,
+            CopilotHarnessSession? made = null;
+            var session = new CopilotHarnessSession(HarnessType, $"copilot-{Guid.NewGuid():N}", options.SessionId, options.ResumeToken, options.WorkingDirectory, agent, _logger,
                 analytics, options.ProjectId, options.ProjectName, options.OwnerUserId, FleetToolCalls(), scopes)
             {
                 OnEnded = () => Ended(options.SessionId, token, made),
@@ -266,18 +266,18 @@ public sealed partial class CopilotHarnessRuntime(
         }
     }
 
-    private void Ended(string fleetSessionId, string token, AcpHarnessSession? session)
+    private void Ended(string fleetSessionId, string token, CopilotHarnessSession? session)
     {
         FleetTools.Revoke(token);
         if (session is not null)
-            Live.TryRemove(new KeyValuePair<string, AcpHarnessSession>(fleetSessionId, session));
+            Live.TryRemove(new KeyValuePair<string, CopilotHarnessSession>(fleetSessionId, session));
     }
 
     /// <summary>
     /// The live session of the parent of a subagent's child session: the one the child's options name, else the one Fleet
     /// has on record (after a restart the options leave it out). A parent that isn't live is woken to read.
     /// </summary>
-    private async Task<AcpHarnessSession?> FindParentAsync(HarnessResumeOptions options)
+    private async Task<CopilotHarnessSession?> FindParentAsync(HarnessResumeOptions options)
     {
         using var user = BackgroundUserContext.BeginScope(options.OwnerUserId);
         using var scope = scopes.CreateScope();
@@ -305,13 +305,13 @@ public sealed partial class CopilotHarnessRuntime(
         await using var agent = await StartAsync(ownerUserId, folder, ct).ConfigureAwait(false);
         // The model list without a session: a session/new would leave one in the user's own Copilot history each time.
         var listed = await agent.Client.RequestAsync("_fleet/models", new JsonObject(), AcpClient.StartupTimeout, ct).ConfigureAwait(false);
-        var (models, current) = AcpHarnessSession.ParseModelList(listed);
+        var (models, current) = CopilotHarnessSession.ParseModelList(listed);
         var catalog = new HarnessCatalog
         {
-            Agents = await AcpHarnessSession.ListAgentsAsync(agent.Client, folder, ct).ConfigureAwait(false),
-            DefaultAgent = AcpHarnessSession.CopilotAgent,
-            Providers = [new ProviderInfo { Id = "copilot", Name = "GitHub Copilot", Models = models }],
-            DefaultModelProviderId = "copilot",
+            Agents = await CopilotHarnessSession.ListAgentsAsync(agent.Client, folder, ct).ConfigureAwait(false),
+            DefaultAgent = CopilotHarnessSession.CopilotAgent,
+            Providers = [new ProviderInfo { Id = CopilotHarness.Identity.ProviderId, Name = CopilotHarness.Identity.DisplayName, Models = models }],
+            DefaultModelProviderId = CopilotHarness.Identity.ProviderId,
             DefaultModelId = current,
         };
         _catalogs[(hydra, folder)] = (DateTimeOffset.UtcNow, catalog);
@@ -369,7 +369,7 @@ public sealed partial class CopilotHarnessRuntime(
     private static Task<JsonElement> NewSessionAsync(AcpAgentProcess agent, string directory, JsonArray mcpServers, string? skillDirectory, CancellationToken ct)
     {
         var request = new JsonObject { ["cwd"] = directory, ["mcpServers"] = mcpServers };
-        if (AcpHarnessSession.SkillDirectoriesMeta(skillDirectory) is { } meta)
+        if (CopilotHarnessSession.SkillDirectoriesMeta(skillDirectory) is { } meta)
             request["_meta"] = meta;
         return agent.Client.RequestAsync("session/new", request, AcpClient.StartupTimeout, ct);
     }

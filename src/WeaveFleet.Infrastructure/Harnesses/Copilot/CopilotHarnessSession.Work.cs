@@ -4,21 +4,22 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using WeaveFleet.Application.Sessions.Creation;
 using WeaveFleet.Domain.Harnesses;
+using WeaveFleet.Infrastructure.Harnesses.Acp;
 using WeaveFleet.Infrastructure.Users;
 
-namespace WeaveFleet.Infrastructure.Harnesses.Acp;
+namespace WeaveFleet.Infrastructure.Harnesses.Copilot;
 
 /// <summary>
 /// Subagents and background work. An update tagged with <c>_meta.parentToolCallId</c> belongs to the subagent a <c>task</c>
-/// call started: it goes to a conversation of its own (served through a hidden child session, see <see cref="AcpChildSession"/>)
+/// call started: it goes to a conversation of its own (served through a hidden child session, see <see cref="CopilotChildSession"/>)
 /// and never to the parent's. <c>_fleet/work</c> says what started and ended, which is what Fleet's Working strip shows.
 /// </summary>
-internal sealed partial class AcpHarnessSession
+internal sealed partial class CopilotHarnessSession
 {
     /// <summary>One subagent's conversation. It has no mapper until its Fleet session is known (live), or at once while a load replays.</summary>
     private sealed class ChildConversation
     {
-        public AcpMapper? Mapper;
+        public CopilotMapper? Mapper;
         public string? FleetId;
         public bool Busy;
         public bool Background;
@@ -28,7 +29,7 @@ internal sealed partial class AcpHarnessSession
     private readonly Lock _childLock = new();
     private readonly Dictionary<string, ChildConversation> _children = new(StringComparer.Ordinal);
     private readonly Dictionary<string, WorkReport> _running = new(StringComparer.Ordinal);
-    private readonly IServiceScopeFactory? _scopes;
+    private readonly IServiceScopeFactory? _scopes = scopes;
     private Func<string, string, string, Task<string?>>? _childSessions;
     private Task _childWork = Task.CompletedTask;
 
@@ -50,7 +51,7 @@ internal sealed partial class AcpHarnessSession
     {
         if (_scopes is null)
             return null;
-        using var userScope = BackgroundUserContext.BeginScope(_ownerUserId);
+        using var userScope = BackgroundUserContext.BeginScope(OwnerUserId);
         using var scope = _scopes.CreateScope();
         if (scope.ServiceProvider.GetService<SessionCreation>() is not { } creation)
             return null;
@@ -91,8 +92,8 @@ internal sealed partial class AcpHarnessSession
         {
             var child = Child(callId);
             // A replay emits nothing, so the call id does for the mapper's session id.
-            if (child.Mapper is null && _replaying)
-                child.Mapper = new AcpMapper(callId);
+            if (child.Mapper is null && Replaying)
+                child.Mapper = new CopilotMapper(callId);
             if (child.Mapper is null)
             {
                 child.Waiting.Add(update.Clone());
@@ -100,7 +101,7 @@ internal sealed partial class AcpHarnessSession
             }
 
             var events = child.Mapper.Update(update);
-            if (!_replaying)
+            if (!Replaying)
                 EmitFor(child, events);
         }
     }
@@ -117,7 +118,7 @@ internal sealed partial class AcpHarnessSession
     /// <summary>The conversation of the subagent called with <paramref name="callId"/>, as far as this session has seen it.</summary>
     internal IReadOnlyList<HarnessMessage> ChildMessages(string callId)
     {
-        AcpMapper? mapper;
+        CopilotMapper? mapper;
         lock (_childLock)
             mapper = _children.GetValueOrDefault(callId)?.Mapper;
         return mapper?.Messages() ?? [];
@@ -148,7 +149,7 @@ internal sealed partial class AcpHarnessSession
                     CanReadOutput = Flag(p, "canReadOutput"),
                 };
                 _running[id] = report;
-                Emit(WorkEvents.Started(report, _fleetSessionId));
+                Emit(WorkEvents.Started(report, FleetSessionId));
                 if (kind == WorkKinds.Subagent)
                     Later(() => StartChildAsync(report));
                 return;
@@ -157,7 +158,7 @@ internal sealed partial class AcpHarnessSession
             if (!_running.Remove(id, out var known))
                 return;
             var reason = AcpMapper.Str(p, "endedReason") is { } said && WorkEndedReasons.IsKnown(said) ? said : WorkEndedReasons.Completed;
-            Emit(WorkEvents.Ended(known with { Detail = AcpMapper.Str(p, "detail") ?? known.Detail }, reason, _fleetSessionId));
+            Emit(WorkEvents.Ended(known with { Detail = AcpMapper.Str(p, "detail") ?? known.Detail }, reason, FleetSessionId));
             if (known.Kind == WorkKinds.Subagent)
                 Later(() => EndChildAsync(id, reason));
         }
@@ -176,11 +177,11 @@ internal sealed partial class AcpHarnessSession
         string? id = null;
         try
         {
-            id = await ChildSessions(_fleetSessionId, report.WorkId, report.Label ?? report.Title ?? "subagent").ConfigureAwait(false);
+            id = await ChildSessions(FleetSessionId, report.WorkId, report.Label ?? report.Title ?? "subagent").ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            LogChildSessionFailed(_logger, ex, report.WorkId, _fleetSessionId);
+            LogChildSessionFailed(Logger, ex, report.WorkId, FleetSessionId);
         }
 
         lock (_childLock)
@@ -188,7 +189,7 @@ internal sealed partial class AcpHarnessSession
             var child = Child(report.WorkId);
             child.Background = report.Background == true;
             child.FleetId = id;
-            child.Mapper ??= new AcpMapper(id ?? report.WorkId);
+            child.Mapper ??= new CopilotMapper(id ?? report.WorkId);
             if (id is null)
             {
                 child.Waiting.Clear();
@@ -237,7 +238,7 @@ internal sealed partial class AcpHarnessSession
         {
             foreach (var report in _running.Values)
             {
-                Emit(WorkEvents.Ended(report, WorkEndedReasons.Lost, _fleetSessionId));
+                Emit(WorkEvents.Ended(report, WorkEndedReasons.Lost, FleetSessionId));
                 if (report.Kind == WorkKinds.Subagent)
                     Later(() => EndChildAsync(report.WorkId, WorkEndedReasons.Lost));
             }
@@ -271,9 +272,9 @@ internal sealed partial class AcpHarnessSession
             request["offset"] = from;
         try
         {
-            return await _agent.Client.RequestAsync(method, request, ct).ConfigureAwait(false);
+            return await Agent.Client.RequestAsync(method, request, ct).ConfigureAwait(false);
         }
-        catch (AcpException ex) when (ex.Code == MethodNotFound)
+        catch (AcpException ex) when (ex.Code == AcpException.MethodNotFound)
         {
             throw new NotSupportedException("This version of weave-copilot can't do that: update it from Settings.", ex);
         }
