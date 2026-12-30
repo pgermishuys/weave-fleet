@@ -95,6 +95,29 @@ public sealed class AcpBaseSessionTests
     }
 
     [Fact]
+    public async Task a_steer_the_copilot_layer_delivers_isnt_sent_as_a_prompt_too()
+    {
+        await using var agent = new FakeAcpAgent();
+        var over = new TaskCompletionSource();
+        agent.Handle = async (method, _) =>
+        {
+            if (method == "session/prompt")
+                await over.Task;
+            return new JsonObject { ["stopReason"] = "end_turn" };
+        };
+        await using var session = new CopilotHarnessSession("copilot", "copilot-1", "fleet-1", "acp-1", "/work", agent, NullLogger.Instance);
+        await session.SendPromptAsync("hello", null, CancellationToken.None);
+
+        await session.SendPromptAsync("and this", new PromptOptions { Delivery = PromptDelivery.Steer }, CancellationToken.None);
+
+        // Answered, so anything sent before it has arrived too.
+        await session.AskOffTheRecordAsync("why?", CancellationToken.None);
+        over.SetResult();
+        await UntilIdleAsync(session);
+        agent.Received.Select(r => r.Method).ShouldBe(["session/prompt", "_fleet/steer", "_fleet/ask"]);
+    }
+
+    [Fact]
     public async Task nothing_but_standard_acp_goes_to_the_agent()
     {
         await using var agent = new FakeAcpAgent();

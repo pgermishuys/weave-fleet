@@ -37,7 +37,7 @@ internal class AcpMapper(string sessionId, string providerId, Func<string, JsonE
     private readonly Dictionary<string, JsonElement> _arguments = [];
     private readonly HashSet<string> _closedCalls = [];
     // What each running edit call said it does to its files (its diff blocks), which an agent may send only when the call
-    // starts (Copilot does): files.written carries them when the call completes.
+    // starts: files.written carries them when the call completes.
     private readonly Dictionary<string, IReadOnlyList<FileChange>> _changes = [];
     // Calls a steer left running in the message it closed: message id and where that message sits in the history.
     private readonly Dictionary<string, (string MessageId, int HistoryIndex)> _detached = [];
@@ -123,7 +123,7 @@ internal class AcpMapper(string sessionId, string providerId, Func<string, JsonE
     private List<HarnessEvent> UserPromptCore(string text, IReadOnlyList<HarnessAttachment>? images, string? messageId, bool steer)
     {
         var events = new List<HarnessEvent>();
-        // A call still running goes on running after a steer (Copilot, say, moves a shell command to the background).
+        // A call still running goes on running after a steer (an agent can move a shell command to the background).
         CloseStep(events);
         TurnChanged();
         if (!steer)
@@ -712,9 +712,9 @@ internal class AcpMapper(string sessionId, string providerId, Func<string, JsonE
     /// <summary>
     /// What a call's ACP <c>diff</c> blocks say it does to each file: a block with no <c>oldText</c> writes the whole file
     /// (<c>newText</c>); one with text replaces it once. ACP says a diff's texts are the whole file, but agents send the
-    /// replaced text only (Copilot sends its <c>old_str</c>/<c>new_str</c>); replacing it once is right
-    /// either way, and when the text isn't where Fleet expects it Fleet reads the file instead. An empty
-    /// <c>oldText</c> says nothing Fleet can apply (a new file, or text inserted somewhere), so it's left out.
+    /// replaced text only (weave-copilot, for one); replacing it once is right either way, and when the text isn't
+    /// where Fleet expects it Fleet reads the file instead. An empty <c>oldText</c> says nothing Fleet can apply (a new
+    /// file, or text inserted somewhere), so it's left out.
     /// </summary>
     internal static IReadOnlyList<FileChange> Changes(JsonElement update)
     {

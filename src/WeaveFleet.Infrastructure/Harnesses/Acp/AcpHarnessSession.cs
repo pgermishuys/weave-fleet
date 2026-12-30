@@ -181,9 +181,7 @@ internal partial class AcpHarnessSession : IHarnessSession
     /// <summary>One model the agent offers; a derived session reads what its agent adds (a price).</summary>
     private protected virtual ModelInfo ReadModel(JsonElement model, string id) => new() { Id = id, Name = AcpMapper.Str(model, "name") ?? id };
 
-    /// <summary>
-    /// Loads the conversation again from the agent, which replays it as updates; none of them reach Fleet as events.
-    /// </summary>
+    /// <summary>Loads the conversation again from the agent, which replays it as updates; none of them reach Fleet as events.</summary>
     internal async Task LoadAsync(JsonArray? mcpServers, CancellationToken ct)
     {
         McpServers = mcpServers;
@@ -292,12 +290,12 @@ internal partial class AcpHarnessSession : IHarnessSession
             throw new NotSupportedException($"{_identity.DisplayName} sessions take images, not other kinds of file.");
 
         ThrowIfOccupied();
-
         if (Status == HarnessSessionStatus.Running)
         {
             if (options?.Delivery != PromptDelivery.Steer)
                 throw new HarnessBusyException(StillWorking);
             await SteerAsync(text, options, ct).ConfigureAwait(false);
+            return;
         }
 
         await RefreshFleetToolsAsync(ct).ConfigureAwait(false);
