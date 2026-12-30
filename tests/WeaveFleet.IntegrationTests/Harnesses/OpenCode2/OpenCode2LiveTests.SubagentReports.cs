@@ -91,10 +91,15 @@ public sealed partial class OpenCode2LiveTests
         var events = fleet.Watch(cts.Token, id);
         await PromptAsync(id, prompt, options: null, cts.Token);
 
-        // The child's own turn ends while its shell runs for 10 s.
-        await WaitForAsync(events, () => LatestParts<TextMessageEventPart>(events, id).Any(p => p.Text == "Noted.") || ReportsOf(events, id).Count > 0, cts.Token);
-        var delegation = (await Delegations(id)).Single(d => d.ParentToolCallId == "call_idle_shell");
-        delegation.Status.ShouldNotBe("completed", $"ended with the child's shell still running: {string.Join(" || ", ReportsOf(events, id))}");
+        // Before 2.7.0 the child's turn ends while its shell runs for 10 s; from 2.7.0 (subagent_join always on) the child
+        // reports only once its shell is done. Either way the delegation must stay open until the report arrives.
+        while (ReportsOf(events, id).Count == 0)
+        {
+            var current = (await Delegations(id)).SingleOrDefault(d => d.ParentToolCallId == "call_idle_shell");
+            if (ReportsOf(events, id).Count == 0 && current is not null)
+                current.Status.ShouldNotBe("completed", "ended before the child reported, with its shell still running");
+            await Task.Delay(250, cts.Token);
+        }
 
         // The shell ends, the child reports again, and only then is the delegation done (and the server has no work left).
         await WaitForAsync(events, async () => (await Delegations(id)).Single(d => d.ParentToolCallId == "call_idle_shell").Status == "completed", cts.Token);
