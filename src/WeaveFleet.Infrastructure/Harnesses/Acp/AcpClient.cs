@@ -8,6 +8,9 @@ namespace WeaveFleet.Infrastructure.Harnesses.Acp;
 /// <summary>An error response from the agent (or the agent going away), with its JSON-RPC code.</summary>
 internal sealed class AcpException(string message, int code = -32603) : Exception(message)
 {
+    /// <summary>JSON-RPC's "method not found": the agent doesn't have that request.</summary>
+    internal const int MethodNotFound = -32601;
+
     public int Code { get; } = code;
 }
 
