@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { againstConversation, BACKOFF_MS, deliveryFor, Outbox, outcomeOf, SENT_KEEP_MS, type QueuedMessage, type SendOutcome } from "./outbox-core";
 
 /** A clock you move by hand, and the sends the outbox made, each answered when the test says. */
-function rig(saved: QueuedMessage[] = []) {
+function rig(saved: QueuedMessage[] = [], reachable: (machineId: string) => boolean = () => true) {
   let now = 1_000;
   let ids = 0;
   const timers: { at: number; run: () => void; cancelled: boolean }[] = [];
@@ -13,6 +13,7 @@ function rig(saved: QueuedMessage[] = []) {
     load: async () => saved,
     save: (messages) => void disk.push(messages),
     send: (message) => new Promise((answer) => sends.push({ message, answer })),
+    reachable,
     schedule: (run, ms) => {
       const timer = { at: now + ms, run, cancelled: false };
       timers.push(timer);
@@ -224,5 +225,59 @@ describe("deliveryFor", () => {
     expect(deliveryFor("pi", harnesses)).toBeUndefined();
     expect(deliveryFor("claude-code", undefined)).toBeUndefined();
     expect(deliveryFor(undefined, harnesses)).toBeUndefined();
+  });
+
+  test("doesn't try a machine whose connection is down: the message waits, without a spinner, until it's back", async () => {
+    let up = false;
+    const { outbox, sends, states } = rig([], () => up);
+    await outbox.ready();
+    outbox.add("m1", "s1", "while away");
+
+    expect(sends).toHaveLength(0);
+    expect(states()).toEqual([["while away", "waiting"]]);
+
+    up = true;
+    outbox.nudge("m1");
+    expect(sends.map((s) => s.message.text)).toEqual(["while away"]);
+    expect(states()).toEqual([["while away", "sending"]]);
+  });
+
+  test("a send called off as the connection goes waits for the machine, not for the pause", async () => {
+    let up = true;
+    const { outbox, sends, states, tick } = rig([], () => up);
+    await outbox.ready();
+    outbox.add("m1", "s1", "cut off");
+    up = false;
+    sends[0].answer({ kind: "unreachable" });
+    await flush();
+    expect(states()).toEqual([["cut off", "waiting"]]);
+
+    // The pause runs out while the machine is still away: no try.
+    await tick(BACKOFF_MS[0]);
+    expect(sends).toHaveLength(1);
+
+    up = true;
+    outbox.nudge("m1");
+    expect(sends.map((s) => s.message.id)).toEqual(["q1", "q1"]);
+  });
+
+  test("the machine coming back drops a send still on its way and sends again under the same id; the old answer changes nothing", async () => {
+    const { outbox, sends, states } = rig();
+    await outbox.ready();
+    outbox.add("m1", "s1", "stuck");
+    outbox.add("m1", "s1", "behind");
+
+    outbox.nudge("m1");
+    expect(sends.map((s) => s.message.id)).toEqual(["q1", "q1"]);
+    expect(states()).toEqual([["stuck", "sending"], ["behind", "waiting"]]);
+
+    // The first try's answer turning up late: the queue is already on the second.
+    sends[0].answer({ kind: "unreachable" });
+    await flush();
+    expect(states()).toEqual([["stuck", "sending"], ["behind", "waiting"]]);
+
+    sends[1].answer({ kind: "sent" });
+    await flush();
+    expect(sends.map((s) => s.message.text)).toEqual(["stuck", "stuck", "behind"]);
   });
 });

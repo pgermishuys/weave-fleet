@@ -286,6 +286,42 @@ appId: io.tryweave.fleet
     visible: "Kit"
     timeout: 30000
 - takeScreenshot: 14-kit
+# A picture sent in a message opens full screen at a tap; a tap closes it, and so does Back on Android. The Kit shows
+# the picture bubbles first, so this needs no scrolling however the sections below it change.
+# Android doesn't nest the pictures under the bubble's id, so take the first picture: the Kit's first section.
+- tapOn:
+    id: "sent-picture-0"
+    index: 0
+- extendedWaitUntil:
+    visible:
+      id: "picture-viewer"
+    timeout: 10000
+- takeScreenshot: 14a-kit-picture
+- tapOn:
+    id: "picture-viewer"
+- extendedWaitUntil:
+    notVisible:
+      id: "picture-viewer"
+    timeout: 10000
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - tapOn:
+          id: "sent-picture-0"
+          index: 0
+      - extendedWaitUntil:
+          visible:
+            id: "picture-viewer"
+          timeout: 10000
+      - back
+      - extendedWaitUntil:
+          notVisible:
+            id: "picture-viewer"
+          timeout: 10000
+      # Back closed the picture, not the Kit.
+      - assertVisible:
+          id: "kit-pictures"
 - scroll
 - scroll
 - takeScreenshot: 15-kit-middle

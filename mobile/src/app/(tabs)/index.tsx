@@ -3,7 +3,8 @@
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, SectionList, View } from "react-native";
-import { manager, useFleet } from "~/fleet/hooks";
+import { manager, useFleet, usePendingProjects } from "~/fleet/hooks";
+import { pendingLabel, type PendingProject } from "~/fleet/project-outbox-core";
 import { newPagesOf, pagesSeen, usePagesSeen } from "~/fleet/pages-seen";
 import { joinedText, wantingText } from "~/fleet/your-fleet-core";
 import { interruptionBanner } from "~/fleet/interruption-core";
@@ -11,7 +12,7 @@ import { rowAge, rowDetail } from "~/fleet/session-list";
 import { formatRelative } from "@fleet/lib/format";
 import type { ProjectEntry } from "~/fleet/projects-core";
 import type { SessionEntry } from "~/fleet/session-list";
-import { Button, EmptyState, FleetMark, InterruptionBanner, JoinedBanner, ProjectRow, SectionHeader, SessionRow, Sheet, Text, glyphStatusOf } from "~/kit";
+import { Button, EmptyState, FleetMark, InterruptionBanner, JoinedBanner, PendingProjectRow, ProjectRow, SectionHeader, SessionRow, Sheet, Text, glyphStatusOf } from "~/kit";
 import { Heading, PanelPage } from "~/ui/page";
 import { useSessionActions } from "~/ui/session-actions";
 import { useTheme } from "~/theme";
@@ -23,6 +24,8 @@ export default function Sessions() {
   const [cutOff, setCutOff] = useState(false);
   const [stopping, setStopping] = useState(false);
   const banner = interruptionBanner(interrupted);
+  // Projects made on the phone that their machine hasn't made yet, at the top of Projects until it has.
+  const pendingProjects = usePendingProjects();
   const actions = useSessionActions();
   const [now, setNow] = useState(Date.now());
   usePagesSeen();
@@ -34,12 +37,16 @@ export default function Sessions() {
   const dotColor = (state: ConnectionState) =>
     state === "connected" ? color.running : state === "signed-out" ? color.error : state === "offline" ? color.muted : color.waiting;
 
-  type Row = { kind: "session"; entry: SessionEntry } | { kind: "project"; project: ProjectEntry };
+  type Row = { kind: "session"; entry: SessionEntry } | { kind: "project"; project: ProjectEntry } | { kind: "pending"; project: PendingProject };
+  const machineOf = (machineId: string) => machines.find((m) => m.machineId === machineId);
   const needsYou = sections.find((section) => section.key === "needs-you")?.data ?? [];
   const rows: { key: string; label: string; count?: number; data: Row[] }[] = [
     { key: "needs-you", label: "Needs you", count: needsYou.length, data: needsYou.map((entry) => ({ kind: "session" as const, entry })) },
     { key: "pinned", label: "Pinned", data: pinned.map((entry) => ({ kind: "session" as const, entry })) },
-    { key: "projects", label: "Projects", data: projects.map((project) => ({ kind: "project" as const, project })) },
+    { key: "projects", label: "Projects", data: [
+      ...pendingProjects.map((project) => ({ kind: "pending" as const, project })),
+      ...projects.map((project) => ({ kind: "project" as const, project })),
+    ] },
   ].filter((section) => section.data.length > 0);
   const openSession = (entry: SessionEntry) => router.push(`/s/${entry.machineId}/${entry.item.session.id}`);
   return (
@@ -61,13 +68,13 @@ export default function Sessions() {
               <Text size={12.5} tone="muted" numberOfLines={1} ellipsizeMode="middle" style={{ flexShrink: 1 }}>{m.machineName}</Text>
             </View>
           ))}
-          <Text size={12.5} tone="muted">· {projects.length} {projects.length === 1 ? "project" : "projects"}</Text>
+          <Text size={12.5} tone="muted">· {projects.length + pendingProjects.length} {projects.length + pendingProjects.length === 1 ? "project" : "projects"}</Text>
         </View>
       </Heading>
       <SectionList
         testID="sessions"
         sections={rows}
-        keyExtractor={(row) => (row.kind === "session" ? row.entry.key : row.project.key)}
+        keyExtractor={(row) => (row.kind === "session" ? row.entry.key : row.kind === "pending" ? `pending:${row.project.id}` : row.project.key)}
         stickySectionHeadersEnabled={false}
         ListHeaderComponent={banner || joined.length > 0 || wanting.length > 0 ? (
           <View>
@@ -104,6 +111,14 @@ export default function Sessions() {
             newPages={row.entry.item.pageCount ? newPagesOf(row.entry.item, pagesSeen.get(row.entry.machineId, row.entry.item.session.id), pagesSeen.since) : 0}
             onPress={() => openSession(row.entry)}
             onLongPress={() => actions.open(row.entry.machineId, row.entry.item)}
+          />
+        ) : row.kind === "pending" ? (
+          <PendingProjectRow
+            testID="pending-project-row" name={row.project.name} state={row.project.state === "creating" ? "busy" : row.project.state}
+            status={pendingLabel(row.project, machineOf(row.project.machineId)?.machineName ?? "the machine", machineOf(row.project.machineId)?.state === "connected")}
+            machine={machines.length > 1 ? machineOf(row.project.machineId)?.machineName : undefined}
+            // It opens like any project: sessions started in it wait for it, and its page offers Try again and Remove.
+            onPress={() => router.push({ pathname: "/p/[machine]/[project]", params: { machine: row.project.machineId, project: row.project.id, name: row.project.name } })}
           />
         ) : (
           <ProjectRow

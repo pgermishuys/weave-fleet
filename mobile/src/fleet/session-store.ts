@@ -8,6 +8,7 @@ import type { ContextBreakdown } from "@fleet/lib/context-breakdown";
 import { prependHistoryPage } from "@fleet/lib/history-merge";
 import type { SessionHistoryPage, SessionSnapshot } from "@fleet/lib/session-snapshot";
 import type { PermissionAsk } from "./api";
+import type { ConnectionState } from "./hub";
 import type { SavedSession } from "./offline-core";
 import { applyCanvasEvent, pagesFromCanvases, type SessionPage } from "./pages";
 import { Resource, type ResourceState } from "./resource";
@@ -46,6 +47,22 @@ export interface SessionView {
   terminals: ResourceState<TerminalSummary[]>;
   breakdown: ResourceState<ContextBreakdown | null>;
   older: OlderMessages;
+  /**
+   * The machine's snapshot has come since the session was opened. Until it has, `stream` is what the phone had (its
+   * saved copy, or what it showed before it was left): newer messages may be on their way.
+   */
+  current: boolean;
+}
+
+/**
+ * Whether the conversation shows a "checking for new messages" line where they'll land: there's a conversation to show,
+ * and the machine is being reached (again) or has yet to send its snapshot. Offline or signed out there's no line: the
+ * phone's copy is all there is until the machine is back.
+ */
+export function catchingUp(view: Pick<SessionView, "stream" | "current">, machine: ConnectionState | undefined): boolean {
+  if (view.stream === null) return false;
+  if (machine === "connecting" || machine === "reconnecting") return true;
+  return machine === "connected" && !view.current;
 }
 
 /** The phone's copy of the session (offline.ts): read once when the store is made, written as it changes. */
@@ -75,6 +92,7 @@ export class SessionStore {
   private cancelFrame: (() => void) | null = null;
   private cursor: string | null = null;
   private older: OlderMessages = { hasMore: false, loading: false, failed: false };
+  private current = false;
 
   constructor(
     readonly sessionId: string,
@@ -173,6 +191,9 @@ export class SessionStore {
   }
 
   private stop() {
+    // Events missed while no one watches: what's kept is the phone's again until the next snapshot.
+    this.current = false;
+    this.view = this.makeView();
     this.unsubscribe?.();
     this.unsubscribe = null;
     this.cancelFrame?.();
@@ -197,6 +218,7 @@ export class SessionStore {
       this.older = { hasMore: snapshot.hasMore && snapshot.cursor !== null, loading: false, failed: false };
     }
     this.title = snapshot.session.title;
+    this.current = true;
     this.publish();
     if (this.pages.state.value !== undefined) void this.pages.load();
     if (this.permissions.state.value !== undefined) void this.permissions.load();
@@ -248,6 +270,7 @@ export class SessionStore {
       terminals: this.terminals.state,
       breakdown: this.breakdown.state,
       older: this.older,
+      current: this.current,
     };
   }
 

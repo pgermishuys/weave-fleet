@@ -5,7 +5,7 @@
  * Presentation only: messages come from the same reducer as the desktop's. No Vue.
  */
 import { toolDiffLines, toolDiffText } from "@/components/session/activity-stream-tool-card";
-import type { AccumulatedMessage, AccumulatedToolPart } from "@/lib/client-types";
+import type { AccumulatedFilePart, AccumulatedMessage, AccumulatedToolPart } from "@/lib/client-types";
 import { parseDiffLines } from "@/lib/diff-parser";
 import { getToolDisplayLabel } from "@/lib/tool-icons";
 import { getQuestionInput, isQuestionPart } from "@/lib/question-types";
@@ -14,8 +14,11 @@ import { getToolLabel } from "@/lib/tool-labels";
 import { pageChoiceRowTitle } from "@/lib/page-choice";
 import { asRecord, getTool, parseToolInput, type ToolCategory } from "@/lib/tools";
 
+/** A picture sent with a message: its `url` is the picture itself, a `data:` URL. */
+export type PhoneImage = { url: string; filename: string };
+
 export type PhoneBlock =
-  | { kind: "user"; key: string; messageId: string; text: string; createdAt?: number; images: number; steered: boolean; sentBy?: string }
+  | { kind: "user"; key: string; messageId: string; text: string; createdAt?: number; images: PhoneImage[]; steered: boolean; sentBy?: string }
   | { kind: "text"; key: string; messageId: string; text: string; createdAt?: number }
   | { kind: "steps"; key: string; steps: FoldedStep[]; summary: string; running: boolean; failed: number }
   | { kind: "subagent"; key: string; title: string; agent: string; running: boolean; childSessionId: string | null }
@@ -153,8 +156,10 @@ export function foldMessages(messages: readonly AccumulatedMessage[]): PhoneBloc
     if (message.role === "user") {
       flush();
       const text = message.parts.filter((part) => part.type === "text").map((part) => (part as { text: string }).text).join("\n").trim();
-      const images = message.parts.filter((part) => part.type === "file").length;
-      if (text || images) {
+      const images = message.parts
+        .filter((part): part is AccumulatedFilePart => part.type === "file" && part.mime.startsWith("image/"))
+        .map((part) => ({ url: part.url, filename: part.filename?.trim() || "image" }));
+      if (text || images.length) {
         blocks.push({ kind: "user", key: `u:${message.messageId}`, messageId: message.messageId, text, createdAt: message.createdAt, images, steered: message.steered === true, ...(message.mod?.kind === "sent" ? { sentBy: message.mod.name } : {}) });
       }
       continue;

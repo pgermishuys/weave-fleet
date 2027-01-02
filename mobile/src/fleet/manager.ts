@@ -3,6 +3,7 @@
 import { interruptedEntries, interruptionOf, type InterruptedEntry, type Interruption } from "~/fleet/interruption-core";
 import { applySessionsEvent, sectionSessions, type SessionEntry, type SessionSection } from "~/fleet/session-list";
 import { pinnedEntries, projectEntries, type ProjectEntry, type ProjectSummary } from "~/fleet/projects-core";
+import { networkOnline, PROBE_EVERY_MS, whileConnected, type OsNetworkState } from "~/fleet/reach-core";
 import { machineApi, type MachineApi, type SessionListItem } from "~/fleet/api";
 import { MachineHub, type ConnectionState } from "~/fleet/hub";
 import { phoneTailnet, type PhoneTailnet } from "@fleet/lib/phone-reach";
@@ -67,6 +68,15 @@ interface Conn {
   picking: Promise<boolean> | null;
   moving: boolean;
   offlineSince: number | null;
+  /**
+   * The phone knows the machine can't be reached now (a probe got no answer) though its connection is still being
+   * made: it reads offline, not "connecting", until the connection is up again.
+   */
+  away: boolean;
+  /** A probe of the machine on its way, while its connection is being made. */
+  probing: boolean;
+  /** While it's away: probes it every PROBE_EVERY_MS, to connect as soon as it answers. */
+  awayTimer: ReturnType<typeof setInterval> | null;
   /** What came of the last probe of each address, for the machine screen. */
   outcomes: Record<string, ProbeOutcome>;
   outcomesAt: Date | null;
@@ -81,6 +91,11 @@ export class FleetManager {
   private sessionStores = new Map<string, SessionStore>();
   private listeners = new Set<() => void>();
   private foreground = true;
+  /** Whether the OS says the phone has a network at all: without one, no machine can be reached. */
+  private network = true;
+  private networkCheck: (() => Promise<OsNetworkState | null>) | null = null;
+  /** How often a machine known to be away is probed. */
+  private awayProbeMs = PROBE_EVERY_MS;
   private cached: FleetSnapshot = { machines: [], tailnet: "unknown", everOnTailnet: false, sections: [], projects: [], pinned: [], listVersion: 0, interrupted: [], loading: false, joined: [], wanting: [] };
   private joined: JoinedNotice[] = [];
   private wantingBy = new Map<string, WantingNotice[]>();
@@ -136,6 +151,9 @@ export class FleetManager {
       picking: null,
       moving: false,
       offlineSince: null,
+      away: false,
+      probing: false,
+      awayTimer: null,
       outcomes: {},
       outcomesAt: null,
       home: null,
@@ -145,8 +163,14 @@ export class FleetManager {
       // joined another network while it was in the background).
       hub: this.makeHub(route, (state) => {
         // The time the connection went down, kept until it is up again.
-        if (state === "connected") conn.offlineSince = null;
-        else if (state === "offline" && conn.offlineSince === null) conn.offlineSince = Date.now();
+        if (state === "connected") {
+          conn.offlineSince = null;
+          conn.away = false;
+          this.stopAwayProbes(conn);
+        } else if (state === "offline" && conn.offlineSince === null) conn.offlineSince = Date.now();
+        // Being made again (the app back in front, or the connection lost): a quick probe says whether the machine is
+        // there at all. SignalR's own tries can hang for as long as the network stays silent.
+        if ((state === "connecting" || state === "reconnecting") && !conn.away) this.probeWhileConnecting(conn);
         this.publish();
       }, () => {
         for (const listener of this.liveListeners) listener(machine.machineId);
@@ -171,7 +195,7 @@ export class FleetManager {
       conn.projects = saved.projects;
       this.publish();
     });
-    if (this.foreground) this.resume(conn);
+    if (this.running) this.resume(conn);
     return conn;
   }
 
@@ -183,6 +207,7 @@ export class FleetManager {
   private pause(conn: Conn) {
     if (conn.recheckTimer) clearInterval(conn.recheckTimer);
     conn.recheckTimer = null;
+    this.stopAwayProbes(conn);
     void conn.hub.stop();
   }
 
@@ -403,16 +428,46 @@ export class FleetManager {
     await Promise.all([...this.conns.values()].map((conn) => this.refetch(conn)));
   }
 
+  /** Read one machine's lists again: after this phone made a project there. Another machine being away doesn't hold it. */
+  async refreshMachine(machineId: string): Promise<void> {
+    const conn = this.conns.get(machineId);
+    if (conn) await this.refetch(conn);
+  }
+
   /** Whether the sockets are running: false between the app going to the background and coming back. */
   get isForeground(): boolean {
     return this.foreground;
+  }
+
+  /** The sockets run while the app is in front and the phone has a network. */
+  private get running(): boolean {
+    return this.foreground && this.network;
+  }
+
+  /**
+   * The OS says the phone has a network (or hasn't). Gone: every machine is unreachable at once, so sends on their way
+   * are called off and new ones wait, and the sockets stop trying until it's back. Back: they connect again at once,
+   * without waiting out their retry pauses.
+   */
+  setNetwork(online: boolean) {
+    if (online === this.network) return;
+    this.network = online;
+    for (const conn of this.conns.values()) {
+      if (this.running) {
+        this.resume(conn);
+        void this.refetch(conn);
+      } else {
+        this.pause(conn);
+      }
+    }
+    this.publish();
   }
 
   /** The app moved to the background (stop the sockets) or came back (start them, read the lists again). */
   setForeground(foreground: boolean) {
     this.foreground = foreground;
     for (const conn of this.conns.values()) {
-      if (foreground) {
+      if (this.running) {
         this.resume(conn);
         void this.refetch(conn);
       } else {
@@ -427,6 +482,110 @@ export class FleetManager {
   onMachineLive(listener: (machineId: string) => void): () => void {
     this.liveListeners.add(listener);
     return () => this.liveListeners.delete(listener);
+  }
+
+  /** Whether the machine's connection is up: what the phone sends waits until it is. */
+  isConnected(machineId: string): boolean {
+    return this.network && this.conns.get(machineId)?.hub.state === "connected";
+  }
+
+  /**
+   * A signal for one send to the machine, aborted when it can't be reached (see reach-core): no network, its
+   * connection gone, or, hearing nothing from it while the send waits, a probe that gets no answer.
+   */
+  whileConnected(machineId: string): { signal: AbortSignal; done: () => void } {
+    const conn = this.conns.get(machineId);
+    return whileConnected({
+      connected: () => this.isConnected(machineId),
+      subscribe: this.subscribe,
+      probe: conn ? () => conn.api.ping() : undefined,
+      lastHeard: () => conn?.hub.lastHeard ?? 0,
+      onUnreachable: () => this.markUnreachable(machineId),
+    });
+  }
+
+  /**
+   * A probe found the machine gone while its connection still looked up (Wi-Fi up, machine away: the socket takes half
+   * a minute to notice). The connection starts over, so the machine reads as away now, and comes back when it answers.
+   */
+  markUnreachable(machineId: string) {
+    const conn = this.conns.get(machineId);
+    if (!conn || conn.hub.state !== "connected") return;
+    this.markAway(conn);
+    // Not stop-then-start: stopping a connection whose connect hangs never finishes, and the hub stayed stopped.
+    if (this.running) conn.hub.restart();
+  }
+
+  private markAway(conn: Conn) {
+    conn.away = true;
+    if (conn.offlineSince === null) conn.offlineSince = Date.now();
+    // The OS may never say the way is back (a VPN up throughout): the machine is asked every few seconds.
+    if (!conn.awayTimer) conn.awayTimer = setInterval(() => { if (this.running) this.probeMachine(conn); }, this.awayProbeMs);
+    this.publish();
+  }
+
+  private stopAwayProbes(conn: Conn) {
+    if (conn.awayTimer) clearInterval(conn.awayTimer);
+    conn.awayTimer = null;
+  }
+
+  /** While the connection is being made: no answer from the machine means it's away, whatever the connection says. */
+  private probeWhileConnecting(conn: Conn) {
+    this.probeMachine(conn);
+  }
+
+  /**
+   * Asks the machine if it's there, now. No answer: with its connection up, the connection starts over
+   * (markUnreachable, which calls off sends on their way); while it's being made, the machine reads away.
+   */
+  private probeMachine(conn: Conn) {
+    if (conn.probing) return;
+    conn.probing = true;
+    void conn.api.ping().then((there) => {
+      conn.probing = false;
+      if (this.conns.get(conn.machine.machineId) !== conn) return;
+      const state = conn.hub.state;
+      // It answers: connect now, without waiting out a retry pause or a connect hanging since the network went.
+      if (there) {
+        if (state !== "connected" && this.running) conn.hub.reconnectNow();
+        return;
+      }
+      if (state === "connected") this.markUnreachable(conn.machine.machineId);
+      else if (!conn.away && (state === "connecting" || state === "reconnecting")) this.markAway(conn);
+    });
+  }
+
+  /**
+   * What the OS says about the phone's network, as it changes or when asked. None at all: every machine is away at
+   * once. Anything else may still have cut the way to a machine (a VPN left up in airplane mode reads as connected),
+   * so every machine is probed now, instead of waiting for a send or the socket's half-minute timeout.
+   */
+  networkChanged(state: OsNetworkState | null | undefined) {
+    const online = networkOnline(state);
+    this.setNetwork(online);
+    if (!online || !this.running) return;
+    // A machine not connected is tried now (the way may be back); a connected one is probed (the way may be gone).
+    for (const conn of this.conns.values()) {
+      if (conn.hub.state === "connected") this.probeMachine(conn);
+      else conn.hub.reconnectNow();
+    }
+  }
+
+  /**
+   * Asks the OS about the phone's network now (hooks.ts gives the way): at each send and each time the app comes to the
+   * front. Some phones tell of the network going late, or never, so the listener alone can't be trusted.
+   */
+  setNetworkCheck(check: () => Promise<OsNetworkState | null>) {
+    this.networkCheck = check;
+  }
+
+  recheckNetwork() {
+    void this.networkCheck?.().then((state) => { if (state !== null) this.networkChanged(state); }, () => {});
+  }
+
+  /** The machine's projects as last read, or null before they have been. */
+  projectsOf(machineId: string): readonly ProjectSummary[] | null {
+    return this.conns.get(machineId)?.projects ?? null;
   }
 
   hubFor(machineId: string): MachineHub | undefined {
@@ -497,7 +656,7 @@ export class FleetManager {
       machineName: c.machine.machineName,
       baseUrl: c.route.baseUrl,
       addresses: c.outcomesAt ? recordOutcomes(this.addressesOf(c), c.outcomes, c.outcomesAt) : this.addressesOf(c),
-      state: c.hub.state,
+      state: c.away && (c.hub.state === "connecting" || c.hub.state === "reconnecting") ? "offline" : c.hub.state,
       offlineSince: c.offlineSince,
     }));
     const tailnet = phoneTailnet(views);

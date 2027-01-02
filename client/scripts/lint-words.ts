@@ -358,6 +358,8 @@ export const TITLE_CASE_OK = new Set([
   "Min Dark", "Min Light", "Slack Dark", "Slack Ochin", "Everforest Dark", "Everforest Light", "Kanagawa Wave",
   // Tool names, as the harness names them (WebFetch, WebSearch, NotebookEdit)
   "Web Fetch", "Web Search", "Notebook Edit",
+  // The phone app's home tab is named Projects; its error screen's way back names it.
+  "Go to Projects",
 ]);
 
 export function checkPhrase(p: Phrase): Violation[] {

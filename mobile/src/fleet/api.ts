@@ -9,6 +9,7 @@ import type { TerminalSummary } from "./terminal-core";
 import type { Machine } from "~/fleet/machines-core";
 import type { Grant, ListedMachine } from "~/fleet/your-fleet-core";
 import type { ProjectSummary } from "~/fleet/projects-core";
+import { PROBE_TIMEOUT_MS, REQUEST_TIMEOUT_MS } from "~/fleet/reach-core";
 
 export type { SessionListItem, PermissionAsk };
 
@@ -20,22 +21,43 @@ export class FleetError extends Error {
 
 const id = encodeURIComponent;
 
+/** `fetch`, called off by `signal` or after `timeoutMs` (0: never): a machine gone quiet doesn't hold it for ever. */
+export async function fetchWithin(url: string, init: RequestInit, timeoutMs: number): Promise<Response> {
+  const controller = new AbortController();
+  const outer = init.signal;
+  if (outer?.aborted) throw new Error("aborted");
+  const onAbort = () => controller.abort();
+  outer?.addEventListener("abort", onAbort);
+  const timer = timeoutMs > 0 ? setTimeout(() => controller.abort(), timeoutMs) : null;
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } finally {
+    if (timer) clearTimeout(timer);
+    outer?.removeEventListener("abort", onAbort);
+  }
+}
+
 /**
  * `onSignedOut` runs on a 401: the machine removed this phone, so the machine reads "signed out" instead of every call
  * failing loudly. `onUnreachable` runs when a read can't reach the machine: it picks again among the machine's
  * addresses (changing `machine.baseUrl`) and says whether it moved, and the read then goes once more.
  */
 export function machineApi(machine: Pick<Machine, "baseUrl" | "token">, onSignedOut: () => void = () => {}, onUnreachable: () => Promise<boolean> = async () => false) {
-  async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-    const send = () => fetch(machine.baseUrl + path, {
-      ...init,
-      headers: { Authorization: `Bearer ${machine.token}`, "Content-Type": "application/json", ...(init.headers ?? {}) },
-    });
+  /**
+   * `timeoutMs` (REQUEST_TIMEOUT_MS unless given; 0 for none) is how long the answer may take: a send that may rightly
+   * take longer (a prompt held for a turn, a session being started) passes 0 and a `signal` that probes the machine.
+   */
+  async function request<T>(path: string, init: RequestInit & { timeoutMs?: number } = {}): Promise<T> {
+    const { timeoutMs = REQUEST_TIMEOUT_MS, ...rest } = init;
+    const send = () => fetchWithin(machine.baseUrl + path, {
+      ...rest,
+      headers: { Authorization: `Bearer ${machine.token}`, "Content-Type": "application/json", ...(rest.headers ?? {}) },
+    }, timeoutMs);
     let response: Response;
     try {
       response = await send().catch(async (error: unknown) => {
         // Only reads go again: a write that never arrived can't be told from one whose answer was lost.
-        if ((init.method ?? "GET") !== "GET" || !(await onUnreachable())) throw error;
+        if ((rest.method ?? "GET") !== "GET" || rest.signal?.aborted || !(await onUnreachable())) throw error;
         return send();
       });
     } catch {
@@ -56,13 +78,26 @@ export function machineApi(machine: Pick<Machine, "baseUrl" | "token">, onSigned
   const post = <T>(path: string, body: unknown) => request<T>(path, { method: "POST", body: JSON.stringify(body) });
 
   return {
+    /** Whether the machine answers at all, within PROBE_TIMEOUT_MS: any answer counts, no answer doesn't. */
+    ping: async (): Promise<boolean> => {
+      try {
+        await fetchWithin(`${machine.baseUrl}/api/version`, {}, PROBE_TIMEOUT_MS);
+        return true;
+      } catch {
+        return false;
+      }
+    },
     sessions: () => request<SessionListItem[]>("/api/sessions?limit=100&offset=0"),
     /** One project's sessions, newest first: the project screen reads more of them than the newest 100 across projects. */
     projectSessions: (projectId: string) => request<SessionListItem[]>(`/api/sessions?limit=300&offset=0&projectId=${id(projectId)}`),
     /** The machine's projects, which name and order the Projects screen's rows. */
     projects: () => request<ProjectSummary[]>("/api/projects"),
-    /** A new project on this machine, as the desktop's New project makes one; it has no sessions yet. */
-    createProject: (name: string, description?: string) => post<ProjectSummary>("/api/projects", { name, ...(description ? { description } : {}) }),
+    /**
+     * A new project on this machine, as the desktop's New project makes one; it has no sessions yet. `signal` calls it
+     * off (the machine's connection dropped): it fails as "Fleet didn't answer.", and may or may not have arrived.
+     */
+    createProject: (name: string, description?: string, signal?: AbortSignal) =>
+      request<ProjectSummary>("/api/projects", { method: "POST", body: JSON.stringify({ name, ...(description ? { description } : {}) }), signal }),
     /**
      * `correlationId` names the message: the machine takes a message sent again under the same one once.
      * `attachments` are pictures, base64, as the desktop sends a pasted image. `steer` sends it into a running turn (only
@@ -74,10 +109,17 @@ export function machineApi(machine: Pick<Machine, "baseUrl" | "token">, onSigned
       correlationId = `phone-${Date.now().toString(36)}`,
       attachments?: { mime: string; filename: string; data: string }[],
       delivery?: "steer",
+      signal?: AbortSignal,
     ) =>
-      post<{ correlationId: string; messageId?: string | null }>(`/api/sessions/${id(sessionId)}/prompt`, {
-        text, agent: null, model: null, attachments: attachments?.length ? attachments : null, userMessageId: null, effort: null, correlationId,
-        ...(delivery ? { delivery } : {}),
+      request<{ correlationId: string; messageId?: string | null }>(`/api/sessions/${id(sessionId)}/prompt`, {
+        method: "POST",
+        body: JSON.stringify({
+          text, agent: null, model: null, attachments: attachments?.length ? attachments : null, userMessageId: null, effort: null, correlationId,
+          ...(delivery ? { delivery } : {}),
+        }),
+        signal,
+        // Held for a whole turn when it isn't steered: `signal` calls it off if the machine goes instead.
+        timeoutMs: 0,
       }),
     /**
      * Saves a file in the session's folder for the agent to read (the desktop's upload): the file's bytes are the body.
@@ -86,7 +128,7 @@ export function machineApi(machine: Pick<Machine, "baseUrl" | "token">, onSigned
     uploadAttachment: async (sessionId: string, file: { uri: string; name: string; mime: string }) => {
       const body = await (await fetch(file.uri)).blob();
       return request<AttachedFile>(`/api/sessions/${id(sessionId)}/attachments?name=${id(file.name)}`, {
-        method: "POST", headers: { "Content-Type": file.mime || "application/octet-stream" }, body,
+        method: "POST", headers: { "Content-Type": file.mime || "application/octet-stream" }, body, timeoutMs: 0,
       });
     },
     /** What the New session screen reads: the folders Fleet found, a repository's worktrees, the harnesses and what one offers in a folder. */
@@ -96,8 +138,9 @@ export function machineApi(machine: Pick<Machine, "baseUrl" | "token">, onSigned
     catalog: (harnessType: string, directory?: string) =>
       request<HarnessCatalog>(`/api/harnesses/${id(harnessType)}/catalog${directory ? `?directory=${id(directory)}` : ""}`),
     /** Starts a session from the desktop's request builder's answer; the first message goes along as `initialPrompt`. */
-    createSession: ({ directory, options }: NewSessionRequest) =>
-      post<CreateSessionResponse>("/api/sessions", { directory: directory ?? null, ...options }),
+    createSession: ({ directory, options }: NewSessionRequest, signal?: AbortSignal) =>
+      // Making a worktree can take a while: `signal` calls it off if the machine goes instead.
+      request<CreateSessionResponse>("/api/sessions", { method: "POST", body: JSON.stringify({ directory: directory ?? null, ...options }), signal, timeoutMs: 0 }),
     /** The session's long-press actions, as the desktop's session menu does them. Pinned goes at the end of Pinned. */
     pin: (sessionId: string) => request(`/api/sessions/${id(sessionId)}/pin`, { method: "PUT", body: JSON.stringify({ beforeSessionId: null }) }),
     unpin: (sessionId: string) => request(`/api/sessions/${id(sessionId)}/pin`, { method: "DELETE" }),

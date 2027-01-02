@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { isStreamWorking } from "@fleet/lib/domain-event-reducer";
 import { chooseDock, pendingQuestion } from "@fleet/lib/phone/dock-state";
 import { hasNewer, holdNewest } from "~/fleet/chat-hold";
+import { catchingUp } from "~/fleet/session-store";
 import { foldMessages, groupTools, stepDetail, stepRow, type FoldedStep, type PhoneItem } from "@fleet/lib/phone/fold-steps";
 import { headerStatus, type HeaderTone } from "@fleet/lib/phone/session-status";
 import { formatElapsedSince, formatRelative, formatTimestamp } from "@fleet/lib/format";
@@ -25,7 +26,7 @@ import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
 import { isPageNew, pagesSeen, usePagesSeen } from "~/fleet/pages-seen";
 import {
-  Button, Composer, EmptyState, Icon, InterruptedCard, OptionRow, Panel, Markdown, PageCard, PagePickCard, PageRow, PermissionCard, QuestionCard, QueuedMessageSheet, SectionHeader,
+  Button, Composer, EmptyState, Icon, InterruptedCard, LoadingLine, OptionRow, Panel, Markdown, PageCard, PagePickCard, PageRow, PermissionCard, QuestionCard, QueuedMessageSheet, SectionHeader,
   SessionTabBar, Sheet, StatusGlyph, Text, ToolBox, ToolRow, UserBubble, type GlyphStatus, type SessionTab,
 } from "~/kit";
 import { runningCount, SessionLineage } from "~/ui/session-lineage";
@@ -92,7 +93,10 @@ export default function Session() {
 
   // The session's store keeps the conversation, the pages and the asks live (and reads the asks again on each status
   // change and permission event); answering one reads them again at once.
-  const { stream: state, title, pages, permissions, older, store } = useSession(machine, id);
+  const { stream: state, title, pages, permissions, older, current, store } = useSession(machine, id);
+  // Opened on what the phone had (its copy, or what it showed last time): until the machine's snapshot comes, a line
+  // where new messages land says they may be on their way, so the conversation moving then is expected.
+  const checking = catchingUp({ stream: state, current }, machines.find((m) => m.machineId === machine)?.state);
   const refreshAsks = () => void store.permissions.load();
   const streamStatus = state?.sessionStatus ?? null;
 
@@ -281,7 +285,7 @@ export default function Session() {
 
   // Text goes through the outbox: it shows at once, and goes when the machine can be reached, in order. The outbox
   // holds text only, so a message with pictures or files goes straight to the machine, and stays in the composer if
-  // it can't.
+  // it can't (at once when the machine isn't connected).
   async function send() {
     const text = draft.trim();
     const sent = photos;
@@ -296,6 +300,8 @@ export default function Session() {
     if (!api) return;
     setSending(true);
     setError(null);
+    // Called off if the connection goes while it's on its way: what you picked stays in the composer to send again.
+    const reach = manager.whileConnected(machine);
     try {
       // Files go first: a small text file into the message, any other saved in the session's folder and named in it.
       const message = sentFiles.length
@@ -305,14 +311,15 @@ export default function Session() {
         })
         : text;
       // Steered where the harness steers by default, as the outbox sends: otherwise it waits out a running turn.
-      await api.prompt(id, message, undefined, promptAttachments(sent), await deliveryOf(manager, machine, id));
+      await api.prompt(id, message, undefined, promptAttachments(sent), await deliveryOf(manager, machine, id), reach.signal);
       setDraft("");
       // Pictures and files picked while it was sending stay for the next message.
       setPhotos((held) => held.filter((photo) => !sent.includes(photo)));
       setFiles((held) => held.filter((file) => !sentFiles.includes(file)));
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(reach.signal.aborted ? `${machineName || "The machine"} isn't connected. Send it again when it's back.` : e instanceof Error ? e.message : String(e));
     } finally {
+      reach.done();
       setSending(false);
     }
   }
@@ -410,6 +417,8 @@ export default function Session() {
                 onDismiss={() => void resolveInterruption(() => api?.dismissInterruption(id))}
               />
             </View>
+          ) : checking ? (
+            <View style={{ paddingTop: 14 }}><LoadingLine testID="catching-up" label="Checking for new messages…" /></View>
           ) : showWorkingRow ? (
             <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingTop: 14 }}>
               <StatusGlyph status="working" size={10} />
@@ -539,7 +548,12 @@ function ItemRow({ item, pages, waiting, onOpen, sentBy }: { sentBy?: string; it
     {
       // A message sent with files ends with a note naming them (see attached-files): shown as file chips, as on desktop.
       const { text, files } = parseAttachedNote(item.text);
-      return <UserBubble text={text} sentBy={sentBy} files={files.map((file) => ({ label: fileExtensionLabel(file.name), name: file.name, detail: file.details }))} />;
+      return (
+        <UserBubble
+          text={text} sentBy={sentBy} pictures={item.images.map((image) => ({ uri: image.url, name: image.filename }))}
+          files={files.map((file) => ({ label: fileExtensionLabel(file.name), name: file.name, detail: file.details }))}
+        />
+      );
     }
     case "text":
       return <Markdown text={item.text} />;
@@ -582,9 +596,12 @@ function ItemRow({ item, pages, waiting, onOpen, sentBy }: { sentBy?: string; it
 // The conversation is folded again on every event, so a row's item is a new object even when nothing in it changed.
 // Rows compare what they draw instead: only the streaming one, or one whose page changed, draws again.
 const prints = new WeakMap<object, string>();
+// A picture comes as a data: URL of a megabyte or more: printed in full, every row would copy it on every event.
+const shortData = (_: string, value: unknown) =>
+  typeof value === "string" && value.startsWith("data:") ? `data:${value.length}:${value.slice(-48)}` : value;
 const printOf = (value: object) => {
   let print = prints.get(value);
-  if (print === undefined) { print = JSON.stringify(value); prints.set(value, print); }
+  if (print === undefined) { print = JSON.stringify(value, shortData); prints.set(value, print); }
   return print;
 };
 const pagesPrint = (pages: readonly SessionPage[]) => pages.map((p) => `${p.key}@${p.shownAt}:${p.title}`).join("|");
