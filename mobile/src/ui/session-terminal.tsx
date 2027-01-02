@@ -1,13 +1,14 @@
 // A session's Terminal view: the same shells as the desktop's terminal drawer, in the session's folder. xterm.js draws
 // in a WebView; the app holds the socket (with the phone's token), hands output to the page and sends what's typed.
+// A web address in the output opens in the phone's browser when tapped; the WebView itself never leaves its page.
 // A shell has one size: the phone sizes it when it attaches and when you type here, the desktop when you type there.
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type Ref } from "react";
-import { Alert, AppState, View, type StyleProp, type ViewStyle } from "react-native";
+import { Alert, AppState, Linking, View, type StyleProp, type ViewStyle } from "react-native";
 import { WebView, type WebViewMessageEvent } from "react-native-webview";
 import { manager, useResource, useSession } from "~/fleet/hooks";
 import { errorText } from "~/fleet/resource";
 import {
-  joinChunks, phoneTerminalTheme, readControl, readPageMessage, shouldReconnect, terminalPage, terminalSocketUrl, toBase64, utf8,
+  joinChunks, linkToOpen, pageNavigation, phoneTerminalTheme, readControl, readPageMessage, shouldReconnect, terminalPage, terminalSocketUrl, toBase64, utf8,
   withControl, type AppMessage, type TerminalKey,
 } from "~/fleet/terminal-core";
 import { xtermSources } from "~/fleet/xterm-source";
@@ -17,11 +18,25 @@ import { useTheme } from "~/theme";
 // react-native-webview's props type comes out as never with this React Native's types (see the page screen).
 const TermWebView = WebView as unknown as ComponentType<{
   ref?: Ref<WebView>; testID?: string; source: { html: string; baseUrl?: string }; onMessage: (event: WebViewMessageEvent) => void;
+  onShouldStartLoadWithRequest: (request: { url: string }) => boolean;
   originWhitelist: string[]; setSupportMultipleWindows: boolean; textZoom?: number; overScrollMode?: string;
   keyboardDisplayRequiresUserAction?: boolean; hideKeyboardAccessoryView?: boolean; style?: StyleProp<ViewStyle>;
 }>;
 
 const FONT_SIZES = [10, 11, 12, 13, 14, 16, 18];
+
+/** Out to the phone's browser (web addresses only). */
+function openInBrowser(url: string) {
+  const link = linkToOpen(url);
+  if (link) Linking.openURL(link).catch(() => {});
+}
+
+/** The WebView stays on its own page: a link that would load in it goes to the phone's browser instead. */
+function onNavigate({ url }: { url: string }): boolean {
+  const where = pageNavigation(url);
+  if (where === "browser") openInBrowser(url);
+  return where === "load";
+}
 const DEFAULT_FONT = 2;
 
 export function SessionTerminal({ machineId, sessionId }: { machineId: string; sessionId: string }) {
@@ -170,6 +185,7 @@ function TerminalPane({ machineId, sessionId, terminalId, onEnded }: { machineId
     if (!message) return;
     if (message.type === "input") return send(message.data);
     if (message.type === "selecting") return setSelecting(message.on);
+    if (message.type === "link") return openInBrowser(message.url);
     size.current = { cols: message.cols, rows: message.rows };
     if (message.type === "ready") {
       if (!socket.current) connect();
@@ -207,7 +223,7 @@ function TerminalPane({ machineId, sessionId, terminalId, onEnded }: { machineId
       {link === "reconnecting" ? <Text tone="muted" size={12} style={{ paddingHorizontal: 12, paddingBottom: 4 }}>Connecting again…</Text> : null}
       <View style={{ flex: 1, backgroundColor: color.panel }}>
         <TermWebView
-          ref={web} testID="terminal-web" source={{ html, baseUrl: "about:blank" }} onMessage={onMessage} originWhitelist={["*"]}
+          ref={web} testID="terminal-web" source={{ html, baseUrl: "about:blank" }} onMessage={onMessage} onShouldStartLoadWithRequest={onNavigate} originWhitelist={["*"]}
           setSupportMultipleWindows={false} textZoom={100} overScrollMode="never" keyboardDisplayRequiresUserAction={false}
           hideKeyboardAccessoryView style={{ flex: 1, backgroundColor: color.panel }}
         />
