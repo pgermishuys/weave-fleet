@@ -176,6 +176,25 @@ describe("ProjectOutbox never leaves a project creating without a try on its way
     expect(creates.map((c) => c.project.name)).toEqual(["Test", "Test2"]);
   });
 
+  // The phone again, online throughout: "Test2" was made once, but its row stayed on Creating… because the read of
+  // every machine's list (one of them offline, its read never ending) held it.
+  test("a made project leaves the saved queue and the screen hears it, even when the read after it never ends", async () => {
+    const { queue, creates, disk, tick } = rig([], () => true, () => new Promise<void>(() => {}));
+    await queue.ready();
+    let heard = 0;
+    queue.subscribe(() => heard++);
+    const before = queue.snapshot();
+    queue.add("m1", "Test2", null, []);
+    creates[0].answer({ kind: "created", projectId: "0f947b95" });
+    await flush();
+
+    await tick(CREATED_WAIT_MS);
+    expect(queue.all()).toEqual([]);
+    expect(disk.at(-1)).toEqual([]);
+    expect(queue.snapshot()).toBeGreaterThan(before);
+    expect(heard).toBeGreaterThan(0);
+  });
+
   test("a create that never answers goes back to waiting, and the next try looks for it first", async () => {
     const { queue, creates, finds, tick, states, made } = rig();
     await queue.ready();
