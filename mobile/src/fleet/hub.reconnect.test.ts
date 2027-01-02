@@ -14,8 +14,10 @@ class FakeConnection {
     if (this.outcome === "hangs") return new Promise(() => {});
     return this.outcome === "holds" ? Promise.resolve() : Promise.reject(new Error("WebSocket failed to connect"));
   }
-  async stop() {
+  stop(): Promise<void> {
     this.stopped = true;
+    // SignalR's stop waits for a start still on its way: with the start hanging, so does the stop.
+    return this.outcome === "hangs" ? new Promise(() => {}) : Promise.resolve();
   }
   async invoke() {
     return undefined;
@@ -86,5 +88,24 @@ describe("the way back", () => {
     await until(() => hub.state === "connected", 100);
     hub.reconnectNow();
     expect(hub.built).toHaveLength(1);
+  });
+
+  test("restart: a connection found dead starts over at once, without waiting for the old one to stop", async () => {
+    const hub = new TestHub({ baseUrl: "http://m", token: "k" }, () => {}, () => {});
+    Object.assign(hub, { connectTimeoutMs: 60_000 });
+    hub.start();
+    await until(() => hub.state === "connected", 100);
+    // The network went: the next connect hangs, and so does stopping it.
+    hub.next = "hangs";
+    hub.restart();
+    await until(() => hub.built.length === 2, 100);
+    hub.restart();
+    await until(() => hub.built.length === 3, 100);
+    expect(hub.built[1].stopped).toBe(true);
+    // The network is back.
+    hub.next = "holds";
+    hub.reconnectNow();
+    expect(await until(() => hub.state === "connected", 50)).toBe(true);
+    expect(hub.built).toHaveLength(4);
   });
 });

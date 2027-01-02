@@ -62,14 +62,26 @@ export class MachineHub {
    * hanging is dropped and a retry pause isn't waited out. Nothing happens to a hub that's stopped or connected.
    */
   reconnectNow(): void {
-    if (!this.wanted || this.state === "connected" || this.state === "signed-out" || this.opening) return;
+    if (!this.wanted || this.state === "connected") return;
+    this.restart();
+  }
+
+  /**
+   * Starts over on a new connection at once: the one in use is dead (a probe found the machine gone) or hanging. The
+   * old one is let go without waiting for it to stop: SignalR's stop waits for a start still on its way, and with the
+   * network gone that never ends (the hub then never came back until the app was restarted).
+   */
+  restart(): void {
+    if (this.state === "signed-out") return;
+    this.wanted = true;
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
     const stale = this.connection;
     this.connection = null;
     this.attempt = 0;
     void stale?.stop().catch(() => {});
-    void this.open();
+    // An address being picked goes on to connect by itself.
+    if (!this.opening) void this.open();
   }
 
   /** Closes the socket and keeps the subscriptions, ready for `start`. iOS suspends sockets in the background anyway. */

@@ -512,7 +512,8 @@ export class FleetManager {
     const conn = this.conns.get(machineId);
     if (!conn || conn.hub.state !== "connected") return;
     this.markAway(conn);
-    void conn.hub.stop().then(() => { if (this.running && this.conns.get(machineId) === conn) conn.hub.start(); });
+    // Not stop-then-start: stopping a connection whose connect hangs never finishes, and the hub stayed stopped.
+    if (this.running) conn.hub.restart();
   }
 
   private markAway(conn: Conn) {
