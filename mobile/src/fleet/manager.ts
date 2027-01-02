@@ -82,6 +82,8 @@ export class FleetManager {
   private sessionStores = new Map<string, SessionStore>();
   private listeners = new Set<() => void>();
   private foreground = true;
+  /** Whether the OS says the phone has a network at all: without one, no machine can be reached. */
+  private network = true;
   private cached: FleetSnapshot = { machines: [], tailnet: "unknown", everOnTailnet: false, sections: [], projects: [], pinned: [], listVersion: 0, interrupted: [], loading: false, joined: [], wanting: [] };
   private joined: JoinedNotice[] = [];
   private wantingBy = new Map<string, WantingNotice[]>();
@@ -172,7 +174,7 @@ export class FleetManager {
       conn.projects = saved.projects;
       this.publish();
     });
-    if (this.foreground) this.resume(conn);
+    if (this.running) this.resume(conn);
     return conn;
   }
 
@@ -415,11 +417,35 @@ export class FleetManager {
     return this.foreground;
   }
 
+  /** The sockets run while the app is in front and the phone has a network. */
+  private get running(): boolean {
+    return this.foreground && this.network;
+  }
+
+  /**
+   * The OS says the phone has a network (or hasn't). Gone: every machine is unreachable at once, so sends on their way
+   * are called off and new ones wait, and the sockets stop trying until it's back. Back: they connect again at once,
+   * without waiting out their retry pauses.
+   */
+  setNetwork(online: boolean) {
+    if (online === this.network) return;
+    this.network = online;
+    for (const conn of this.conns.values()) {
+      if (this.running) {
+        this.resume(conn);
+        void this.refetch(conn);
+      } else {
+        this.pause(conn);
+      }
+    }
+    this.publish();
+  }
+
   /** The app moved to the background (stop the sockets) or came back (start them, read the lists again). */
   setForeground(foreground: boolean) {
     this.foreground = foreground;
     for (const conn of this.conns.values()) {
-      if (foreground) {
+      if (this.running) {
         this.resume(conn);
         void this.refetch(conn);
       } else {
@@ -438,12 +464,32 @@ export class FleetManager {
 
   /** Whether the machine's connection is up: what the phone sends waits until it is. */
   isConnected(machineId: string): boolean {
-    return this.conns.get(machineId)?.hub.state === "connected";
+    return this.network && this.conns.get(machineId)?.hub.state === "connected";
   }
 
-  /** A signal for one send to the machine, aborted when its connection goes (see reach-core). */
+  /**
+   * A signal for one send to the machine, aborted when it can't be reached (see reach-core): no network, its
+   * connection gone, or, hearing nothing from it while the send waits, a probe that gets no answer.
+   */
   whileConnected(machineId: string): { signal: AbortSignal; done: () => void } {
-    return whileConnected(() => this.isConnected(machineId), this.subscribe);
+    const conn = this.conns.get(machineId);
+    return whileConnected({
+      connected: () => this.isConnected(machineId),
+      subscribe: this.subscribe,
+      probe: conn ? () => conn.api.ping() : undefined,
+      lastHeard: () => conn?.hub.lastHeard ?? 0,
+      onUnreachable: () => this.markUnreachable(machineId),
+    });
+  }
+
+  /**
+   * A probe found the machine gone while its connection still looked up (Wi-Fi up, machine away: the socket takes half
+   * a minute to notice). The connection starts over, so the machine reads as away now, and comes back when it answers.
+   */
+  markUnreachable(machineId: string) {
+    const conn = this.conns.get(machineId);
+    if (!conn || conn.hub.state !== "connected") return;
+    void conn.hub.stop().then(() => { if (this.running && this.conns.get(machineId) === conn) conn.hub.start(); });
   }
 
   /** The machine's projects as last read, or null before they have been. */

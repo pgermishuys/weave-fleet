@@ -14,6 +14,8 @@ const RETRY_MS = [1000, 2000, 5000, 10000];
 
 export class MachineHub {
   state: ConnectionState = "offline";
+  /** When the machine was last heard from over this connection (an event, or the connection coming up), in ms. */
+  lastHeard = 0;
   private connection: HubConnection | null = null;
   private wanted = false;
   private attempt = 0;
@@ -157,6 +159,7 @@ export class MachineHub {
 
   /** Connected (again): resubscribe every topic, then tell the owner to re-read. */
   private async live(connection: HubConnection) {
+    this.lastHeard = Date.now();
     this.set("connected");
     await connection.invoke("SubscribeToSessionsTopicAsync").catch(() => {});
     for (const sessionId of this.sessions.keys()) await this.snapshot(sessionId);
@@ -171,6 +174,7 @@ export class MachineHub {
   }
 
   private dispatch(topic: string, eventId: number | null, data: unknown) {
+    this.lastHeard = Date.now();
     const event = toDomainEvent(eventId, data);
     if (topic === "sessions") {
       for (const listener of this.global) listener(event);

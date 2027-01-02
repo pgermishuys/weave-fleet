@@ -2,6 +2,7 @@
 // stores through. Screens keep no data of their own: what they show is in the manager, a session's store or a machine's.
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { AppState } from "react-native";
+import * as Network from "expo-network";
 import { foregroundChange } from "~/fleet/foreground-core";
 import { FleetManager } from "~/fleet/manager";
 import { machines, storage } from "~/fleet/machines";
@@ -9,6 +10,7 @@ import { offline } from "~/fleet/offline";
 import { makeOutbox } from "~/fleet/outbox";
 import { makeProjectOutbox } from "~/fleet/project-outbox";
 import { makeSessionOutbox } from "~/fleet/session-outbox";
+import { networkOnline } from "~/fleet/reach-core";
 import { Roster } from "~/fleet/your-fleet-core";
 import type { MachineData } from "~/fleet/machine-data";
 import { mergeProjectItems } from "~/fleet/projects-core";
@@ -56,6 +58,14 @@ export function useForegroundConnections() {
     sync(AppState.currentState ?? "");
     const subscription = AppState.addEventListener("change", sync);
     return () => subscription.remove();
+  }, []);
+  // The phone's own network: with none at all (airplane mode, Wi-Fi off and no data) every machine is away at once,
+  // instead of when each socket notices; when it's back they connect again at once.
+  useEffect(() => {
+    let current = true;
+    void Network.getNetworkStateAsync().then((state) => { if (current) manager.setNetwork(networkOnline(state)); }).catch(() => {});
+    const subscription = Network.addNetworkStateListener((state) => manager.setNetwork(networkOnline(state)));
+    return () => { current = false; subscription.remove(); };
   }, []);
 }
 
