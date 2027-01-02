@@ -89,6 +89,14 @@ describe("foldMessages", () => {
     expect(blocks[2]).toMatchObject({ text: "The model is overloaded." });
   });
 
+  it("keeps the pictures a user message carries, so a photo sent alone still shows", () => {
+    const photo = { type: "file", partId: "f1", mime: "image/jpeg", url: "data:image/jpeg;base64,/9j/AA", filename: "photo.jpeg" } as AccumulatedPart;
+    const notes = { type: "file", partId: "f2", mime: "text/plain", url: "data:text/plain;base64,aGk=", filename: "notes.txt" } as AccumulatedPart;
+    const blocks = foldMessages([message("u1", "user", [text("u1t", ""), photo, notes])]);
+    expect(blocks).toHaveLength(1);
+    expect(blocks[0].kind === "user" && blocks[0].images).toEqual([{ url: "data:image/jpeg;base64,/9j/AA", filename: "photo.jpeg" }]);
+  });
+
   it("drops empty text and empty user messages", () => {
     expect(foldMessages([message("u", "user", [text("e", "  ")]), message("a", "assistant", [text("e2", "")])])).toEqual([]);
   });
