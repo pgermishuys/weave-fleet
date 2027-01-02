@@ -1,8 +1,9 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { ActivityIndicator, Image, Pressable, ScrollView, TextInput, View } from "react-native";
 import { useTheme } from "~/theme";
 import { Button } from "./controls";
 import { Icon } from "./icons";
+import { PictureViewer } from "./picture-viewer";
 import { Sheet } from "./sheet";
 import { Text } from "./text";
 
@@ -142,7 +143,7 @@ const BUBBLE_STATUS: Record<BubbleStatus, string> = {
 
 export function UserBubble({ text, sentBy, status, reason, onPress, testID, files, pictures }: {
   text: string; sentBy?: string;
-  /** The pictures sent with it, drawn over the words as the desktop draws them. `uri` may be a `data:` URL. */
+  /** The pictures sent with it, drawn over the words as the desktop draws them; a tap opens one full screen. `uri` may be a `data:` URL. */
   pictures?: { uri: string; name: string }[];
   /** The files the message's note names (see attached-files), as chips under it. */
   files?: { label: string; name: string; detail: string }[];
@@ -153,6 +154,7 @@ export function UserBubble({ text, sentBy, status, reason, onPress, testID, file
   onPress?: () => void; testID?: string;
 }) {
   const { color, radius } = useTheme();
+  const [viewing, setViewing] = useState<number | null>(null);
   const failed = status === "failed";
   const bubble = (
     <View style={{
@@ -168,13 +170,16 @@ export function UserBubble({ text, sentBy, status, reason, onPress, testID, file
       {pictures?.length ? (
         <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end", gap: 6 }}>
           {pictures.map((picture, index) => (
-            <Image
-              key={index} testID={`sent-picture-${index}`} source={{ uri: picture.uri }} resizeMode="cover" accessibilityLabel={picture.name}
-              style={{ width: pictures.length === 1 ? 180 : 96, height: pictures.length === 1 ? 180 : 96, borderRadius: radius.button, borderWidth: 1, borderColor: color.border, backgroundColor: color.tint5 }}
-            />
+            <Pressable key={index} testID={`sent-picture-${index}`} onPress={() => setViewing(index)} accessibilityRole="imagebutton" accessibilityLabel={`Open ${picture.name}`}>
+              <Image
+                source={{ uri: picture.uri }} resizeMode="cover"
+                style={{ width: pictures.length === 1 ? 180 : 96, height: pictures.length === 1 ? 180 : 96, borderRadius: radius.button, borderWidth: 1, borderColor: color.border, backgroundColor: color.tint5 }}
+              />
+            </Pressable>
           ))}
         </View>
       ) : null}
+      <PictureViewer picture={viewing === null ? null : pictures?.[viewing] ?? null} onClose={() => setViewing(null)} />
       {onPress ? (
         <Pressable onPress={onPress} accessibilityRole="button" accessibilityHint={failed ? "Try again, edit or remove it" : "Edit or remove it"}>{bubble}</Pressable>
       ) : text ? bubble : null}
