@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { ConnectionState, MachineHub } from "./hub";
 import { FleetManager } from "./manager";
 import { MachinesStore, type KeyValueStorage } from "./machines-core";
+import { Outbox } from "./outbox-core";
 
 /** A hub that connects at once when started, and counts its starts and stops. */
 class CountingHub {
@@ -11,19 +12,39 @@ class CountingHub {
   stops = 0;
   /** Off, a start only gets as far as "connecting" (the network silently gone): `to` moves it on. */
   static connectOnStart = true;
-  constructor(_route: unknown, private onState: (s: ConnectionState) => void) {}
+  reconnects = 0;
+  constructor(_route: unknown, private onState: (s: ConnectionState) => void, private onLive: () => void = () => {}) {}
+  /** As the real hub: stopped, it's no longer wanted, and only start (or restart) wants it again. */
+  wanted = false;
   start() {
     this.starts++;
+    this.wanted = true;
+    this.to(CountingHub.connectOnStart ? "connected" : "connecting");
+  }
+  reconnectNow() {
+    if (!this.wanted || this.state === "connected") return;
+    this.reconnects++;
     this.to(CountingHub.connectOnStart ? "connected" : "connecting");
   }
   to(state: ConnectionState) {
     this.state = state;
     this.onState(state);
+    if (state === "connected") this.onLive();
   }
-  async stop() {
+  /** Off, a stop never finishes (SignalR stopping a connect that hangs). */
+  static stopFinishes = true;
+  restarts = 0;
+  stop(): Promise<void> {
     this.stops++;
+    this.wanted = false;
     this.state = "offline";
     this.onState("offline");
+    return CountingHub.stopFinishes ? Promise.resolve() : new Promise(() => {});
+  }
+  restart() {
+    this.restarts++;
+    this.wanted = true;
+    this.to(CountingHub.connectOnStart ? "connected" : "connecting");
   }
   markSignedOut() {}
   subscribeSessions() {
@@ -36,13 +57,14 @@ function memory(): KeyValueStorage {
   return { get: async (k) => data.get(k) ?? null, set: async (k, v) => void data.set(k, v), remove: async (k) => void data.delete(k) };
 }
 
-async function setup() {
+async function setup(baseUrl = "http://127.0.0.1:1") {
   CountingHub.connectOnStart = true;
+  CountingHub.stopFinishes = true;
   const hubs: CountingHub[] = [];
   const store = new MachinesStore(memory());
-  await store.add({ machineId: "desk", machineName: "GEORGE-DESKTOP", baseUrl: "http://127.0.0.1:1", token: "k", deviceId: "d", pairedAt: 1 });
-  const manager = new FleetManager(store, undefined, ((route: unknown, onState: (s: ConnectionState) => void) => {
-    const hub = new CountingHub(route, onState);
+  await store.add({ machineId: "desk", machineName: "GEORGE-DESKTOP", baseUrl, token: "k", deviceId: "d", pairedAt: 1 });
+  const manager = new FleetManager(store, undefined, ((route: unknown, onState: (s: ConnectionState) => void, onLive: () => void) => {
+    const hub = new CountingHub(route, onState, onLive);
     hubs.push(hub);
     return hub as unknown as MachineHub;
   }) as never);
@@ -82,10 +104,10 @@ describe("the phone's own network", () => {
 
   test("a probe that found the machine gone starts its connection over, so it reads as away now", async () => {
     const { manager, hub } = await setup();
+    CountingHub.connectOnStart = false;
     manager.markUnreachable("desk");
     expect(manager.isConnected("desk")).toBe(false);
-    await new Promise((r) => setTimeout(r, 0));
-    expect(hub.starts).toBe(2);
+    expect(hub.restarts).toBe(1);
   });
 });
 
@@ -151,5 +173,91 @@ describe("a network change the OS still calls connected", () => {
     const { manager } = await setup();
     manager.networkChanged({ type: "NONE", isConnected: false, isInternetReachable: false });
     expect(manager.isConnected("desk")).toBe(false);
+  });
+});
+
+/** The machine's probe (GET /api/version) through a stand-in fetch: answered while `up`, no answer otherwise. */
+function machineAt() {
+  const machine = { up: true };
+  const real = globalThis.fetch;
+  globalThis.fetch = (async (url: string) => {
+    if (!machine.up) throw new TypeError("Network request failed");
+    return new Response(JSON.stringify(String(url).endsWith("/api/version") ? { version: "1" } : []), { status: 200 });
+  }) as unknown as typeof fetch;
+  return { machine, url: "http://desk.test", close: () => void (globalThis.fetch = real) };
+}
+
+describe("the way back", () => {
+  test("network returns: the machine is reconnected at once, not after its retry pause, and the queue goes", async () => {
+    const { manager, hub } = await setup();
+    const sent: string[] = [];
+    const outbox = new Outbox({
+      newId: () => "m1", load: async () => [], save: () => {},
+      reachable: (id) => manager.isConnected(id),
+      send: async (m) => { sent.push(m.text); return { kind: "sent" }; },
+    });
+    manager.onMachineLive((id) => outbox.nudge(id));
+    await outbox.ready();
+    // Offline a while: the connection lost and waiting out a long retry pause, the message queued.
+    CountingHub.connectOnStart = false;
+    hub.to("reconnecting");
+    outbox.add("desk", "s1", "Hello");
+    expect(sent).toEqual([]);
+
+    CountingHub.connectOnStart = true;
+    manager.networkChanged({ type: "WIFI", isConnected: true, isInternetReachable: true });
+    expect(hub.reconnects).toBe(1);
+    expect(manager.isConnected("desk")).toBe(true);
+    await settle(20);
+    expect(sent).toEqual(["Hello"]);
+  });
+
+  test("with no word from the OS (a VPN up throughout), a machine away is probed every few seconds and reconnected once it answers", async () => {
+    const m = machineAt();
+    try {
+      const { manager, hub } = await setup(m.url);
+      Object.assign(manager, { awayProbeMs: 100 });
+      m.machine.up = false;
+      CountingHub.connectOnStart = false;
+      manager.markUnreachable("desk");
+      await settle(50);
+      expect(stateOf(manager)).toBe("offline");
+      const reconnects = hub.reconnects;
+
+      m.machine.up = true;
+      CountingHub.connectOnStart = true;
+      // Every awayProbeMs (PROBE_EVERY_MS, 5 s, in the app).
+      const end = Date.now() + 1_000;
+      while (!manager.isConnected("desk") && Date.now() < end) await settle(50);
+      expect(manager.isConnected("desk")).toBe(true);
+      expect(hub.reconnects).toBe(reconnects + 1);
+    } finally {
+      m.close();
+    }
+  });
+
+  // George had to restart the app: the probe found the machine gone, stopping its hanging connect never finished, and
+  // the hub was never started again.
+  test("the machine found gone while the old connection won't stop: it comes back when the network does, no restart", async () => {
+    const m = machineAt();
+    try {
+      const { manager, hub } = await setup(m.url);
+      Object.assign(manager, { awayProbeMs: 100 });
+      m.machine.up = false;
+      CountingHub.connectOnStart = false;
+      CountingHub.stopFinishes = false;
+      manager.markUnreachable("desk");
+      await settle(50);
+      expect(manager.isConnected("desk")).toBe(false);
+
+      // Airplane mode off: no word from the OS (a VPN up throughout), but the machine answers again.
+      m.machine.up = true;
+      CountingHub.connectOnStart = true;
+      const end = Date.now() + 1_000;
+      while (!manager.isConnected("desk") && Date.now() < end) await settle(50);
+      expect(manager.isConnected("desk")).toBe(true);
+    } finally {
+      m.close();
+    }
   });
 });
