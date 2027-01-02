@@ -161,7 +161,9 @@ export type AppMessage =
   | { type: "focus" }
   | { type: "font"; size: number }
   | { type: "theme"; theme: ITheme }
-  | { type: "select"; on: boolean };
+  | { type: "select"; on: boolean }
+  // Text from the clipboard, as a paste (bracketed when the program asked for that); `enter` presses Return after it.
+  | { type: "paste"; text: string; enter?: boolean };
 
 /**
  * The terminal's text for selecting: each line of the buffer, a line xterm wrapped joined back to the one before it (so
@@ -413,6 +415,7 @@ const PAGE_SCRIPT = String.raw`(function () {
     else if (m.type === "font") { term.options.fontSize = m.size; size(); }
     else if (m.type === "key") post({ type: "input", data: KEYS[m.key] || arrow(m.key) });
     else if (m.type === "select") select(!!m.on);
+    else if (m.type === "paste") { term.paste(m.text); if (m.enter) post({ type: "input", data: "\r" }); }
   }
   document.addEventListener("message", onMessage);
   window.addEventListener("message", onMessage);

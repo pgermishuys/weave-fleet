@@ -5,14 +5,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type Ref } from "react";
 import { Alert, AppState, Linking, View, type StyleProp, type ViewStyle } from "react-native";
 import { WebView, type WebViewMessageEvent } from "react-native-webview";
+import * as Clipboard from "expo-clipboard";
 import { manager, useResource, useSession } from "~/fleet/hooks";
 import { errorText } from "~/fleet/resource";
 import {
   joinChunks, linkToOpen, pageNavigation, phoneTerminalTheme, readControl, readPageMessage, shouldReconnect, terminalPage, terminalSocketUrl, toBase64, utf8,
   withControl, type AppMessage, type TerminalKey,
 } from "~/fleet/terminal-core";
+import { callbackAddress, SignInWatch, type SignInWait } from "~/fleet/terminal-sign-in";
 import { xtermSources } from "~/fleet/xterm-source";
-import { Button, EmptyState, Text, TerminalKeys, TerminalTabs } from "~/kit";
+import { Button, EmptyState, Text, TerminalKeys, TerminalSignIn, TerminalTabs } from "~/kit";
 import { useTheme } from "~/theme";
 
 // react-native-webview's props type comes out as never with this React Native's types (see the page screen).
@@ -116,6 +118,10 @@ function TerminalPane({ machineId, sessionId, terminalId, onEnded }: { machineId
   const [font, setFont] = useState(DEFAULT_FONT);
   // Selecting text to copy: the page shows the terminal's text as plain text the phone can select (see terminal-core).
   const [selecting, setSelecting] = useState(false);
+  // A program waiting for a sign-in's address (see terminal-sign-in.ts), and the offer to paste it.
+  const watch = useRef(new SignInWatch());
+  const [signIn, setSignIn] = useState<SignInWait | null>(null);
+  const [signInError, setSignInError] = useState<string | null>(null);
 
   const theme = useMemo(() => phoneTerminalTheme(color), [color]);
   // The page is made once per shell; later theme and size changes go in as messages, so the scrollback stays.
@@ -139,6 +145,7 @@ function TerminalPane({ machineId, sessionId, terminalId, onEnded }: { machineId
     chunks.current = [];
     // The scrollback comes again on every attach, so the page starts clean.
     toPage({ type: "reset" });
+    watch.current.reset();
     const RNWebSocket = WebSocket as unknown as new (url: string, protocols: undefined, options: { headers: Record<string, string> }) => WebSocket;
     const ws = new RNWebSocket(terminalSocketUrl(route.baseUrl, sessionId, terminalId, size.current), undefined, { headers: { Authorization: `Bearer ${route.token}` } });
     ws.binaryType = "arraybuffer";
@@ -151,7 +158,10 @@ function TerminalPane({ machineId, sessionId, terminalId, onEnded }: { machineId
         else if (control?.type === "exit") { exited.current = true; setLink("ended"); }
         return;
       }
-      chunks.current.push(new Uint8Array(event.data as ArrayBuffer));
+      const chunk = new Uint8Array(event.data as ArrayBuffer);
+      chunks.current.push(chunk);
+      const waiting = watch.current.push(chunk);
+      if (waiting) { setSignIn(waiting); setSignInError(null); }
       flushTimer.current ??= setTimeout(flush, 16);
     };
     ws.onclose = (event: CloseEvent) => {
@@ -212,6 +222,41 @@ function TerminalPane({ machineId, sessionId, terminalId, onEnded }: { machineId
     socket.current?.close(1000);
   }, []);
 
+  async function readClipboard(): Promise<string> {
+    try {
+      return await Clipboard.getStringAsync();
+    } catch {
+      return "";
+    }
+  }
+
+  async function paste() {
+    const text = await readClipboard();
+    if (text) toPage({ type: "paste", text });
+    toPage({ type: "focus" });
+  }
+
+  // Only the sign-in's own address goes in, with Return, so a stray clipboard never runs in the shell.
+  async function finishSignIn() {
+    if (!signIn) return;
+    const address = callbackAddress(await readClipboard(), signIn);
+    if (!address) {
+      const start = signIn.port ? `http://localhost:${signIn.port}/` : "http://localhost:";
+      setSignInError(`The clipboard doesn't hold the sign-in's address. Copy the whole address from the browser: it starts ${start}`);
+      return;
+    }
+    toPage({ type: "paste", text: address, enter: true });
+    watch.current.done(signIn);
+    setSignIn(null);
+    setSignInError(null);
+  }
+
+  function dismissSignIn() {
+    if (signIn) watch.current.done(signIn);
+    setSignIn(null);
+    setSignInError(null);
+  }
+
   const changeFont = (step: number) => {
     const next = Math.max(0, Math.min(FONT_SIZES.length - 1, font + step));
     setFont(next);
@@ -228,6 +273,7 @@ function TerminalPane({ machineId, sessionId, terminalId, onEnded }: { machineId
           hideKeyboardAccessoryView style={{ flex: 1, backgroundColor: color.panel }}
         />
       </View>
+      {signIn && link !== "ended" && !selecting ? <TerminalSignIn onPaste={() => void finishSignIn()} onDismiss={dismissSignIn} error={signInError} /> : null}
       {selecting ? (
         <View testID="terminal-selecting" style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, paddingVertical: 6, borderTopWidth: 1, borderTopColor: color.border }}>
           <Text tone="muted" size={13} style={{ flex: 1 }}>Hold a word to select it, drag the handles, then Copy.</Text>
@@ -244,6 +290,7 @@ function TerminalPane({ machineId, sessionId, terminalId, onEnded }: { machineId
           onCtrl={() => { ctrlRef.current = !ctrlRef.current; setCtrl(ctrlRef.current); toPage({ type: "focus" }); }}
           onKey={(key: TerminalKey) => toPage({ type: "key", key })}
           onSelect={() => toPage({ type: "select", on: true })}
+          onPaste={() => void paste()}
           onSmaller={() => changeFont(-1)}
           onLarger={() => changeFont(1)}
         />
