@@ -286,29 +286,8 @@ appId: io.tryweave.fleet
     visible: "Kit"
     timeout: 30000
 - takeScreenshot: 14-kit
-- scroll
-- scroll
-- takeScreenshot: 15-kit-middle
-- scroll
-- scroll
-- takeScreenshot: 16-kit-lower
-- scroll
-- takeScreenshot: 16a-kit-no-fleet
-- scroll
-- scroll
-- scroll
-- takeScreenshot: 17-kit-end
-
-# A picture sent in a message opens full screen at a tap; a tap closes it, and so does Back on Android.
-# The Kit's sections come and go, so find the picture bubble wherever it is: stop once part of it shows, and centre it.
-- scrollUntilVisible:
-    element:
-      id: "kit-pictures"
-    direction: UP
-    speed: 30
-    visibilityPercentage: 30
-    centerElement: true
-    timeout: 60000
+# A picture sent in a message opens full screen at a tap; a tap closes it, and so does Back on Android. The Kit shows
+# the picture bubbles first, so this needs no scrolling however the sections below it change.
 - tapOn:
     id: "sent-picture-0"
     childOf:
@@ -317,7 +296,7 @@ appId: io.tryweave.fleet
     visible:
       id: "picture-viewer"
     timeout: 10000
-- takeScreenshot: 18-kit-picture
+- takeScreenshot: 14a-kit-picture
 - tapOn:
     id: "picture-viewer"
 - extendedWaitUntil:
@@ -344,3 +323,15 @@ appId: io.tryweave.fleet
       # Back closed the picture, not the Kit.
       - assertVisible:
           id: "kit-pictures"
+- scroll
+- scroll
+- takeScreenshot: 15-kit-middle
+- scroll
+- scroll
+- takeScreenshot: 16-kit-lower
+- scroll
+- takeScreenshot: 16a-kit-no-fleet
+- scroll
+- scroll
+- scroll
+- takeScreenshot: 17-kit-end
