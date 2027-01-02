@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
-  joinChunks, phoneTerminalTheme, readControl, readPageMessage, shouldReconnect, terminalPage, terminalSocketUrl, toBase64, utf8, withControl,
+  BUFFER_TEXT_SCRIPT, joinChunks, phoneTerminalTheme, readControl, readPageMessage, shouldReconnect, terminalPage, terminalSocketUrl, toBase64, utf8, withControl,
 } from "./terminal-core";
 
 describe("terminalSocketUrl", () => {
@@ -52,6 +52,8 @@ test("readPageMessage keeps only the page's messages", () => {
   expect(readPageMessage('{"type":"ready","cols":50,"rows":20}')).toEqual({ type: "ready", cols: 50, rows: 20 });
   expect(readPageMessage('{"type":"input","data":"x"}')).toEqual({ type: "input", data: "x" });
   expect(readPageMessage('{"type":"input"}')).toBeNull();
+  expect(readPageMessage('{"type":"selecting","on":true}')).toEqual({ type: "selecting", on: true });
+  expect(readPageMessage('{"type":"selecting"}')).toBeNull();
   expect(readPageMessage("{")).toBeNull();
 });
 
@@ -63,4 +65,47 @@ test("the page inlines the scripts safely and uses the theme", () => {
   expect(page).not.toContain('"</script>"');
   expect(page).toContain("<\\/script>");
   expect(page).toContain('"fontSize":12');
+});
+
+describe("bufferText (the page's text for selecting)", () => {
+  // The page's own function, run against a buffer shaped like xterm's: each row padded to the terminal's width.
+  const bufferText = new Function(`${BUFFER_TEXT_SCRIPT}; return bufferText;`)() as (buffer: unknown) => { text: string; top: number };
+  function buffer(rows: (string | [string, "wrapped"])[], viewportY = 0, cols = 10) {
+    const lines = rows.map((row) => {
+      const [text, wrapped] = typeof row === "string" ? [row, false] : [row[0], true];
+      const cells = text.padEnd(cols);
+      return { isWrapped: wrapped, translateToString: (trimRight?: boolean) => (trimRight ? cells.replace(/\s+$/, "") : cells) };
+    });
+    return { length: lines.length, viewportY, getLine: (i: number) => lines[i] };
+  }
+
+  test("one line per row, the padding trimmed, blank rows at the end dropped", () => {
+    expect(bufferText(buffer(["$ ls", "a  b", "$", "", ""]))).toEqual({ text: "$ ls\na  b\n$", top: 0 });
+  });
+
+  test("a row xterm wrapped joins the one before it, keeping the spaces at the wrap", () => {
+    expect(bufferText(buffer(["$ echo one", [" two", "wrapped"], "one two"])).text).toBe("$ echo one two\none two");
+    expect(bufferText(buffer(["$ echo abc", ["defghij   ", "wrapped"], ["x", "wrapped"]])).text).toBe("$ echo abcdefghij   x");
+  });
+
+  test("top counts the text's lines above the view, a wrapped row counted once", () => {
+    expect(bufferText(buffer(["1", "2", ["2b", "wrapped"], "3", "4", "5"], 3)).top).toBe(2);
+    expect(bufferText(buffer(["1", "2", ["2b", "wrapped"], "3"], 2)).top).toBe(1);
+  });
+
+  test("an empty terminal gives no text", () => {
+    expect(bufferText(buffer(["", ""]))).toEqual({ text: "", top: 0 });
+  });
+});
+
+test("the page carries the selectable text block and the script that fills it", () => {
+  const theme = phoneTerminalTheme({ panel: "#141418", text: "#e8e8ec", accent: "#6365f1", accentDim: "rgba(99,102,241,0.15)", error: "#ef4444", running: "#22c55e", waiting: "#f59e0b", complete: "#3b82f6", queued: "#8b5cf6" });
+  const page = terminalPage({ xterm: "", fitAddon: "", css: "", theme, background: "#141418", fontSize: 12 });
+  expect(page).toContain('<pre id="sel"></pre>');
+  expect(page).toMatch(/#sel\{[^}]*user-select:text/);
+  expect(page).toContain("function bufferText(buffer)");
+  expect(page).toContain('m.type === "select"');
+  // The script parses: a slip in the string's escapes would leave the page without a terminal.
+  const script = page.split("<script>").pop()!.split("</script>")[0];
+  expect(() => new Function(script)).not.toThrow();
 });

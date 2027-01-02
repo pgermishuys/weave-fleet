@@ -280,7 +280,7 @@ function Gallery({ override, setOverride }: { override: Scheme | null; setOverri
         <Section label="Terminal">
           <View style={{ marginHorizontal: -16 }}>
             <TerminalTabs tabs={[{ id: "t1", title: "bash" }, { id: "t2", title: "bun run dev" }]} value={terminal} onChange={setTerminal} onNew={noop} onClose={noop} />
-            <TerminalKeys ctrl={ctrl} onCtrl={() => setCtrl((on) => !on)} onKey={noop} onSmaller={noop} onLarger={noop} />
+            <TerminalKeys ctrl={ctrl} onCtrl={() => setCtrl((on) => !on)} onKey={noop} onSelect={noop} onSmaller={noop} onLarger={noop} />
           </View>
         </Section>
 

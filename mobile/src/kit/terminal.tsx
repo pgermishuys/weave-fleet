@@ -26,9 +26,9 @@ function Key({ label, onPress, on, testID, accessibilityLabel, wide }: {
   );
 }
 
-/** Esc, Tab, Ctrl (held for the next key typed), the arrows, and A− A+ for the text size. */
-export function TerminalKeys({ ctrl, onCtrl, onKey, onSmaller, onLarger }: {
-  ctrl: boolean; onCtrl: () => void; onKey: (key: TerminalKey) => void; onSmaller: () => void; onLarger: () => void;
+/** Esc, Tab, Ctrl (held for the next key typed), the arrows, Select (to copy the terminal's text), and A− A+ for the text size. */
+export function TerminalKeys({ ctrl, onCtrl, onKey, onSelect, onSmaller, onLarger }: {
+  ctrl: boolean; onCtrl: () => void; onKey: (key: TerminalKey) => void; onSelect: () => void; onSmaller: () => void; onLarger: () => void;
 }) {
   const { color } = useTheme();
   return (
@@ -41,6 +41,7 @@ export function TerminalKeys({ ctrl, onCtrl, onKey, onSmaller, onLarger }: {
       <Key label="Tab" onPress={() => onKey("tab")} testID="key-tab" wide />
       <Key label="Ctrl" onPress={onCtrl} on={ctrl} testID="key-ctrl" wide />
       {KEYS.slice(2).map((key) => <Key key={key} label={KEY_LABEL[key]} onPress={() => onKey(key)} testID={`key-${key}`} accessibilityLabel={key} />)}
+      <Key label="Select" onPress={onSelect} testID="key-select" accessibilityLabel="Select text" wide />
       <Key label="A−" onPress={onSmaller} accessibilityLabel="Smaller text" />
       <Key label="A+" onPress={onLarger} accessibilityLabel="Larger text" />
     </ScrollView>

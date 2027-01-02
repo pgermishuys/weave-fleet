@@ -99,6 +99,8 @@ function TerminalPane({ machineId, sessionId, terminalId, onEnded }: { machineId
   const [ctrl, setCtrl] = useState(false);
   const [link, setLink] = useState<Link>("connecting");
   const [font, setFont] = useState(DEFAULT_FONT);
+  // Selecting text to copy: the page shows the terminal's text as plain text the phone can select (see terminal-core).
+  const [selecting, setSelecting] = useState(false);
 
   const theme = useMemo(() => phoneTerminalTheme(color), [color]);
   // The page is made once per shell; later theme and size changes go in as messages, so the scrollback stays.
@@ -167,6 +169,7 @@ function TerminalPane({ machineId, sessionId, terminalId, onEnded }: { machineId
     const message = readPageMessage(event.nativeEvent.data);
     if (!message) return;
     if (message.type === "input") return send(message.data);
+    if (message.type === "selecting") return setSelecting(message.on);
     size.current = { cols: message.cols, rows: message.rows };
     if (message.type === "ready") {
       if (!socket.current) connect();
@@ -209,7 +212,12 @@ function TerminalPane({ machineId, sessionId, terminalId, onEnded }: { machineId
           hideKeyboardAccessoryView style={{ flex: 1, backgroundColor: color.panel }}
         />
       </View>
-      {link === "ended" ? (
+      {selecting ? (
+        <View testID="terminal-selecting" style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, paddingVertical: 6, borderTopWidth: 1, borderTopColor: color.border }}>
+          <Text tone="muted" size={13} style={{ flex: 1 }}>Hold a word to select it, drag the handles, then Copy.</Text>
+          <Button label="Done" size="sm" testID="terminal-select-done" onPress={() => toPage({ type: "select", on: false })} />
+        </View>
+      ) : link === "ended" ? (
         <View style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: 10, borderTopWidth: 1, borderTopColor: color.border }}>
           <Text tone="muted" size={13} style={{ flex: 1 }}>The shell ended.</Text>
           <Button label="Done" size="sm" onPress={onEnded} />
@@ -219,6 +227,7 @@ function TerminalPane({ machineId, sessionId, terminalId, onEnded }: { machineId
           ctrl={ctrl}
           onCtrl={() => { ctrlRef.current = !ctrlRef.current; setCtrl(ctrlRef.current); toPage({ type: "focus" }); }}
           onKey={(key: TerminalKey) => toPage({ type: "key", key })}
+          onSelect={() => toPage({ type: "select", on: true })}
           onSmaller={() => changeFont(-1)}
           onLarger={() => changeFont(1)}
         />
