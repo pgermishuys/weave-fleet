@@ -4,8 +4,8 @@ import { Image, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   AddressList, NoFleetYet, PairWarningView, ReachNoteView, Button, Card, Chip, Composer, EmptyState, FleetMark, glyphStatusOf, InterruptedCard, InterruptionBanner, LoadingLine, Markdown, ModelChip, Notice, OptionRow, PageCard, PageChoiceBar, PagePickCard,
-  PageReplyBar, PageRow, PermissionCard, Pill, ProjectRow, QuestionCard, RouteLine, SearchField, SectionHeader, TextField, Segments, SessionGroup, SessionRow, SessionTabBar, Sheet, TerminalKeys, TerminalSignIn, TerminalTabs, StatusGlyph, Text,
-  ToolBox, ToolRow, UserBubble, WhereLine, QueuedMessageSheet, SessionActionsSheet, type BubbleStatus, type GlyphStatus,
+  PageReplyBar, PageRow, PermissionCard, Pill, PendingProjectRow, PendingSessionRow, ProjectRow, QuestionCard, RouteLine, SearchField, SectionHeader, TextField, Segments, SessionGroup, SessionRow, SessionTabBar, Sheet, TerminalKeys, TerminalSignIn, TerminalTabs, StatusGlyph, Text,
+  ToolBox, ToolRow, UserBubble, WhereLine, QueuedMessageSheet, PendingSheet, ErrorScreen, SessionActionsSheet, type BubbleStatus, type GlyphStatus,
 } from "~/kit";
 import { moveAddress, type MachineAddress } from "~/fleet/routes-core";
 import { ThemeProvider, useTheme, type Scheme } from "~/theme";
@@ -80,11 +80,12 @@ function Toggle({ value, onChange }: { value: Scheme | null; onChange: (v: Schem
 }
 
 function Gallery({ override, setOverride }: { override: Scheme | null; setOverride: (v: Scheme | null) => void }) {
-  const { color } = useTheme();
+  const { color, radius } = useTheme();
   const [text, setText] = useState("Add a retry budget to the webhooks");
   const [sheet, setSheet] = useState(false);
   const [actions, setActions] = useState<"pinned" | "unpinned" | null>(null);
   const [queued, setQueued] = useState<BubbleStatus | null>(null);
+  const [pendingOpen, setPendingOpen] = useState(false);
   const [segment, setSegment] = useState<"changes" | "pages">("pages");
   const [sessionView, setSessionView] = useState<"chat" | "canvas" | "terminal" | "usage" | "sessions">("chat");
   const [addresses, setAddresses] = useState(ADDRESSES);
@@ -251,6 +252,12 @@ function Gallery({ override, setOverride }: { override: Scheme | null; setOverri
             <ProjectRow name="Ledger export" working={1} age="40m" machine="falcon" onPress={noop} />
             <ProjectRow name="Scratch" age="3d" onPress={noop} />
             <ProjectRow name="Marketing site" onPress={noop} />
+            <PendingProjectRow name="Billing audit" state="waiting" status="Waiting for falcon" onPress={noop} />
+            <PendingProjectRow name="Onboarding emails" state="busy" status="Creating…" onPress={noop} />
+            <PendingProjectRow name="Docs refresh" state="failed" status="Not created: A project with that name exists." onPress={noop} />
+            <PendingSessionRow title="Add paging to the results table" state="waiting" status="Waiting for falcon" detail="demo-app · OpenCode 2" onPress={noop} />
+            <PendingSessionRow title="Check the retry header" state="busy" status="Starting…" onPress={noop} />
+            <PendingSessionRow title="Tidy the README" state="failed" status="Not started: No harness is ready on falcon." onPress={() => setPendingOpen(true)} />
           </View>
         </Section>
 
@@ -350,6 +357,15 @@ function Gallery({ override, setOverride }: { override: Scheme | null; setOverri
         <SessionActionsSheet
           open={!!actions} onClose={() => setActions(null)} title="Add a retry budget to the webhooks" pinned={actions === "pinned"}
           onPin={() => setActions(null)} onRename={() => setActions(null)} onArchive={() => setActions(null)}
+        />
+        <Section label="A screen that couldn't be drawn">
+          <View style={{ height: 420, borderWidth: 1, borderColor: color.border, borderRadius: radius.card, overflow: "hidden" }}>
+            <ErrorScreen error={new Error("Cannot read property 'title' of undefined")} onTryAgain={noop} onHome={noop} />
+          </View>
+        </Section>
+        <PendingSheet
+          open={pendingOpen} onClose={() => setPendingOpen(false)} title="Session not started" name="Tidy the README" failed
+          reason="No harness is ready on falcon." waiting="" onTryAgain={() => setPendingOpen(false)} onRemove={() => setPendingOpen(false)}
         />
         <QueuedMessageSheet
           open={!!queued} onClose={() => setQueued(null)} text="And open a PR." status={queued ?? "failed"}

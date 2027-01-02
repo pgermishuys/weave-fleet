@@ -2,6 +2,7 @@
 // once; the outbox sends each session's messages in order, one at a time, and keeps them on the phone until the machine
 // takes them. Each goes under its own id (the correlation id), every try, so the machine takes it once even when the
 // phone never heard the answer to an earlier try. No React Native in here: outbox.ts gives it the api and the disk.
+import { untilAborted } from "./reach-core";
 
 /** `sent`: the machine took it, and it stays until the conversation shows the message it made (`settle`). */
 export type QueuedState = "waiting" | "sending" | "failed" | "sent";
@@ -32,6 +33,11 @@ export interface OutboxDeps {
   load: () => Promise<QueuedMessage[]>;
   save: (messages: QueuedMessage[]) => void;
   newId: () => string;
+  /**
+   * Whether the machine can be reached now (its connection is up). One that can't isn't tried: its messages wait,
+   * without a spinner, until `nudge` says it's back. Every machine is, when it isn't given.
+   */
+  reachable?: (machineId: string) => boolean;
   schedule?: (run: () => void, ms: number) => () => void;
   now?: () => number;
 }
@@ -56,12 +62,17 @@ export class Outbox {
   private loaded: Promise<void>;
   /** Per session: how many tries in a row found the machine away, and the timer for the next. */
   private away = new Map<string, { tries: number; cancel: () => void }>();
+  /** Per session: the send on its way, by number. One dropped (the machine came back meanwhile) is forgotten here. */
+  private attempts = new Map<string, number>();
+  private lastAttempt = 0;
   private schedule: NonNullable<OutboxDeps["schedule"]>;
   private now: NonNullable<OutboxDeps["now"]>;
+  private reachable: NonNullable<OutboxDeps["reachable"]>;
 
   constructor(private deps: OutboxDeps) {
     this.schedule = deps.schedule ?? later;
     this.now = deps.now ?? Date.now;
+    this.reachable = deps.reachable ?? (() => true);
     this.loaded = deps.load().then(
       (saved) => {
         // One that was on its way when the app closed may or may not have arrived: its id makes sending it again safe.
@@ -128,9 +139,19 @@ export class Outbox {
     this.changed();
   }
 
-  /** The machine is back: its sessions' queues go now. */
+  /**
+   * The machine is back: its sessions' queues go now. A send still on its way began before the connection went, and
+   * its answer may never come: it's dropped, and the message goes again under the same id (the machine takes it once).
+   */
   nudge(machineId: string): void {
-    for (const key of new Set(this.messages.filter((m) => m.machineId === machineId).map(sessionKey))) this.wake(key);
+    for (const key of new Set(this.messages.filter((m) => m.machineId === machineId).map(sessionKey))) {
+      const first = this.messages.find((m) => m.state !== "sent" && sessionKey(m) === key);
+      if (first?.state === "sending" && this.attempts.has(key)) {
+        this.attempts.delete(key);
+        this.set(first.id, { state: "waiting", error: null });
+      }
+      this.wake(key);
+    }
   }
 
   private wake(key: string) {
@@ -139,17 +160,22 @@ export class Outbox {
     this.drain();
   }
 
-  /** Each session sends its first message, when nothing of it is on its way, refused or waiting out a pause. */
+  /**
+   * Each session sends its first message, when nothing of it is on its way, refused or waiting out a pause, and its
+   * machine can be reached.
+   */
   private drain() {
     const firsts = new Map<string, QueuedMessage>();
     for (const m of this.messages) if (m.state !== "sent" && !firsts.has(sessionKey(m))) firsts.set(sessionKey(m), m);
     for (const [key, first] of firsts) {
-      if (first.state !== "waiting" || this.away.has(key)) continue;
+      if (first.state !== "waiting" || this.away.has(key) || !this.reachable(first.machineId)) continue;
       void this.sendFirst(key, first);
     }
   }
 
   private async sendFirst(key: string, message: QueuedMessage) {
+    const attempt = ++this.lastAttempt;
+    this.attempts.set(key, attempt);
     this.set(message.id, { state: "sending", error: null });
     let outcome: SendOutcome;
     try {
@@ -157,6 +183,9 @@ export class Outbox {
     } catch {
       outcome = { kind: "unreachable" };
     }
+    // Dropped meanwhile: the send that took its place finishes it.
+    if (this.attempts.get(key) !== attempt) return;
+    this.attempts.delete(key);
     if (!this.messages.some((m) => m.id === message.id)) return;
     if (outcome.kind === "sent") {
       this.away.delete(key);
@@ -186,7 +215,8 @@ export class Outbox {
   /** The pause is over: try the session's first message again, keeping count of tries. */
   private retrySession(key: string) {
     const first = this.messages.find((m) => m.state !== "sent" && sessionKey(m) === key);
-    if (!first) {
+    if (!first || !this.reachable(first.machineId)) {
+      // Gone, or its machine with it: `nudge` sends it when the machine is back.
       this.away.delete(key);
       return;
     }
@@ -238,4 +268,27 @@ export function deliveryFor(
 ): "steer" | undefined {
   const caps = harnessType ? harnesses?.find((h) => h.type === harnessType)?.capabilities : undefined;
   return caps?.supportsSteering === true && caps.steersByDefault === true ? "steer" : undefined;
+}
+
+/**
+ * One try of a queued message: what outbox.ts does with the machine's api. Everything it waits on (the harness lookup
+ * that decides steering, then the send) gives up as soon as `reach` says the machine can't be reached, even where the
+ * request itself doesn't hear the abort: a lookup with its own timeouts and retries once held a message "sending" for
+ * half a minute after the probe had found the machine gone.
+ */
+export async function sendQueued(deps: {
+  reach: { signal: AbortSignal; done: () => void };
+  delivery: () => Promise<"steer" | undefined>;
+  prompt: (delivery: "steer" | undefined, signal: AbortSignal) => Promise<{ messageId?: string | null } | undefined>;
+}): Promise<SendOutcome> {
+  const { reach } = deps;
+  try {
+    const delivery = await untilAborted(deps.delivery(), reach.signal);
+    const receipt = await untilAborted(deps.prompt(delivery, reach.signal), reach.signal);
+    return { kind: "sent", messageId: receipt?.messageId ?? null };
+  } catch (error) {
+    return reach.signal.aborted ? { kind: "unreachable" } : outcomeOf(error);
+  } finally {
+    reach.done();
+  }
 }

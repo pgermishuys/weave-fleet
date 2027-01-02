@@ -1,13 +1,15 @@
 // New session: the box, and under it the line that says where it runs (machine, folder, worktree). The defaults are
 // filled in already, so typing and sending is all it takes; each part of the line opens a sheet. Opened from a project
 // (`machine`, `project`, `projectName`), it starts on that project's machine, in the folder its newest session used, and
-// the session lands in that project.
+// the session lands in that project. Send keeps the session on the phone at once (session-outbox) and the machine starts
+// it when it can be reached: offline, it waits in its project, on the harness picked or the machine's default. With the
+// machine connected, Send opens the session once it has started.
 import { router, useLocalSearchParams } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { buildCreateSessionRequest, type NewSessionWorkspace } from "@fleet/lib/new-session-request";
-import { manager, useFleet, useMachineData, useResource } from "~/fleet/hooks";
+import type { NewSessionWorkspace } from "@fleet/lib/new-session-request";
+import { manager, projectOutbox, sessionOutbox, useFleet, useMachineData, useResource } from "~/fleet/hooks";
 import { newSessionRecents } from "~/fleet/new-session";
 import { inProject, NO_PROJECT } from "~/fleet/projects-core";
 import { blockerOf, canStart as canStartOf, chooseFolder, chooseHarness, chooseMachine, folderFor, folderLabel, noHarnessReason, readyHarnesses, recentFolders, type RepositoriesState } from "~/fleet/new-session-core";
@@ -16,6 +18,9 @@ import { FolderSheet, MachineSheet, ModelSheet, WorktreeSheet, type ModelPick } 
 import { useTheme } from "~/theme";
 
 type SheetName = "machine" | "folder" | "worktree" | "model" | null;
+
+/** How long Send waits for a connected machine to start the session before it shows in its project as waiting. */
+const OPEN_WITHIN_MS = 15_000;
 const leave = () => (router.canGoBack() ? router.back() : router.replace("/"));
 
 export default function NewSession() {
@@ -34,6 +39,8 @@ export default function NewSession() {
   const [sheet, setSheet] = useState<SheetName>(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const stopWaiting = useRef<() => void>(() => {});
+  useEffect(() => () => stopWaiting.current(), []);
 
   useEffect(() => { void newSessionRecents.load(machines.map((m) => m.machineId)).finally(() => setRecentsReady(true)); }, [machines.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -42,14 +49,17 @@ export default function NewSession() {
   const machineId = machine?.machineId;
   const api = machineId ? manager.apiFor(machineId) : undefined;
   const connected = machine?.state === "connected";
+  // Away but still paired: Send keeps it on the phone, and it starts when the machine is back.
+  const away = !!machine && !connected && machine.state !== "signed-out";
 
   // What the machine has: its repositories and harnesses, kept by the machine's store (read again when it reconnects).
   const data = useMachineData(machineId);
   const repos = useResource(connected ? data?.repositories : undefined);
   const harnessRead = useResource(connected ? data?.harnesses : undefined);
-  const repositories = repos.value ?? [];
+  // Away, what the app read from the machine earlier still shows; the machine's own decides when it starts.
+  const repositories = repos.value ?? (away ? data?.repositories.state.value : undefined) ?? [];
   const reposState: RepositoriesState = repos.value ? "loaded" : repos.error ? "failed" : "pending";
-  const harnesses = harnessRead.value ?? null;
+  const harnesses = harnessRead.value ?? (away ? data?.harnesses.state.value : undefined) ?? null;
   const readRepositories = () => void data?.repositories.load();
 
   const sessions = useMemo(() => sections.flatMap((section) => section.data).filter((entry) => entry.machineId === machineId).map((entry) => entry.item), [sections, machineId]);
@@ -67,31 +77,56 @@ export default function NewSession() {
   const ready = harnesses ? readyHarnesses(harnesses) : [];
   const harness = harnesses ? (ready.find((h) => h.type === harnessPick) ?? chooseHarness(harnesses)) : undefined;
 
-  const blocker = machine ? blockerOf({ machineName: machine.machineName, state: machine.state, otherMachines: machines.length > 1, harnessesLoaded: harnesses !== null, harnessReady: !!harness, harnessReason: harnesses ? noHarnessReason(harnesses) : null, hasFolder: folder !== null, folderSession, repositories: reposState }) : null;
-  const canStart = !!machine && canStartOf({ blocked: !!blocker, hasHarness: !!harness, hasFolder: folder !== null, folderSession, repositories: reposState });
+  const blocker = machine && !away ? blockerOf({ machineName: machine.machineName, state: machine.state, otherMachines: machines.length > 1, harnessesLoaded: harnesses !== null, harnessReady: !!harness, harnessReason: harnesses ? noHarnessReason(harnesses) : null, hasFolder: folder !== null, folderSession, repositories: reposState }) : null;
+  const canStart = away ? folder !== null : !!machine && canStartOf({ blocked: !!blocker, hasHarness: !!harness, hasFolder: folder !== null, folderSession, repositories: reposState });
+  // Which harness it will start on, as far as the phone can tell while the machine is away.
+  const awayNotice = away && machine ? {
+    tone: "warning" as const, lead: `${machine.machineName} is offline.`,
+    rest: `Send keeps it on this phone, and it starts when ${machine.machineName} is back, on ${harness ? harness.displayName : "the machine's default harness"}${folder?.kind === "repository" ? (workspace.kind === "new" ? ", in a new worktree" : "") : ""}.`,
+  } : null;
 
   const pickMachine = (id: string) => { setMachinePick(id); setFolderPick(undefined); setHarnessPick(undefined); setModel(null); setWorkspace({ kind: "new" }); setSheet(null); };
   const pickFolder = (next: ReturnType<typeof folderFor> | { kind: "none" }) => { setFolderPick(next.kind === "none" ? null : next.path); setWorkspace({ kind: "new" }); setModel(null); setSheet(null); };
 
-  const send = async () => {
-    if (!api || !machineId || !harness || !folder || sending) return;
-    const built = buildCreateSessionRequest({
-      folder, workspace, message: text, harnessType: harness.type, ...(model ? { model: model.ref } : {}),
-      ...(project && project !== NO_PROJECT ? { projectId: project } : {}),
+  const send = () => {
+    if (!machine || !machineId || !folder || sending || !canStart || !text.trim()) return;
+    const pendingProject = project && projectOutbox.get(project) ? project : null;
+    const queued = sessionOutbox.add({
+      machineId, projectId: project && project !== NO_PROJECT && !pendingProject ? project : null, pendingProjectId: pendingProject,
+      folder: folder.kind === "none" ? null : folder.path, workspace, harnessType: harness?.type ?? null,
+      model: model?.ref ?? null, text, known: manager.itemsOf(machineId).map((item) => item.session.id),
     });
-    if (!built.ok) return setError(built.error);
+    newSessionRecents.draft = "";
+    void newSessionRecents.remember(machineId, folderPath || undefined, harness?.type ?? "", model?.ref ?? null).catch(() => {});
+    // Leaving: nothing on this screen changes on the way out. Clearing the box in the same moment as going back made
+    // Android's renderer (Fabric) move the send button's icon while the screen was being taken down ("addViewAt: View
+    // already has a parent"), which ends the app's JS and leaves a blank screen (2 Jan 2027, offline New session).
+    if (!connected || pendingProject) return leave();
+    setText("");
+    // Connected: it usually starts within seconds, and opens. Otherwise (refused, or slow, or the machine gone) it
+    // shows in its project as waiting, or why it didn't start.
     setSending(true);
     setError(null);
-    try {
-      const created = await api.createSession(built);
-      newSessionRecents.draft = "";
-      await newSessionRecents.remember(machineId, folderPath || undefined, harness.type, model?.ref ?? null).catch(() => {});
-      manager.refresh().catch(() => {});
-      router.replace(`/s/${machineId}/${created.session.id}`);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Fleet didn't start it.");
-      setSending(false);
-    }
+    const done = (open?: string) => {
+      stopWaiting.current();
+      if (open) router.replace(`/s/${machineId}/${open}`);
+      else leave();
+    };
+    const offCreated = sessionOutbox.onCreated((session, sessionId) => session.id === queued.id && done(sessionId));
+    const offChange = sessionOutbox.subscribe(() => {
+      const now = sessionOutbox.get(queued.id);
+      // Refused while you're here: it comes back to this screen to change, rather than wait in the project.
+      if (now?.state === "failed") {
+        stopWaiting.current();
+        sessionOutbox.remove(queued.id);
+        setText(now.text);
+        newSessionRecents.draft = now.text;
+        setError(now.error);
+        setSending(false);
+      } else if (now?.state === "waiting" && now.tried) done();
+    });
+    const timer = setTimeout(() => done(), OPEN_WITHIN_MS);
+    stopWaiting.current = () => { offCreated(); offChange(); clearTimeout(timer); stopWaiting.current = () => {}; };
   };
 
   const workspaceLabel = workspace.kind === "new" ? "New worktree" : workspace.kind === "current" ? "This checkout" : (workspace.path.split(/[\\/]/).filter(Boolean).pop() ?? "Worktree");
@@ -101,7 +136,7 @@ export default function NewSession() {
     ...(isRepository ? [{ key: "worktree", label: workspaceLabel }] : []),
   ];
   const chipLabel = !harnesses ? "Harness" : harness ? `${harness.displayName} · ${model?.name ?? "Default"}` : "No harness";
-  const notice = error ? { tone: "error" as const, lead: "Couldn't start it.", rest: error } : blocker;
+  const notice = error ? { tone: "error" as const, lead: "Couldn't start it.", rest: error } : (blocker ?? awayNotice);
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={{ flex: 1, backgroundColor: color.panel, paddingTop: insets.top + 4, paddingBottom: insets.bottom }}>
@@ -122,7 +157,7 @@ export default function NewSession() {
         <View style={{ paddingHorizontal: 10, paddingBottom: 4, gap: 8 }}>
           {notice ? <Notice testID="new-notice" tone={notice.tone} lead={notice.lead} rest={notice.rest} /> : null}
           <Composer
-            value={text} onChangeText={(next) => { setText(next); newSessionRecents.draft = next; }} onSend={() => void send()} sending={sending}
+            value={text} onChangeText={(next) => { setText(next); newSessionRecents.draft = next; }} onSend={send} sending={sending}
             sendDisabled={!canStart} autoFocus placeholder="Describe the task"
             chip={<ModelChip label={chipLabel} {...(harnesses && !harness ? { tone: "warning" as const } : {})} onPress={() => setSheet("model")} />}
           />
