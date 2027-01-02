@@ -10,7 +10,6 @@ import { offline } from "~/fleet/offline";
 import { makeOutbox } from "~/fleet/outbox";
 import { makeProjectOutbox } from "~/fleet/project-outbox";
 import { makeSessionOutbox } from "~/fleet/session-outbox";
-import { networkOnline } from "~/fleet/reach-core";
 import { Roster } from "~/fleet/your-fleet-core";
 import type { MachineData } from "~/fleet/machine-data";
 import { mergeProjectItems } from "~/fleet/projects-core";
@@ -61,14 +60,14 @@ export function useForegroundConnections() {
   }, []);
   // The phone's own network: with none at all (airplane mode, Wi-Fi off and no data) every machine is away at once,
   // instead of when each socket notices; when it's back they connect again at once.
-  // Some phones tell of a change late, or not at all (seen on an Honor with MagicOS): the OS is asked again at each
-  // send and each time the app comes to the front. Only the type and isConnected count: isInternetReachable can sit at
-  // true or null for a while after the network has gone.
+  // The OS is asked again at each send and each time the app comes to the front, in case a change went untold. Only
+  // "none at all" is offline at once; any other change has every machine probed (manager.networkChanged): with a VPN
+  // such as Tailscale left up in airplane mode, Android still calls the phone connected.
   useEffect(() => {
     let current = true;
-    manager.setNetworkCheck(() => Network.getNetworkStateAsync().then((state) => (current ? networkOnline(state) : null)));
+    manager.setNetworkCheck(() => Network.getNetworkStateAsync().then((state) => (current ? state : null)));
     manager.recheckNetwork();
-    const subscription = Network.addNetworkStateListener((state) => manager.setNetwork(networkOnline(state)));
+    const subscription = Network.addNetworkStateListener((state) => manager.networkChanged(state));
     const front = AppState.addEventListener("change", (state) => { if (state === "active") manager.recheckNetwork(); });
     return () => { current = false; subscription.remove(); front.remove(); };
   }, []);

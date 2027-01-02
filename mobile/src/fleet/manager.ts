@@ -3,7 +3,7 @@
 import { interruptedEntries, interruptionOf, type InterruptedEntry, type Interruption } from "~/fleet/interruption-core";
 import { applySessionsEvent, sectionSessions, type SessionEntry, type SessionSection } from "~/fleet/session-list";
 import { pinnedEntries, projectEntries, type ProjectEntry, type ProjectSummary } from "~/fleet/projects-core";
-import { whileConnected } from "~/fleet/reach-core";
+import { networkOnline, whileConnected, type OsNetworkState } from "~/fleet/reach-core";
 import { machineApi, type MachineApi, type SessionListItem } from "~/fleet/api";
 import { MachineHub, type ConnectionState } from "~/fleet/hub";
 import { phoneTailnet, type PhoneTailnet } from "@fleet/lib/phone-reach";
@@ -91,7 +91,7 @@ export class FleetManager {
   private foreground = true;
   /** Whether the OS says the phone has a network at all: without one, no machine can be reached. */
   private network = true;
-  private networkCheck: (() => Promise<boolean | null>) | null = null;
+  private networkCheck: (() => Promise<OsNetworkState | null>) | null = null;
   private cached: FleetSnapshot = { machines: [], tailnet: "unknown", everOnTailnet: false, sections: [], projects: [], pinned: [], listVersion: 0, interrupted: [], loading: false, joined: [], wanting: [] };
   private joined: JoinedNotice[] = [];
   private wantingBy = new Map<string, WantingNotice[]>();
@@ -516,25 +516,46 @@ export class FleetManager {
 
   /** While the connection is being made: no answer from the machine means it's away, whatever the connection says. */
   private probeWhileConnecting(conn: Conn) {
+    this.probeMachine(conn);
+  }
+
+  /**
+   * Asks the machine if it's there, now. No answer: with its connection up, the connection starts over
+   * (markUnreachable, which calls off sends on their way); while it's being made, the machine reads away.
+   */
+  private probeMachine(conn: Conn) {
     if (conn.probing) return;
     conn.probing = true;
     void conn.api.ping().then((there) => {
       conn.probing = false;
+      if (there || this.conns.get(conn.machine.machineId) !== conn) return;
       const state = conn.hub.state;
-      if (!there && !conn.away && this.conns.get(conn.machine.machineId) === conn && (state === "connecting" || state === "reconnecting")) this.markAway(conn);
+      if (state === "connected") this.markUnreachable(conn.machine.machineId);
+      else if (!conn.away && (state === "connecting" || state === "reconnecting")) this.markAway(conn);
     });
+  }
+
+  /**
+   * What the OS says about the phone's network, as it changes or when asked. None at all: every machine is away at
+   * once. Anything else may still have cut the way to a machine (a VPN left up in airplane mode reads as connected),
+   * so every machine is probed now, instead of waiting for a send or the socket's half-minute timeout.
+   */
+  networkChanged(state: OsNetworkState | null | undefined) {
+    const online = networkOnline(state);
+    this.setNetwork(online);
+    if (online && this.running) for (const conn of this.conns.values()) this.probeMachine(conn);
   }
 
   /**
    * Asks the OS about the phone's network now (hooks.ts gives the way): at each send and each time the app comes to the
    * front. Some phones tell of the network going late, or never, so the listener alone can't be trusted.
    */
-  setNetworkCheck(check: () => Promise<boolean | null>) {
+  setNetworkCheck(check: () => Promise<OsNetworkState | null>) {
     this.networkCheck = check;
   }
 
   recheckNetwork() {
-    void this.networkCheck?.().then((online) => { if (online !== null) this.setNetwork(online); }, () => {});
+    void this.networkCheck?.().then((state) => { if (state !== null) this.networkChanged(state); }, () => {});
   }
 
   /** The machine's projects as last read, or null before they have been. */

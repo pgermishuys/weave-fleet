@@ -122,11 +122,34 @@ describe("a machine known to be unreachable", () => {
   test("the OS asked again (at a send, or the app coming to the front) says there's no network: away at once", async () => {
     const { manager } = await setup();
     const send = manager.whileConnected("desk");
-    manager.setNetworkCheck(async () => false);
+    manager.setNetworkCheck(async () => ({ type: "NONE", isConnected: false, isInternetReachable: false }));
     manager.recheckNetwork();
     await settle(20);
     expect(manager.isConnected("desk")).toBe(false);
     expect(send.signal.aborted).toBe(true);
     expect(stateOf(manager)).toBe("offline");
+  });
+});
+
+describe("a network change the OS still calls connected", () => {
+  // In airplane mode with a VPN up (Tailscale), Android keeps the VPN as the default network: expo-network says
+  // type "VPN", isConnected true, though nothing gets through. Any change of the network has every machine probed.
+  test("has every machine probed at once: one that doesn't answer is unreachable, and sends to it are called off", async () => {
+    const { manager } = await setup();
+    const send = manager.whileConnected("desk");
+    // Nothing gets through: the connection, made again, hangs.
+    CountingHub.connectOnStart = false;
+    manager.networkChanged({ type: "VPN", isConnected: true, isInternetReachable: false });
+    expect(manager.isConnected("desk")).toBe(true);
+    await settle();
+    expect(manager.isConnected("desk")).toBe(false);
+    expect(send.signal.aborted).toBe(true);
+    expect(stateOf(manager)).toBe("offline");
+  });
+
+  test("none at all is offline at once, without waiting for a probe", async () => {
+    const { manager } = await setup();
+    manager.networkChanged({ type: "NONE", isConnected: false, isInternetReachable: false });
+    expect(manager.isConnected("desk")).toBe(false);
   });
 });
