@@ -40,6 +40,7 @@ const INDEX = "sessions-index";
 const PAGE_STATES = "page-states";
 const OUTBOX = "outbox";
 const PROJECT_OUTBOX = "project-outbox";
+const SESSION_OUTBOX = "session-outbox";
 const MAX_PAGE_STATES = 30;
 
 /** A file name for a key: ids are uuids and hex, but nothing from a machine should become a path. */
@@ -148,6 +149,17 @@ export class OfflineStore {
   /** Written at once, as the messages are. */
   saveProjectOutbox(projects: readonly unknown[]): Promise<void> {
     return this.writeNow(PROJECT_OUTBOX, projects);
+  }
+
+  // ─── New sessions waiting to start ────────────────────────────────────────
+
+  async readSessionOutbox<T>(): Promise<T[]> {
+    return (await this.read<T[]>(SESSION_OUTBOX)) ?? [];
+  }
+
+  /** Written at once, as the messages are. */
+  saveSessionOutbox(sessions: readonly unknown[]): Promise<void> {
+    return this.writeNow(SESSION_OUTBOX, sessions);
   }
 
   private writeNow(key: string, value: unknown): Promise<void> {

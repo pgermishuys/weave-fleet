@@ -8,6 +8,7 @@ import { machines, storage } from "~/fleet/machines";
 import { offline } from "~/fleet/offline";
 import { makeOutbox } from "~/fleet/outbox";
 import { makeProjectOutbox } from "~/fleet/project-outbox";
+import { makeSessionOutbox } from "~/fleet/session-outbox";
 import { Roster } from "~/fleet/your-fleet-core";
 import type { MachineData } from "~/fleet/machine-data";
 import { mergeProjectItems } from "~/fleet/projects-core";
@@ -19,6 +20,15 @@ export const outbox = makeOutbox(manager);
 
 /** Projects made on the phone that their machine hasn't made yet, made in order as each machine can be reached. */
 export const projectOutbox = makeProjectOutbox(manager);
+
+/** New sessions started on the phone that their machine hasn't started yet; one in a pending project waits for it. */
+export const sessionOutbox = makeSessionOutbox(manager, projectOutbox);
+
+/** The new sessions still waiting to start in one project (its id, or the phone's id for a pending one), oldest first. */
+export function usePendingSessions(machineId: string, projectId: string) {
+  const version = useSyncExternalStore(sessionOutbox.subscribe, sessionOutbox.snapshot);
+  return useMemo(() => sessionOutbox.inProject(machineId, projectId), [version, machineId, projectId]); // eslint-disable-line react-hooks/exhaustive-deps
+}
 
 /** The projects still waiting to be made, oldest first. */
 export function usePendingProjects() {
@@ -95,12 +105,13 @@ export function useSessionInterruption(machineId: string, sessionId: string) {
  * One project's sessions on one machine: the older ones its store read, with the newest from the app's live list (a
  * status change moves a session between Needs you, Working and Recent at once).
  */
-export function useProjectSessions(machineId: string, projectId: string) {
+export function useProjectSessions(machineId: string, projectId: string, enabled = true) {
   useFleet();
   const data = useMachineData(machineId);
-  const read = useResource(data?.projectSessions.get(projectId));
+  // A project the phone is still making has nothing on the machine to read yet.
+  const read = useResource(enabled ? data?.projectSessions.get(projectId) : undefined);
   const live = manager.itemsOf(machineId);
   const items = useMemo(() => mergeProjectItems(live, read.value ?? [], projectId), [live, read.value, projectId]);
   const retry = () => void data?.projectSessions.get(projectId).load();
-  return { items, loading: read.value === undefined && !read.error, error: read.error, retry };
+  return { items, loading: enabled && read.value === undefined && !read.error, error: read.error, retry };
 }

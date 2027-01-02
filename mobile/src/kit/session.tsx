@@ -4,6 +4,7 @@ import { useTheme } from "~/theme";
 import { Button, Card } from "./controls";
 import { StatusGlyph, type GlyphStatus } from "./glyph";
 import { Icon, type IconName } from "./icons";
+import { Sheet } from "./sheet";
 import { alpha, Text } from "./text";
 
 /**
@@ -181,32 +182,87 @@ export function ProjectRow({ name, needsYou, working, age, machine, onPress, tes
   );
 }
 
-/**
- * A project made on the phone that its machine hasn't made yet: dimmed, with a dashed mark, and a line that says where
- * it is ("Waiting for Studio", "Creating…", "Not created: …"). Tapping it offers Try again and Remove.
- */
-export function PendingProjectRow({ name, status, state, machine, onPress, testID }: {
-  name: string; status: string; state: "waiting" | "creating" | "failed"; machine?: string; onPress: () => void; testID?: string;
+/** Where something made on the phone is: waiting to go, on its way (`busy`), or refused. */
+export type PendingState = "waiting" | "busy" | "failed";
+
+function PendingRow({ title, status, state, machine, mark, hint, onPress, testID }: {
+  title: string; status: string; state: PendingState; machine?: string; mark: ReactNode; hint: string; onPress: () => void; testID?: string;
 }) {
   const { color } = useTheme();
   const failed = state === "failed";
   return (
     <Pressable
-      onPress={onPress} testID={testID} accessibilityRole="button" accessibilityLabel={[name, status, machine ?? ""].filter(Boolean).join(", ")}
-      accessibilityHint={failed ? "Try again or remove it" : "Remove it"}
+      onPress={onPress} testID={testID} accessibilityRole="button" accessibilityLabel={[title, status, machine ?? ""].filter(Boolean).join(", ")}
+      accessibilityHint={hint}
       style={({ pressed }) => ({ minHeight: 60, paddingHorizontal: 16, paddingVertical: 10, flexDirection: "row", gap: 12, alignItems: "center", backgroundColor: pressed ? color.tint5 : "transparent" })}
     >
-      <View style={{ width: 34, height: 34, borderRadius: 9, borderWidth: 1, borderStyle: "dashed", borderColor: failed ? color.error : color.border, alignItems: "center", justifyContent: "center", opacity: failed ? 1 : 0.75 }}>
-        <Text size={15} weight="semibold" tone="muted">{name.slice(0, 1).toUpperCase()}</Text>
-      </View>
+      <View style={{ opacity: failed ? 1 : 0.75 }}>{mark}</View>
       <View style={{ flex: 1, gap: 3 }}>
-        <Text size={15.5} weight="semibold" numberOfLines={1} style={{ opacity: failed ? 1 : 0.75 }}>{name}</Text>
+        <Text size={15.5} weight="semibold" numberOfLines={1} style={{ opacity: failed ? 1 : 0.75 }}>{title}</Text>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
-          {state === "creating" ? <ActivityIndicator size="small" color={color.muted} style={{ transform: [{ scale: 0.6 }] }} /> : <Icon name={failed ? "alert" : "send"} size={12} color={failed ? color.error : color.muted} />}
+          {state === "busy" ? <ActivityIndicator size="small" color={color.muted} style={{ transform: [{ scale: 0.6 }] }} /> : <Icon name={failed ? "alert" : "send"} size={12} color={failed ? color.error : color.muted} />}
           <Text size={12} tone={failed ? "error" : "muted"} numberOfLines={2} style={{ flexShrink: 1 }}>{status}{machine ? ` · ${machine}` : ""}</Text>
         </View>
       </View>
     </Pressable>
+  );
+}
+
+/**
+ * A project made on the phone that its machine hasn't made yet: dimmed, with a dashed mark, and a line that says where
+ * it is ("Waiting for studio", "Creating…", "Not created: …"). Tapping it opens it: sessions started there wait for it.
+ */
+export function PendingProjectRow({ name, status, state, machine, onPress, testID }: {
+  name: string; status: string; state: PendingState; machine?: string; onPress: () => void; testID?: string;
+}) {
+  const { color } = useTheme();
+  return (
+    <PendingRow
+      title={name} status={status} state={state} machine={machine} onPress={onPress} testID={testID} hint="Opens the project"
+      mark={(
+        <View style={{ width: 34, height: 34, borderRadius: 9, borderWidth: 1, borderStyle: "dashed", borderColor: state === "failed" ? color.error : color.border, alignItems: "center", justifyContent: "center" }}>
+          <Text size={15} weight="semibold" tone="muted">{name.slice(0, 1).toUpperCase()}</Text>
+        </View>
+      )}
+    />
+  );
+}
+
+/**
+ * A session started on the phone that its machine hasn't started yet, under its first message: "Waiting for
+ * GEORGE-DESKTOP", "Starting…", then it's the session's own row. Tapping it offers Try again and Remove.
+ */
+export function PendingSessionRow({ title, status, state, detail, onPress, testID }: {
+  title: string; status: string; state: PendingState; detail?: string; onPress: () => void; testID?: string;
+}) {
+  const { color } = useTheme();
+  return (
+    <PendingRow
+      title={title} status={status} state={state} machine={detail} onPress={onPress} testID={testID}
+      hint={state === "failed" ? "Try again or remove it" : "Remove it"}
+      mark={<View style={{ width: 12, height: 12, margin: 11, borderRadius: 6, borderWidth: 1.5, borderStyle: "dashed", borderColor: state === "failed" ? color.error : color.muted }} />}
+    />
+  );
+}
+
+/** What you can do with something still waiting to be made: try a refused one again, or remove it. */
+export function PendingSheet({ open, onClose, title, name, failed, reason, waiting, onTryAgain, onRemove, testID }: {
+  open: boolean; onClose: () => void; title: string; name: string; failed: boolean; reason?: string | null;
+  /** What happens to it, while it waits. */
+  waiting: string;
+  onTryAgain: () => void; onRemove: () => void; testID?: string;
+}) {
+  return (
+    <Sheet open={open} onClose={onClose} title={title} testID={testID}>
+      <View style={{ gap: 14 }}>
+        {failed ? <Text tone="error" size={14}>{reason || "The machine didn't take it."}</Text> : <Text tone="muted" size={14}>{waiting}</Text>}
+        <Text weight="semibold" numberOfLines={4}>{name}</Text>
+        <View style={{ gap: 8 }}>
+          {failed ? <Button testID="pending-try-again" label="Try again" icon="reload" variant="primary" onPress={onTryAgain} /> : null}
+          <Button testID="pending-remove" label="Remove" icon="trash" variant="danger" onPress={onRemove} />
+        </View>
+      </View>
+    </Sheet>
   );
 }
 

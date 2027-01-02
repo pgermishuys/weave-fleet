@@ -3,7 +3,7 @@
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, SectionList, View } from "react-native";
-import { manager, projectOutbox, useFleet, usePendingProjects } from "~/fleet/hooks";
+import { manager, useFleet, usePendingProjects } from "~/fleet/hooks";
 import { pendingLabel, type PendingProject } from "~/fleet/project-outbox-core";
 import { newPagesOf, pagesSeen, usePagesSeen } from "~/fleet/pages-seen";
 import { joinedText, wantingText } from "~/fleet/your-fleet-core";
@@ -26,8 +26,6 @@ export default function Sessions() {
   const banner = interruptionBanner(interrupted);
   // Projects made on the phone that their machine hasn't made yet, at the top of Projects until it has.
   const pendingProjects = usePendingProjects();
-  const [pickedPending, setPickedPending] = useState<string | null>(null);
-  const picked = pendingProjects.find((p) => p.id === pickedPending && p.state !== "creating");
   const actions = useSessionActions();
   const [now, setNow] = useState(Date.now());
   usePagesSeen();
@@ -116,10 +114,11 @@ export default function Sessions() {
           />
         ) : row.kind === "pending" ? (
           <PendingProjectRow
-            testID="pending-project-row" name={row.project.name} state={row.project.state}
+            testID="pending-project-row" name={row.project.name} state={row.project.state === "creating" ? "busy" : row.project.state}
             status={pendingLabel(row.project, machineOf(row.project.machineId)?.machineName ?? "the machine", machineOf(row.project.machineId)?.state === "connected")}
             machine={machines.length > 1 ? machineOf(row.project.machineId)?.machineName : undefined}
-            onPress={() => setPickedPending(row.project.id)}
+            // It opens like any project: sessions started in it wait for it, and its page offers Try again and Remove.
+            onPress={() => router.push({ pathname: "/p/[machine]/[project]", params: { machine: row.project.machineId, project: row.project.id, name: row.project.name } })}
           />
         ) : (
           <ProjectRow
@@ -145,22 +144,6 @@ export default function Sessions() {
             />
           ))}
         </View>
-      </Sheet>
-      <Sheet open={!!picked} onClose={() => setPickedPending(null)} title={picked?.state === "failed" ? "Project not created" : "Project waiting to be created"} testID="pending-project-sheet">
-        {picked ? (
-          <View style={{ gap: 14 }}>
-            {picked.state === "failed" ? (
-              <Text tone="error" size={14}>{picked.error ?? "The machine didn't make it."}</Text>
-            ) : (
-              <Text tone="muted" size={14}>It's kept on this phone, and made on {machineOf(picked.machineId)?.machineName ?? "its machine"} as soon as the phone can reach it.</Text>
-            )}
-            <Text weight="semibold">{picked.name}</Text>
-            <View style={{ gap: 8 }}>
-              {picked.state === "failed" ? <Button testID="pending-project-try-again" label="Try again" icon="reload" variant="primary" onPress={() => { setPickedPending(null); projectOutbox.retry(picked.id); }} /> : null}
-              <Button testID="pending-project-remove" label="Remove" icon="trash" variant="danger" onPress={() => { setPickedPending(null); projectOutbox.remove(picked.id); }} />
-            </View>
-          </View>
-        ) : null}
       </Sheet>
       {actions.sheet}
     </PanelPage>
