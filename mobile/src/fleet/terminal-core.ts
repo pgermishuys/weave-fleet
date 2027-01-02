@@ -150,21 +150,27 @@ export type AppMessage =
 /**
  * The terminal's text for selecting: each line of the buffer, a line xterm wrapped joined back to the one before it (so
  * a long command copies as one line), trailing blank lines dropped. Plain ES5 in a string, like the page's script, so
- * the test runs the very code the page does. `bufferText(buffer)` gives { text, top }: top is how many of the text's
- * lines come before the one at the top of the terminal's view, which is where the selectable text starts scrolled to.
+ * the test runs the very code the page does. `bufferText(buffer)` gives { text, top, at, rows }: the text's line holding
+ * the row at the top of the terminal's view is line `top`, starting at character `at`, and that row is `rows` rows
+ * into it (a wrapped line spans several). That's where the selectable text starts scrolled to.
  */
 export const BUFFER_TEXT_SCRIPT = String.raw`function bufferText(buffer) {
-  var lines = [], rows = 0, top = 0;
+  var lines = [], top = 0, at = 0, rows = 0, start = 0, first = 0;
   for (var i = 0; i < buffer.length; i++) {
     var line = buffer.getLine(i);
     if (!line) continue;
     var next = buffer.getLine(i + 1);
     var text = line.translateToString(!(next && next.isWrapped));
     if (line.isWrapped && lines.length) lines[lines.length - 1] += text;
-    else { lines.push(text); if (i <= buffer.viewportY) top = lines.length - 1; }
+    else {
+      if (lines.length) start += lines[lines.length - 1].length + 1;
+      lines.push(text);
+      first = i;
+    }
+    if (i === buffer.viewportY) { top = lines.length - 1; at = start; rows = i - first; }
   }
-  while (lines.length > 1 && lines[lines.length - 1] === "") lines.pop();
-  return { text: lines.join("\n"), top: top };
+  while (lines.length > top + 1 && lines[lines.length - 1] === "") lines.pop();
+  return { text: lines.join("\n"), top: top, at: at, rows: rows };
 }`;
 
 /** The page's own script. Plain ES5 in a string: it runs in the WebView, and Hermes can't print a function's source. */
@@ -210,6 +216,7 @@ const PAGE_SCRIPT = String.raw`(function () {
       var rowHeight = screen.clientHeight / term.rows;
       var got = bufferText(term.buffer.active);
       sel.textContent = got.text + "\n";
+      var node = sel.firstChild;
       sel.style.fontSize = term.options.fontSize + "px";
       sel.style.lineHeight = rowHeight + "px";
       sel.style.width = screen.clientWidth + "px";
@@ -218,8 +225,16 @@ const PAGE_SCRIPT = String.raw`(function () {
       box.style.visibility = "hidden";
       sel.style.paddingBottom = "0";
       sel.style.display = "block";
-      // Room below the text, when it's short, to scroll it to where the terminal's view was, so it doesn't move.
-      var want = got.top * rowHeight;
+      // Scrolled to where the terminal's view was, so nothing moves: the top line found where it landed (the lines above
+      // may wrap a little differently), with room below the text when it's short.
+      var want = 0;
+      if (node && got.at > 0) {
+        var range = document.createRange();
+        range.setStart(node, got.at);
+        range.setEnd(node, Math.min(got.at + 1, node.length));
+        want = range.getBoundingClientRect().top - sel.getBoundingClientRect().top;
+      }
+      want += got.rows * rowHeight;
       var room = want + sel.clientHeight - sel.scrollHeight;
       if (room > 0) sel.style.paddingBottom = room + "px";
       sel.scrollTop = want;

@@ -69,7 +69,7 @@ test("the page inlines the scripts safely and uses the theme", () => {
 
 describe("bufferText (the page's text for selecting)", () => {
   // The page's own function, run against a buffer shaped like xterm's: each row padded to the terminal's width.
-  const bufferText = new Function(`${BUFFER_TEXT_SCRIPT}; return bufferText;`)() as (buffer: unknown) => { text: string; top: number };
+  const bufferText = new Function(`${BUFFER_TEXT_SCRIPT}; return bufferText;`)() as (buffer: unknown) => { text: string; top: number; at: number; rows: number };
   function buffer(rows: (string | [string, "wrapped"])[], viewportY = 0, cols = 10) {
     const lines = rows.map((row) => {
       const [text, wrapped] = typeof row === "string" ? [row, false] : [row[0], true];
@@ -80,7 +80,7 @@ describe("bufferText (the page's text for selecting)", () => {
   }
 
   test("one line per row, the padding trimmed, blank rows at the end dropped", () => {
-    expect(bufferText(buffer(["$ ls", "a  b", "$", "", ""]))).toEqual({ text: "$ ls\na  b\n$", top: 0 });
+    expect(bufferText(buffer(["$ ls", "a  b", "$", "", ""]))).toEqual({ text: "$ ls\na  b\n$", top: 0, at: 0, rows: 0 });
   });
 
   test("a row xterm wrapped joins the one before it, keeping the spaces at the wrap", () => {
@@ -88,13 +88,22 @@ describe("bufferText (the page's text for selecting)", () => {
     expect(bufferText(buffer(["$ echo abc", ["defghij   ", "wrapped"], ["x", "wrapped"]])).text).toBe("$ echo abcdefghij   x");
   });
 
-  test("top counts the text's lines above the view, a wrapped row counted once", () => {
-    expect(bufferText(buffer(["1", "2", ["2b", "wrapped"], "3", "4", "5"], 3)).top).toBe(2);
-    expect(bufferText(buffer(["1", "2", ["2b", "wrapped"], "3"], 2)).top).toBe(1);
+  test("where the view's top row is: the text's line, the character it starts at, and the rows into it", () => {
+    const rows = ["1", "22", ["2b", "wrapped"], "333", "4", "5"] as (string | [string, "wrapped"])[];
+    // Row 3 ("333") is line 2 and starts after "1\n" and "22        2b\n".
+    expect(bufferText(buffer(rows, 3))).toMatchObject({ top: 2, at: 2 + 13, rows: 0 });
+    // Row 2 is the second row of line 1.
+    expect(bufferText(buffer(rows, 2))).toMatchObject({ top: 1, at: 2, rows: 1 });
+    const { text, at } = bufferText(buffer(rows, 3));
+    expect(text.slice(at, at + 3)).toBe("333");
+  });
+
+  test("blank rows in the view are kept, so the view's top line is still there", () => {
+    expect(bufferText(buffer(["a", "", "", ""], 2))).toMatchObject({ text: "a\n\n", top: 2, at: 3 });
   });
 
   test("an empty terminal gives no text", () => {
-    expect(bufferText(buffer(["", ""]))).toEqual({ text: "", top: 0 });
+    expect(bufferText(buffer(["", ""]))).toEqual({ text: "", top: 0, at: 0, rows: 0 });
   });
 });
 
