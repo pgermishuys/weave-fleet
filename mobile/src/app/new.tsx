@@ -97,9 +97,12 @@ export default function NewSession() {
       model: model?.ref ?? null, text, known: manager.itemsOf(machineId).map((item) => item.session.id),
     });
     newSessionRecents.draft = "";
-    setText("");
     void newSessionRecents.remember(machineId, folderPath || undefined, harness?.type ?? "", model?.ref ?? null).catch(() => {});
+    // Leaving: nothing on this screen changes on the way out. Clearing the box in the same moment as going back made
+    // Android's renderer (Fabric) move the send button's icon while the screen was being taken down ("addViewAt: View
+    // already has a parent"), which ends the app's JS and leaves a blank screen (2 Jan 2027, offline New session).
     if (!connected || pendingProject) return leave();
+    setText("");
     // Connected: it usually starts within seconds, and opens. Otherwise (refused, or slow, or the machine gone) it
     // shows in its project as waiting, or why it didn't start.
     setSending(true);

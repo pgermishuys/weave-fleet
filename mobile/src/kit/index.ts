@@ -16,3 +16,4 @@ export { AddressList, RouteLine } from "./addresses";
 export { PairWarningView, ReachNoteView, openTailscale } from "./reach";
 export { NoFleetYet } from "./nofleet";
 export { TerminalKeys, TerminalTabs } from "./terminal";
+export { ErrorScreen } from "./error-screen";

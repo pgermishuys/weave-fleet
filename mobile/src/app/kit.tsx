@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   AddressList, NoFleetYet, PairWarningView, ReachNoteView, Button, Card, Chip, Composer, EmptyState, FleetMark, glyphStatusOf, InterruptedCard, InterruptionBanner, Markdown, ModelChip, Notice, OptionRow, PageCard, PageChoiceBar, PagePickCard,
   PageReplyBar, PageRow, PermissionCard, Pill, PendingProjectRow, PendingSessionRow, ProjectRow, QuestionCard, RouteLine, SearchField, SectionHeader, TextField, Segments, SessionGroup, SessionRow, SessionTabBar, Sheet, TerminalKeys, TerminalTabs, StatusGlyph, Text,
-  ToolBox, ToolRow, UserBubble, WhereLine, QueuedMessageSheet, PendingSheet, SessionActionsSheet, type BubbleStatus, type GlyphStatus,
+  ToolBox, ToolRow, UserBubble, WhereLine, QueuedMessageSheet, PendingSheet, ErrorScreen, SessionActionsSheet, type BubbleStatus, type GlyphStatus,
 } from "~/kit";
 import { moveAddress, type MachineAddress } from "~/fleet/routes-core";
 import { ThemeProvider, useTheme, type Scheme } from "~/theme";
@@ -80,7 +80,7 @@ function Toggle({ value, onChange }: { value: Scheme | null; onChange: (v: Schem
 }
 
 function Gallery({ override, setOverride }: { override: Scheme | null; setOverride: (v: Scheme | null) => void }) {
-  const { color } = useTheme();
+  const { color, radius } = useTheme();
   const [text, setText] = useState("Add a retry budget to the webhooks");
   const [sheet, setSheet] = useState(false);
   const [actions, setActions] = useState<"pinned" | "unpinned" | null>(null);
@@ -352,6 +352,11 @@ function Gallery({ override, setOverride }: { override: Scheme | null; setOverri
           open={!!actions} onClose={() => setActions(null)} title="Add a retry budget to the webhooks" pinned={actions === "pinned"}
           onPin={() => setActions(null)} onRename={() => setActions(null)} onArchive={() => setActions(null)}
         />
+        <Section label="A screen that couldn't be drawn">
+          <View style={{ height: 420, borderWidth: 1, borderColor: color.border, borderRadius: radius.card, overflow: "hidden" }}>
+            <ErrorScreen error={new Error("Cannot read property 'title' of undefined")} onTryAgain={noop} onHome={noop} />
+          </View>
+        </Section>
         <PendingSheet
           open={pendingOpen} onClose={() => setPendingOpen(false)} title="Session not started" name="Tidy the README" failed
           reason="No harness is ready on falcon." waiting="" onTryAgain={() => setPendingOpen(false)} onRemove={() => setPendingOpen(false)}
