@@ -106,6 +106,11 @@ function Gallery({ override, setOverride }: { override: Scheme | null; setOverri
           <Toggle value={override} onChange={setOverride} />
         </View>
 
+        {/* First, so the walk-through can open a picture without scrolling: a tap opens it full screen. */}
+        <Section label="Pictures in a message">
+          <UserBubble testID="kit-pictures" text="The header overlaps here" pictures={KIT_PHOTOS.map((photo, i) => ({ uri: photo.uri, name: `photo-${i + 1}.jpeg` }))} />
+          <UserBubble text="" pictures={[{ uri: KIT_PHOTO, name: "photo.jpeg" }]} />
+        </Section>
         <Section label="Glyphs">
           {[10, 18].map((size) => (
             <View key={size} style={{ flexDirection: "row", gap: 4, justifyContent: "space-between" }}>
@@ -304,8 +309,6 @@ function Gallery({ override, setOverride }: { override: Scheme | null; setOverri
           <UserBubble text="And open a PR." status="failed" reason="The session was deleted." onPress={() => setQueued("failed")} />
           <UserBubble text="Here are the logs from last night" files={KIT_FILES} />
           <UserBubble text="" files={KIT_FILES.slice(0, 1)} />
-          <UserBubble text="The header overlaps here" pictures={KIT_PHOTOS.map((photo, i) => ({ uri: photo.uri, name: `photo-${i + 1}.jpeg` }))} />
-          <UserBubble text="" pictures={[{ uri: KIT_PHOTO, name: "photo.jpeg" }]} />
           <Markdown text={MARKDOWN} />
         </Section>
 
