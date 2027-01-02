@@ -404,6 +404,12 @@ export class FleetManager {
     await Promise.all([...this.conns.values()].map((conn) => this.refetch(conn)));
   }
 
+  /** Read one machine's lists again: after this phone made a project there. Another machine being away doesn't hold it. */
+  async refreshMachine(machineId: string): Promise<void> {
+    const conn = this.conns.get(machineId);
+    if (conn) await this.refetch(conn);
+  }
+
   /** Whether the sockets are running: false between the app going to the background and coming back. */
   get isForeground(): boolean {
     return this.foreground;

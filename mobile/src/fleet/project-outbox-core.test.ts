@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { BACKOFF_MS } from "./outbox-core";
-import { madeByEarlierTry, pendingLabel, ProjectOutbox, type CreateOutcome, type PendingProject } from "./project-outbox-core";
+import { ATTEMPT_WAIT_MS, CREATED_WAIT_MS, madeByEarlierTry, pendingLabel, ProjectOutbox, type CreateOutcome, type PendingProject } from "./project-outbox-core";
 
 /** A clock you move by hand; each create and find the queue made, answered when the test says. */
-function rig(saved: PendingProject[] = [], reachable: (machineId: string) => boolean = () => true) {
+function rig(saved: PendingProject[] = [], reachable: (machineId: string) => boolean = () => true, afterCreated?: () => Promise<void>) {
   let now = 1_000;
   let ids = 0;
   const timers: { at: number; run: () => void; cancelled: boolean }[] = [];
@@ -17,7 +17,10 @@ function rig(saved: PendingProject[] = [], reachable: (machineId: string) => boo
     save: (projects) => void disk.push(projects),
     create: (project) => new Promise((answer) => creates.push({ project, answer })),
     find: (project) => new Promise((answer) => finds.push({ project, answer })),
-    created: async (project, projectId) => void made.push(`${project.name}=${projectId}`),
+    created: async (project, projectId) => {
+      made.push(`${project.name}=${projectId}`);
+      await afterCreated?.();
+    },
     reachable,
     schedule: (run, ms) => {
       const timer = { at: now + ms, run, cancelled: false };
@@ -154,6 +157,72 @@ describe("ProjectOutbox", () => {
 
     queue.add("m2", "New", null, null);
     expect(disk.at(-1)?.map((p) => p.name)).toEqual(["Kept", "New"]);
+  });
+});
+
+describe("ProjectOutbox never leaves a project creating without a try on its way", () => {
+  // The phone on 2 Jan 2027: "Test" was made, then the list read that follows (every machine's, one of them offline)
+  // never ended; "Test" sat on Creating… and "Test2" waited behind it.
+  test("a list read after it's made that never ends doesn't hold it, or the ones behind it", async () => {
+    const { queue, creates, tick, states } = rig([], () => true, () => new Promise<void>(() => {}));
+    await queue.ready();
+    queue.add("m1", "Test", null, []);
+    queue.add("m1", "Test2", null, []);
+    creates[0].answer({ kind: "created", projectId: "made" });
+    await flush();
+
+    await tick(CREATED_WAIT_MS);
+    expect(states()).toEqual([["Test2", "creating"]]);
+    expect(creates.map((c) => c.project.name)).toEqual(["Test", "Test2"]);
+  });
+
+  test("a create that never answers goes back to waiting, and the next try looks for it first", async () => {
+    const { queue, creates, finds, tick, states, made } = rig();
+    await queue.ready();
+    queue.add("m1", "Test", null, []);
+    queue.add("m1", "Test2", null, []);
+
+    await tick(ATTEMPT_WAIT_MS);
+    expect(states()).toEqual([["Test", "waiting"], ["Test2", "waiting"]]);
+
+    await tick(BACKOFF_MS[0]);
+    expect(finds.map((f) => f.project.name)).toEqual(["Test"]);
+    finds[0].answer("made-by-the-lost-try");
+    await flush();
+    expect(made).toEqual(["Test=made-by-the-lost-try"]);
+    expect(creates.map((c) => c.project.name)).toEqual(["Test", "Test2"]);
+
+    // The lost try's answer turning up late changes nothing.
+    creates[0].answer({ kind: "created", projectId: "late" });
+    await flush();
+    expect(made).toEqual(["Test=made-by-the-lost-try"]);
+  });
+
+  test("a look for it that never answers goes back to waiting too", async () => {
+    const { queue, creates, finds, tick, states } = rig();
+    await queue.ready();
+    queue.add("m1", "Test", null, []);
+    creates[0].answer({ kind: "unreachable" });
+    await flush();
+    await tick(BACKOFF_MS[0]);
+    expect(finds).toHaveLength(1);
+
+    await tick(ATTEMPT_WAIT_MS);
+    expect(states()).toEqual([["Test", "waiting"]]);
+  });
+
+  test("the machine coming back drops a try still on its way and goes again, looking for it first", async () => {
+    const { queue, creates, finds, states } = rig();
+    await queue.ready();
+    queue.add("m1", "Test", null, []);
+    expect(states()).toEqual([["Test", "creating"]]);
+
+    queue.nudge("m1");
+    expect(finds.map((f) => f.project.name)).toEqual(["Test"]);
+    expect(states()).toEqual([["Test", "creating"]]);
+    finds[0].answer(null);
+    await flush();
+    expect(creates).toHaveLength(2);
   });
 });
 

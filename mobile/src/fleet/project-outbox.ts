@@ -37,8 +37,9 @@ export function makeProjectOutbox(manager: FleetManager): ProjectOutbox {
         return { kind: "unreachable" };
       }
     },
-    // The list is read again before the pending row goes, so the project's own row takes its place.
-    created: () => manager.refresh(),
+    // Its machine's list is read again before the pending row goes, so the project's own row takes its place (the
+    // queue waits a moment for it at most).
+    created: (project) => manager.refreshMachine(project.machineId),
   });
   manager.onMachineLive((machineId) => projects.nudge(machineId));
   return projects;

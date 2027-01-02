@@ -45,6 +45,11 @@ export interface ProjectOutboxDeps {
   now?: () => number;
 }
 
+/** The longest one try (looking for it, or making it) may take before it's given up and the project waits again. */
+export const ATTEMPT_WAIT_MS = 30_000;
+/** The longest a made project waits for `created` (the list read again) before it leaves the queue anyway. */
+export const CREATED_WAIT_MS = 3_000;
+
 const later = (run: () => void, ms: number) => {
   const id = setTimeout(run, ms);
   return () => clearTimeout(id);
@@ -58,7 +63,14 @@ export class ProjectOutbox {
   private loaded: Promise<void>;
   /** Per machine: how many tries in a row found it away, and the timer for the next. */
   private away = new Map<string, { tries: number; cancel: () => void }>();
-  private busy = new Set<string>();
+  /**
+   * Per machine: the try on its way, by number. A try given up on (it took too long, or the machine came back meanwhile)
+   * is forgotten here, and its answer, if it ever comes, changes nothing.
+   */
+  private attempts = new Map<string, number>();
+  private lastAttempt = 0;
+  /** Machines whose made project is waiting for `created`: coming back doesn't start that one again. */
+  private finishing = new Set<string>();
   private schedule: NonNullable<ProjectOutboxDeps["schedule"]>;
   private now: NonNullable<ProjectOutboxDeps["now"]>;
   private reachable: NonNullable<ProjectOutboxDeps["reachable"]>;
@@ -132,9 +144,18 @@ export class ProjectOutbox {
     this.wake(project.machineId);
   }
 
-  /** The machine is back: its projects go now. */
+  /**
+   * The machine is back: its projects go now. A try still on its way began before the connection went, and its answer
+   * may never come: it's dropped, and the project goes again, looking first for what that try made.
+   */
   nudge(machineId: string): void {
-    if (this.projects.some((p) => p.machineId === machineId)) this.wake(machineId);
+    if (!this.projects.some((p) => p.machineId === machineId)) return;
+    const first = this.projects.find((p) => p.machineId === machineId);
+    if (this.attempts.has(machineId) && !this.finishing.has(machineId) && first?.state === "creating") {
+      this.attempts.delete(machineId);
+      this.set(first.id, { state: "waiting", tried: true });
+    }
+    this.wake(machineId);
   }
 
   private wake(machineId: string) {
@@ -148,24 +169,32 @@ export class ProjectOutbox {
     const firsts = new Map<string, PendingProject>();
     for (const p of this.projects) if (!firsts.has(p.machineId)) firsts.set(p.machineId, p);
     for (const [machineId, first] of firsts) {
-      if (first.state !== "waiting" || this.busy.has(machineId) || this.away.has(machineId) || !this.reachable(machineId)) continue;
+      if (first.state !== "waiting" || this.attempts.has(machineId) || this.away.has(machineId) || !this.reachable(machineId)) continue;
       void this.makeFirst(first);
     }
   }
 
   private async makeFirst(project: PendingProject) {
     const { machineId } = project;
-    this.busy.add(machineId);
+    const attempt = ++this.lastAttempt;
+    this.attempts.set(machineId, attempt);
+    const current = () => this.attempts.get(machineId) === attempt;
     this.set(project.id, { state: "creating", error: null });
     let outcome: CreateOutcome;
     try {
-      outcome = await this.attempt(project);
+      outcome = await this.attempt(project, current);
     } catch {
       outcome = { kind: "unreachable" };
     }
+    // Given up on meanwhile: the try that took its place finishes it.
+    if (!current()) return;
     if (outcome.kind === "created") {
       this.away.delete(machineId);
-      await this.deps.created?.(project, outcome.projectId).catch(() => {});
+      // The list is read again so the project's own row takes its place, but never for longer than a moment: a read
+      // that hangs (another machine offline, say) mustn't hold this one, or the ones behind it.
+      this.finishing.add(machineId);
+      await this.within(this.deps.created?.(project, outcome.projectId) ?? Promise.resolve(), CREATED_WAIT_MS, undefined);
+      this.finishing.delete(machineId);
       this.projects = this.projects.filter((p) => p.id !== project.id);
       this.changed();
       for (const listener of this.madeListeners) listener(project, outcome.projectId);
@@ -181,22 +210,42 @@ export class ProjectOutbox {
       }, BACKOFF_MS[Math.min(tries - 1, BACKOFF_MS.length - 1)]);
       this.away.set(machineId, { tries, cancel });
     }
-    this.busy.delete(machineId);
+    this.attempts.delete(machineId);
     this.drain();
   }
 
-  /** An earlier try that may have arrived is looked for first; then it's made, marked as tried until the answer comes. */
-  private async attempt(project: PendingProject): Promise<CreateOutcome> {
-    if (project.tried) {
-      const found = await this.deps.find(project);
+  /**
+   * An earlier try that may have arrived is looked for first; then it's made, marked as tried until the answer comes.
+   * Each step that takes longer than ATTEMPT_WAIT_MS counts as no answer.
+   */
+  private async attempt(project: PendingProject, current: () => boolean): Promise<CreateOutcome> {
+    const unreachable: CreateOutcome = { kind: "unreachable" };
+    if (project.tried || this.get(project.id)?.tried) {
+      const found = await this.within(this.deps.find(project), ATTEMPT_WAIT_MS, unreachable);
+      if (!current()) return unreachable;
       if (typeof found === "object" && found !== null) return found;
       if (found) return { kind: "created", projectId: found };
     }
     this.set(project.id, { tried: true });
-    const outcome = await this.deps.create(project);
+    const outcome = await this.within(this.deps.create(project), ATTEMPT_WAIT_MS, unreachable);
     // Refused, it wasn't made: a Try again needn't look for it.
-    if (outcome.kind === "refused") this.set(project.id, { tried: false });
+    if (outcome.kind === "refused" && current()) this.set(project.id, { tried: false });
     return outcome;
+  }
+
+  /** What `promise` gives, or `fallback` if it fails or takes longer than `ms`. */
+  private within<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
+    return new Promise((resolve) => {
+      let settled = false;
+      const settle = (value: T) => {
+        if (settled) return;
+        settled = true;
+        cancel();
+        resolve(value);
+      };
+      const cancel = this.schedule(() => settle(fallback), ms);
+      promise.then(settle, () => settle(fallback));
+    });
   }
 
   /** The pause is over: try the machine's first project again, keeping count of tries. */
@@ -206,7 +255,7 @@ export class ProjectOutbox {
       this.away.delete(machineId);
       return;
     }
-    if (first.state === "waiting" && !this.busy.has(machineId)) void this.makeFirst(first);
+    if (first.state === "waiting" && !this.attempts.has(machineId)) void this.makeFirst(first);
   }
 
   private set(id: string, change: Partial<PendingProject>) {

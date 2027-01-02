@@ -260,4 +260,24 @@ describe("deliveryFor", () => {
     outbox.nudge("m1");
     expect(sends.map((s) => s.message.id)).toEqual(["q1", "q1"]);
   });
+
+  test("the machine coming back drops a send still on its way and sends again under the same id; the old answer changes nothing", async () => {
+    const { outbox, sends, states } = rig();
+    await outbox.ready();
+    outbox.add("m1", "s1", "stuck");
+    outbox.add("m1", "s1", "behind");
+
+    outbox.nudge("m1");
+    expect(sends.map((s) => s.message.id)).toEqual(["q1", "q1"]);
+    expect(states()).toEqual([["stuck", "sending"], ["behind", "waiting"]]);
+
+    // The first try's answer turning up late: the queue is already on the second.
+    sends[0].answer({ kind: "unreachable" });
+    await flush();
+    expect(states()).toEqual([["stuck", "sending"], ["behind", "waiting"]]);
+
+    sends[1].answer({ kind: "sent" });
+    await flush();
+    expect(sends.map((s) => s.message.text)).toEqual(["stuck", "stuck", "behind"]);
+  });
 });

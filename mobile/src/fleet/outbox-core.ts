@@ -61,6 +61,9 @@ export class Outbox {
   private loaded: Promise<void>;
   /** Per session: how many tries in a row found the machine away, and the timer for the next. */
   private away = new Map<string, { tries: number; cancel: () => void }>();
+  /** Per session: the send on its way, by number. One dropped (the machine came back meanwhile) is forgotten here. */
+  private attempts = new Map<string, number>();
+  private lastAttempt = 0;
   private schedule: NonNullable<OutboxDeps["schedule"]>;
   private now: NonNullable<OutboxDeps["now"]>;
   private reachable: NonNullable<OutboxDeps["reachable"]>;
@@ -135,9 +138,19 @@ export class Outbox {
     this.changed();
   }
 
-  /** The machine is back: its sessions' queues go now. */
+  /**
+   * The machine is back: its sessions' queues go now. A send still on its way began before the connection went, and
+   * its answer may never come: it's dropped, and the message goes again under the same id (the machine takes it once).
+   */
   nudge(machineId: string): void {
-    for (const key of new Set(this.messages.filter((m) => m.machineId === machineId).map(sessionKey))) this.wake(key);
+    for (const key of new Set(this.messages.filter((m) => m.machineId === machineId).map(sessionKey))) {
+      const first = this.messages.find((m) => m.state !== "sent" && sessionKey(m) === key);
+      if (first?.state === "sending" && this.attempts.has(key)) {
+        this.attempts.delete(key);
+        this.set(first.id, { state: "waiting", error: null });
+      }
+      this.wake(key);
+    }
   }
 
   private wake(key: string) {
@@ -160,6 +173,8 @@ export class Outbox {
   }
 
   private async sendFirst(key: string, message: QueuedMessage) {
+    const attempt = ++this.lastAttempt;
+    this.attempts.set(key, attempt);
     this.set(message.id, { state: "sending", error: null });
     let outcome: SendOutcome;
     try {
@@ -167,6 +182,9 @@ export class Outbox {
     } catch {
       outcome = { kind: "unreachable" };
     }
+    // Dropped meanwhile: the send that took its place finishes it.
+    if (this.attempts.get(key) !== attempt) return;
+    this.attempts.delete(key);
     if (!this.messages.some((m) => m.id === message.id)) return;
     if (outcome.kind === "sent") {
       this.away.delete(key);
