@@ -121,13 +121,15 @@ export function phoneTerminalTheme(c: TerminalColors): ITheme {
 export type PageMessage =
   | { type: "ready"; cols: number; rows: number }
   | { type: "size"; cols: number; rows: number }
-  | { type: "input"; data: string };
+  | { type: "input"; data: string }
+  | { type: "selecting"; on: boolean };
 
 export function readPageMessage(text: string): PageMessage | null {
   try {
     const m = JSON.parse(text) as Partial<PageMessage> & { cols?: unknown; rows?: unknown; data?: unknown };
     if ((m.type === "ready" || m.type === "size") && typeof m.cols === "number" && typeof m.rows === "number") return { type: m.type, cols: m.cols, rows: m.rows };
     if (m.type === "input" && typeof m.data === "string") return { type: "input", data: m.data };
+    if (m.type === "selecting" && typeof (m as { on?: unknown }).on === "boolean") return { type: "selecting", on: (m as { on: boolean }).on };
   } catch {
     // Not one of ours.
   }
@@ -142,7 +144,34 @@ export type AppMessage =
   | { type: "key"; key: TerminalKey }
   | { type: "focus" }
   | { type: "font"; size: number }
-  | { type: "theme"; theme: ITheme };
+  | { type: "theme"; theme: ITheme }
+  | { type: "select"; on: boolean };
+
+/**
+ * The terminal's text for selecting: each line of the buffer, a line xterm wrapped joined back to the one before it (so
+ * a long command copies as one line), trailing blank lines dropped. Plain ES5 in a string, like the page's script, so
+ * the test runs the very code the page does. `bufferText(buffer)` gives { text, top, at, rows }: the text's line holding
+ * the row at the top of the terminal's view is line `top`, starting at character `at`, and that row is `rows` rows
+ * into it (a wrapped line spans several). That's where the selectable text starts scrolled to.
+ */
+export const BUFFER_TEXT_SCRIPT = String.raw`function bufferText(buffer) {
+  var lines = [], top = 0, at = 0, rows = 0, start = 0, first = 0;
+  for (var i = 0; i < buffer.length; i++) {
+    var line = buffer.getLine(i);
+    if (!line) continue;
+    var next = buffer.getLine(i + 1);
+    var text = line.translateToString(!(next && next.isWrapped));
+    if (line.isWrapped && lines.length) lines[lines.length - 1] += text;
+    else {
+      if (lines.length) start += lines[lines.length - 1].length + 1;
+      lines.push(text);
+      first = i;
+    }
+    if (i === buffer.viewportY) { top = lines.length - 1; at = start; rows = i - first; }
+  }
+  while (lines.length > top + 1 && lines[lines.length - 1] === "") lines.pop();
+  return { text: lines.join("\n"), top: top, at: at, rows: rows };
+}`;
 
 /** The page's own script. Plain ES5 in a string: it runs in the WebView, and Hermes can't print a function's source. */
 const PAGE_SCRIPT = String.raw`(function () {
@@ -173,16 +202,91 @@ const PAGE_SCRIPT = String.raw`(function () {
     var c = { up: "A", down: "B", right: "C", left: "D" }[key];
     return (term.modes.applicationCursorKeysMode ? "\x1bO" : "\x1b[") + c;
   }
+  // Selecting: xterm keeps its rows out of the platform's selection, so the text goes into a plain block over it, laid
+  // out cell for cell like the terminal, where the phone's own long-press, handles and Copy work. Holding a finger
+  // still on the terminal opens it too. Output that comes meanwhile goes to the terminal under it.
+  ${BUFFER_TEXT_SCRIPT}
+  var sel = document.getElementById("sel");
+  var selecting = false;
+  function select(on, x, y) {
+    if (on === selecting) return;
+    selecting = on;
+    if (on) {
+      var screen = term.element.querySelector(".xterm-screen") || box;
+      var rowHeight = screen.clientHeight / term.rows;
+      var got = bufferText(term.buffer.active);
+      sel.textContent = got.text + "\n";
+      var node = sel.firstChild;
+      sel.style.fontSize = term.options.fontSize + "px";
+      sel.style.lineHeight = rowHeight + "px";
+      sel.style.width = screen.clientWidth + "px";
+      sel.style.color = (term.options.theme && term.options.theme.foreground) || "";
+      if (term.textarea) term.textarea.blur();
+      box.style.visibility = "hidden";
+      sel.style.paddingBottom = "0";
+      sel.style.display = "block";
+      // Scrolled to where the terminal's view was, so nothing moves: the top line found where it landed (the lines above
+      // may wrap a little differently), with room below the text when it's short.
+      var want = 0;
+      if (node && got.at > 0) {
+        var range = document.createRange();
+        range.setStart(node, got.at);
+        range.setEnd(node, Math.min(got.at + 1, node.length));
+        want = range.getBoundingClientRect().top - sel.getBoundingClientRect().top;
+      }
+      want += got.rows * rowHeight;
+      var room = want + sel.clientHeight - sel.scrollHeight;
+      if (room > 0) sel.style.paddingBottom = room + "px";
+      sel.scrollTop = want;
+      if (x !== undefined) selectWordAt(x, y);
+    } else {
+      var s = window.getSelection();
+      if (s) s.removeAllRanges();
+      sel.style.display = "none";
+      sel.textContent = "";
+      box.style.visibility = "";
+    }
+    post({ type: "selecting", on: on });
+  }
+  function selectWordAt(x, y) {
+    var r = document.caretRangeFromPoint && document.caretRangeFromPoint(x, y);
+    if (!r || r.startContainer.nodeType !== 3) return;
+    var t = r.startContainer.data, a = r.startOffset, b = a;
+    while (a > 0 && !/\s/.test(t.charAt(a - 1))) a--;
+    while (b < t.length && !/\s/.test(t.charAt(b))) b++;
+    if (a === b) return;
+    var range = document.createRange();
+    range.setStart(r.startContainer, a);
+    range.setEnd(r.startContainer, b);
+    var s = window.getSelection();
+    s.removeAllRanges();
+    s.addRange(range);
+  }
+  var hold = null, holdX = 0, holdY = 0;
+  function cancelHold() { if (hold) { clearTimeout(hold); hold = null; } }
+  box.addEventListener("touchstart", function (e) {
+    cancelHold();
+    if (e.touches.length !== 1) return;
+    holdX = e.touches[0].clientX; holdY = e.touches[0].clientY;
+    hold = setTimeout(function () { hold = null; select(true, holdX, holdY); }, 450);
+  }, { passive: true });
+  box.addEventListener("touchmove", function (e) {
+    var t = e.touches[0];
+    if (!t || Math.abs(t.clientX - holdX) > 8 || Math.abs(t.clientY - holdY) > 8) cancelHold();
+  }, { passive: true });
+  box.addEventListener("touchend", cancelHold, { passive: true });
+  box.addEventListener("touchcancel", cancelHold, { passive: true });
   function onMessage(e) {
     var m;
     try { m = JSON.parse(e.data); } catch (x) { return; }
     if (m.type === "output") term.write(decode(m.data));
     else if (m.type === "reset") term.reset();
     else if (m.type === "clear") term.clear();
-    else if (m.type === "focus") term.focus();
+    else if (m.type === "focus") { select(false); term.focus(); }
     else if (m.type === "theme") term.options.theme = m.theme;
     else if (m.type === "font") { term.options.fontSize = m.size; size(); }
     else if (m.type === "key") post({ type: "input", data: KEYS[m.key] || arrow(m.key) });
+    else if (m.type === "select") select(!!m.on);
   }
   document.addEventListener("message", onMessage);
   window.addEventListener("message", onMessage);
@@ -217,8 +321,11 @@ export function terminalPage(o: TerminalPageOptions): string {
 <style>${o.css}
 html,body{margin:0;height:100%;overflow:hidden;background:${o.background}}
 #t{position:absolute;top:4px;left:6px;right:2px;bottom:0}
+#sel{display:none;position:absolute;top:4px;left:6px;bottom:0;margin:0;overflow-y:auto;overflow-x:hidden;
+white-space:pre-wrap;word-break:break-all;font-family:${config.fontFamily.replace(/"/g, "'")};
+-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
 .xterm .xterm-viewport{background:transparent!important}</style></head>
-<body><div id="t"></div>
+<body><div id="t"></div><pre id="sel"></pre>
 <script>window.__FLEET_TERMINAL__=${inline(JSON.stringify(config))};</script>
 <script>${inline(o.xterm)}</script>
 <script>${inline(o.fitAddon)}</script>
