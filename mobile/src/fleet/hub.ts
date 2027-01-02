@@ -11,6 +11,11 @@ export type ConnectionState = "connecting" | "connected" | "reconnecting" | "off
 type SnapshotListener = (snapshot: SessionSnapshot) => void;
 type EventListener = (event: DomainEvent) => void;
 const RETRY_MS = [1000, 2000, 5000, 10000];
+/**
+ * The longest a connect may take. React Native's HTTP has no timeout of its own: with a VPN swallowing packets (in
+ * airplane mode) a connect hangs for minutes, and the hub with it, long after the network is back.
+ */
+const CONNECT_TIMEOUT_MS = 10_000;
 
 export class MachineHub {
   state: ConnectionState = "offline";
@@ -25,6 +30,7 @@ export class MachineHub {
 
   private opening = false;
   private moving = false;
+  protected connectTimeoutMs = CONNECT_TIMEOUT_MS;
 
   /**
    * `onState` hears every change; `onLive` hears each time the connection is (re)established, when the list should be
@@ -48,6 +54,21 @@ export class MachineHub {
   start(): void {
     this.wanted = true;
     if (this.connection || this.timer || this.opening || this.state === "signed-out") return;
+    void this.open();
+  }
+
+  /**
+   * The machine can be reached again (the network is back, or it answered a probe): connect now. A connect still
+   * hanging is dropped and a retry pause isn't waited out. Nothing happens to a hub that's stopped or connected.
+   */
+  reconnectNow(): void {
+    if (!this.wanted || this.state === "connected" || this.state === "signed-out" || this.opening) return;
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = null;
+    const stale = this.connection;
+    this.connection = null;
+    this.attempt = 0;
+    void stale?.stop().catch(() => {});
     void this.open();
   }
 
@@ -106,13 +127,14 @@ export class MachineHub {
     const connection = this.build(this.machine.baseUrl);
     this.connection = connection;
     try {
-      await connection.start();
+      await within(connection.start(), this.connectTimeoutMs);
       if (this.connection !== connection) return await connection.stop();
       this.attempt = 0;
       await this.live(connection);
     } catch (error) {
       if (this.connection !== connection) return;
       this.connection = null;
+      void connection.stop().catch(() => {});
       if (/\b401\b|unauthori[sz]ed/i.test(String(error))) this.set("signed-out");
       else {
         this.set("offline");
@@ -213,4 +235,15 @@ export class MachineHub {
     this.global.add(onEvent);
     return () => this.global.delete(onEvent);
   }
+}
+
+/** `promise`, or a rejection once `ms` have gone by without it settling. */
+function within<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("timed out")), ms);
+    promise.then(
+      (value) => { clearTimeout(timer); resolve(value); },
+      (error) => { clearTimeout(timer); reject(error); },
+    );
+  });
 }
