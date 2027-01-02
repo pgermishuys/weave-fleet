@@ -142,7 +142,9 @@ export type AppMessage =
   | { type: "key"; key: TerminalKey }
   | { type: "focus" }
   | { type: "font"; size: number }
-  | { type: "theme"; theme: ITheme };
+  | { type: "theme"; theme: ITheme }
+  // Text from the clipboard, as a paste (bracketed when the program asked for that); `enter` presses Return after it.
+  | { type: "paste"; text: string; enter?: boolean };
 
 /** The page's own script. Plain ES5 in a string: it runs in the WebView, and Hermes can't print a function's source. */
 const PAGE_SCRIPT = String.raw`(function () {
@@ -183,6 +185,7 @@ const PAGE_SCRIPT = String.raw`(function () {
     else if (m.type === "theme") term.options.theme = m.theme;
     else if (m.type === "font") { term.options.fontSize = m.size; size(); }
     else if (m.type === "key") post({ type: "input", data: KEYS[m.key] || arrow(m.key) });
+    else if (m.type === "paste") { term.paste(m.text); if (m.enter) post({ type: "input", data: "\r" }); }
   }
   document.addEventListener("message", onMessage);
   window.addEventListener("message", onMessage);

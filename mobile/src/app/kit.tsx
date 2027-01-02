@@ -4,7 +4,7 @@ import { Image, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   AddressList, NoFleetYet, PairWarningView, ReachNoteView, Button, Card, Chip, Composer, EmptyState, FleetMark, glyphStatusOf, InterruptedCard, InterruptionBanner, Markdown, ModelChip, Notice, OptionRow, PageCard, PageChoiceBar, PagePickCard,
-  PageReplyBar, PageRow, PermissionCard, Pill, ProjectRow, QuestionCard, RouteLine, SearchField, SectionHeader, TextField, Segments, SessionGroup, SessionRow, SessionTabBar, Sheet, TerminalKeys, TerminalTabs, StatusGlyph, Text,
+  PageReplyBar, PageRow, PermissionCard, Pill, ProjectRow, QuestionCard, RouteLine, SearchField, SectionHeader, TextField, Segments, SessionGroup, SessionRow, SessionTabBar, Sheet, TerminalKeys, TerminalSignIn, TerminalTabs, StatusGlyph, Text,
   ToolBox, ToolRow, UserBubble, WhereLine, QueuedMessageSheet, SessionActionsSheet, type BubbleStatus, type GlyphStatus,
 } from "~/kit";
 import { moveAddress, type MachineAddress } from "~/fleet/routes-core";
@@ -280,7 +280,9 @@ function Gallery({ override, setOverride }: { override: Scheme | null; setOverri
         <Section label="Terminal">
           <View style={{ marginHorizontal: -16 }}>
             <TerminalTabs tabs={[{ id: "t1", title: "bash" }, { id: "t2", title: "bun run dev" }]} value={terminal} onChange={setTerminal} onNew={noop} onClose={noop} />
-            <TerminalKeys ctrl={ctrl} onCtrl={() => setCtrl((on) => !on)} onKey={noop} onSmaller={noop} onLarger={noop} />
+            <TerminalSignIn onPaste={noop} onDismiss={noop} />
+            <TerminalSignIn onPaste={noop} onDismiss={noop} error="The clipboard doesn't hold the sign-in's address. It starts http://localhost:45237/." />
+            <TerminalKeys ctrl={ctrl} onCtrl={() => setCtrl((on) => !on)} onKey={noop} onPaste={noop} onSmaller={noop} onLarger={noop} />
           </View>
         </Section>
 
