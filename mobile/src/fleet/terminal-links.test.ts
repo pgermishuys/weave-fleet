@@ -162,7 +162,7 @@ describe("the page", () => {
     }
     const listeners = () => ({ addEventListener() {} });
     const window = { ...listeners(), ReactNativeWebView: { postMessage: (m: string) => posted.push(JSON.parse(m)) }, FitAddon: { FitAddon: class { fit() {} } } } as Record<string, unknown>;
-    const document = { ...listeners(), getElementById: () => ({}) };
+    const document = { ...listeners(), getElementById: () => ({ ...listeners(), style: {} }) };
     // The first script sets the config on window; give it the same object.
     new Function("window", "document", "Terminal", "atob", scripts.join(";\n"))(window, document, Terminal, atob);
     return { made, posted };
