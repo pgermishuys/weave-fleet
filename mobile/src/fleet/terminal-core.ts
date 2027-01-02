@@ -216,8 +216,13 @@ const PAGE_SCRIPT = String.raw`(function () {
       sel.style.color = (term.options.theme && term.options.theme.foreground) || "";
       if (term.textarea) term.textarea.blur();
       box.style.visibility = "hidden";
+      sel.style.paddingBottom = "0";
       sel.style.display = "block";
-      sel.scrollTop = got.top * rowHeight;
+      // Room below the text, when it's short, to scroll it to where the terminal's view was, so it doesn't move.
+      var want = got.top * rowHeight;
+      var room = want + sel.clientHeight - sel.scrollHeight;
+      if (room > 0) sel.style.paddingBottom = room + "px";
+      sel.scrollTop = want;
       if (x !== undefined) selectWordAt(x, y);
     } else {
       var s = window.getSelection();
