@@ -19,7 +19,7 @@ export function PictureViewer({ picture, onClose }: { picture: { uri: string; na
       {/* Photos read best on black, whatever the theme. */}
       <Pressable
         testID="picture-viewer" onPress={onClose} accessibilityRole="button" accessibilityLabel={`${picture.name}. Tap to close`}
-        style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(0,0,0,0.94)" }}
+        style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: "#000" }}
       >
         <Image
           source={{ uri: picture.uri }} resizeMode="contain" accessibilityIgnoresInvertColors
