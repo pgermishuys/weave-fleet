@@ -68,6 +68,13 @@ interface Conn {
   picking: Promise<boolean> | null;
   moving: boolean;
   offlineSince: number | null;
+  /**
+   * The phone knows the machine can't be reached now (a probe got no answer) though its connection is still being
+   * made: it reads offline, not "connecting", until the connection is up again.
+   */
+  away: boolean;
+  /** A probe of the machine on its way, while its connection is being made. */
+  probing: boolean;
   /** What came of the last probe of each address, for the machine screen. */
   outcomes: Record<string, ProbeOutcome>;
   outcomesAt: Date | null;
@@ -84,6 +91,7 @@ export class FleetManager {
   private foreground = true;
   /** Whether the OS says the phone has a network at all: without one, no machine can be reached. */
   private network = true;
+  private networkCheck: (() => Promise<boolean | null>) | null = null;
   private cached: FleetSnapshot = { machines: [], tailnet: "unknown", everOnTailnet: false, sections: [], projects: [], pinned: [], listVersion: 0, interrupted: [], loading: false, joined: [], wanting: [] };
   private joined: JoinedNotice[] = [];
   private wantingBy = new Map<string, WantingNotice[]>();
@@ -139,6 +147,8 @@ export class FleetManager {
       picking: null,
       moving: false,
       offlineSince: null,
+      away: false,
+      probing: false,
       outcomes: {},
       outcomesAt: null,
       home: null,
@@ -148,8 +158,13 @@ export class FleetManager {
       // joined another network while it was in the background).
       hub: this.makeHub(route, (state) => {
         // The time the connection went down, kept until it is up again.
-        if (state === "connected") conn.offlineSince = null;
-        else if (state === "offline" && conn.offlineSince === null) conn.offlineSince = Date.now();
+        if (state === "connected") {
+          conn.offlineSince = null;
+          conn.away = false;
+        } else if (state === "offline" && conn.offlineSince === null) conn.offlineSince = Date.now();
+        // Being made again (the app back in front, or the connection lost): a quick probe says whether the machine is
+        // there at all. SignalR's own tries can hang for as long as the network stays silent.
+        if ((state === "connecting" || state === "reconnecting") && !conn.away) this.probeWhileConnecting(conn);
         this.publish();
       }, () => {
         for (const listener of this.liveListeners) listener(machine.machineId);
@@ -489,7 +504,37 @@ export class FleetManager {
   markUnreachable(machineId: string) {
     const conn = this.conns.get(machineId);
     if (!conn || conn.hub.state !== "connected") return;
+    this.markAway(conn);
     void conn.hub.stop().then(() => { if (this.running && this.conns.get(machineId) === conn) conn.hub.start(); });
+  }
+
+  private markAway(conn: Conn) {
+    conn.away = true;
+    if (conn.offlineSince === null) conn.offlineSince = Date.now();
+    this.publish();
+  }
+
+  /** While the connection is being made: no answer from the machine means it's away, whatever the connection says. */
+  private probeWhileConnecting(conn: Conn) {
+    if (conn.probing) return;
+    conn.probing = true;
+    void conn.api.ping().then((there) => {
+      conn.probing = false;
+      const state = conn.hub.state;
+      if (!there && !conn.away && this.conns.get(conn.machine.machineId) === conn && (state === "connecting" || state === "reconnecting")) this.markAway(conn);
+    });
+  }
+
+  /**
+   * Asks the OS about the phone's network now (hooks.ts gives the way): at each send and each time the app comes to the
+   * front. Some phones tell of the network going late, or never, so the listener alone can't be trusted.
+   */
+  setNetworkCheck(check: () => Promise<boolean | null>) {
+    this.networkCheck = check;
+  }
+
+  recheckNetwork() {
+    void this.networkCheck?.().then((online) => { if (online !== null) this.setNetwork(online); }, () => {});
   }
 
   /** The machine's projects as last read, or null before they have been. */
@@ -565,7 +610,7 @@ export class FleetManager {
       machineName: c.machine.machineName,
       baseUrl: c.route.baseUrl,
       addresses: c.outcomesAt ? recordOutcomes(this.addressesOf(c), c.outcomes, c.outcomesAt) : this.addressesOf(c),
-      state: c.hub.state,
+      state: c.away && (c.hub.state === "connecting" || c.hub.state === "reconnecting") ? "offline" : c.hub.state,
       offlineSince: c.offlineSince,
     }));
     const tailnet = phoneTailnet(views);

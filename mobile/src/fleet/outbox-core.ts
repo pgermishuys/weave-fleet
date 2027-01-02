@@ -2,6 +2,7 @@
 // once; the outbox sends each session's messages in order, one at a time, and keeps them on the phone until the machine
 // takes them. Each goes under its own id (the correlation id), every try, so the machine takes it once even when the
 // phone never heard the answer to an earlier try. No React Native in here: outbox.ts gives it the api and the disk.
+import { untilAborted } from "./reach-core";
 
 /** `sent`: the machine took it, and it stays until the conversation shows the message it made (`settle`). */
 export type QueuedState = "waiting" | "sending" | "failed" | "sent";
@@ -267,4 +268,27 @@ export function deliveryFor(
 ): "steer" | undefined {
   const caps = harnessType ? harnesses?.find((h) => h.type === harnessType)?.capabilities : undefined;
   return caps?.supportsSteering === true && caps.steersByDefault === true ? "steer" : undefined;
+}
+
+/**
+ * One try of a queued message: what outbox.ts does with the machine's api. Everything it waits on (the harness lookup
+ * that decides steering, then the send) gives up as soon as `reach` says the machine can't be reached, even where the
+ * request itself doesn't hear the abort: a lookup with its own timeouts and retries once held a message "sending" for
+ * half a minute after the probe had found the machine gone.
+ */
+export async function sendQueued(deps: {
+  reach: { signal: AbortSignal; done: () => void };
+  delivery: () => Promise<"steer" | undefined>;
+  prompt: (delivery: "steer" | undefined, signal: AbortSignal) => Promise<{ messageId?: string | null } | undefined>;
+}): Promise<SendOutcome> {
+  const { reach } = deps;
+  try {
+    const delivery = await untilAborted(deps.delivery(), reach.signal);
+    const receipt = await untilAborted(deps.prompt(delivery, reach.signal), reach.signal);
+    return { kind: "sent", messageId: receipt?.messageId ?? null };
+  } catch (error) {
+    return reach.signal.aborted ? { kind: "unreachable" } : outcomeOf(error);
+  } finally {
+    reach.done();
+  }
 }

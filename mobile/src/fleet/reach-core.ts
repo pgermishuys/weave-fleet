@@ -5,7 +5,7 @@
 // here.
 
 /** How long a send waits, hearing nothing from its machine, before the machine is probed. */
-export const PROBE_AFTER_MS = 4_000;
+export const PROBE_AFTER_MS = 3_000;
 /** How often the machine is probed again while the send still waits. */
 export const PROBE_EVERY_MS = 5_000;
 /** The longest a probe of the machine may take before it counts as no answer. */
@@ -94,4 +94,17 @@ export function whileConnected(a: Watch | (() => boolean), b?: (listener: () => 
   };
   if (watch.probe) wait(PROBE_AFTER_MS);
   return { signal: controller.signal, done: finish };
+}
+
+/** `promise`, or a rejection as soon as `signal` aborts: for a wait that must end when the machine is found gone. */
+export function untilAborted<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
+  if (signal.aborted) return Promise.reject(new Error("aborted"));
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(new Error("aborted"));
+    signal.addEventListener("abort", onAbort, { once: true });
+    promise.then(
+      (value) => { signal.removeEventListener("abort", onAbort); resolve(value); },
+      (error) => { signal.removeEventListener("abort", onAbort); reject(error); },
+    );
+  });
 }

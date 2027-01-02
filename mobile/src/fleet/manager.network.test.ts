@@ -9,11 +9,16 @@ class CountingHub {
   lastHeard = 0;
   starts = 0;
   stops = 0;
+  /** Off, a start only gets as far as "connecting" (the network silently gone): `to` moves it on. */
+  static connectOnStart = true;
   constructor(_route: unknown, private onState: (s: ConnectionState) => void) {}
   start() {
     this.starts++;
-    this.state = "connected";
-    this.onState("connected");
+    this.to(CountingHub.connectOnStart ? "connected" : "connecting");
+  }
+  to(state: ConnectionState) {
+    this.state = state;
+    this.onState(state);
   }
   async stop() {
     this.stops++;
@@ -32,6 +37,7 @@ function memory(): KeyValueStorage {
 }
 
 async function setup() {
+  CountingHub.connectOnStart = true;
   const hubs: CountingHub[] = [];
   const store = new MachinesStore(memory());
   await store.add({ machineId: "desk", machineName: "GEORGE-DESKTOP", baseUrl: "http://127.0.0.1:1", token: "k", deviceId: "d", pairedAt: 1 });
@@ -80,5 +86,47 @@ describe("the phone's own network", () => {
     expect(manager.isConnected("desk")).toBe(false);
     await new Promise((r) => setTimeout(r, 0));
     expect(hub.starts).toBe(2);
+  });
+});
+
+const stateOf = (manager: FleetManager) => manager.snapshot().machines.find((m) => m.machineId === "desk")?.state;
+const settle = async (ms = 200) => {
+  const end = Date.now() + ms;
+  while (Date.now() < end) await new Promise((r) => setTimeout(r, 5));
+};
+
+describe("a machine known to be unreachable", () => {
+  // The chat says "Checking for new messages…" while the machine's connection is being made: once the phone knows the
+  // machine can't be reached, that gives way to its queued messages waiting for the machine.
+  test("found gone by a probe: reads offline while its connection tries again, until it's back", async () => {
+    const { manager, hub } = await setup();
+    CountingHub.connectOnStart = false;
+    manager.markUnreachable("desk");
+    await settle(20);
+    expect(hub.state).toBe("connecting");
+    expect(stateOf(manager)).toBe("offline");
+    hub.to("connected");
+    expect(stateOf(manager)).toBe("connected");
+  });
+
+  test("a connection trying again over a network gone silent reads offline once a probe gets no answer", async () => {
+    const { manager, hub } = await setup();
+    // SignalR noticed (30 s on), and its tries hang. The machine's address doesn't answer (127.0.0.1:1).
+    hub.to("reconnecting");
+    expect(stateOf(manager)).toBe("reconnecting");
+    await settle();
+    expect(stateOf(manager)).toBe("offline");
+    expect(manager.snapshot().machines[0].offlineSince).not.toBeNull();
+  });
+
+  test("the OS asked again (at a send, or the app coming to the front) says there's no network: away at once", async () => {
+    const { manager } = await setup();
+    const send = manager.whileConnected("desk");
+    manager.setNetworkCheck(async () => false);
+    manager.recheckNetwork();
+    await settle(20);
+    expect(manager.isConnected("desk")).toBe(false);
+    expect(send.signal.aborted).toBe(true);
+    expect(stateOf(manager)).toBe("offline");
   });
 });

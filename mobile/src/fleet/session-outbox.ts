@@ -4,6 +4,7 @@
 import type { FleetManager } from "./manager";
 import { offline } from "./offline";
 import { outcomeOf } from "./outbox-core";
+import { untilAborted } from "./reach-core";
 import type { ProjectOutbox } from "./project-outbox-core";
 import { requestFor, sessionMadeByEarlierTry, SessionOutbox, type PendingSession } from "./session-outbox-core";
 
@@ -20,23 +21,24 @@ export function makeSessionOutbox(manager: FleetManager, projects: ProjectOutbox
       const api = manager.apiFor(session.machineId);
       const data = manager.dataOf(session.machineId);
       if (!api || !data) return { kind: "unreachable" };
-      // What the machine has now decides what's sent (the phone may not have known it when you pressed Send).
-      await Promise.all([
-        data.harnesses.state.value === undefined ? data.harnesses.load() : undefined,
-        session.folder !== null && data.repositories.state.value === undefined ? data.repositories.load() : undefined,
-      ]);
-      const harnesses = data.harnesses.state.value;
-      const repositories = session.folder === null ? [] : data.repositories.state.value;
-      if (!harnesses || !repositories) return { kind: "unreachable" };
-      const built = requestFor(session, harnesses, repositories);
-      if (!built.ok) return { kind: "refused", error: built.error };
+      // Watched from the start: the reads before the start give up too when the machine is found gone.
       const reach = manager.whileConnected(session.machineId);
       try {
-        const created = await api.createSession(built.request, reach.signal);
+        // What the machine has now decides what's sent (the phone may not have known it when you pressed Send).
+        await untilAborted(Promise.all([
+          data.harnesses.state.value === undefined ? data.harnesses.load() : undefined,
+          session.folder !== null && data.repositories.state.value === undefined ? data.repositories.load() : undefined,
+        ]), reach.signal);
+        const harnesses = data.harnesses.state.value;
+        const repositories = session.folder === null ? [] : data.repositories.state.value;
+        if (!harnesses || !repositories) return { kind: "unreachable" };
+        const built = requestFor(session, harnesses, repositories);
+        if (!built.ok) return { kind: "refused", error: built.error };
+        const created = await untilAborted(api.createSession(built.request, reach.signal), reach.signal);
         return { kind: "created", id: created.session.id };
       } catch (error) {
         const outcome = outcomeOf(error);
-        return outcome.kind === "refused" ? outcome : { kind: "unreachable" };
+        return outcome.kind === "refused" && !reach.signal.aborted ? outcome : { kind: "unreachable" };
       } finally {
         reach.done();
       }

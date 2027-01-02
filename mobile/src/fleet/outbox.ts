@@ -2,7 +2,7 @@
 // tries again whenever a machine's connection comes back. It doesn't try a machine whose connection is down, and a send
 // on its way when the connection goes is called off (it waits, and goes again under the same id).
 import { offline } from "./offline";
-import { deliveryFor, Outbox, outcomeOf, type QueuedMessage } from "./outbox-core";
+import { deliveryFor, Outbox, sendQueued, type QueuedMessage } from "./outbox-core";
 import type { FleetManager } from "./manager";
 
 const newId = () => `phone-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
@@ -16,16 +16,13 @@ export function makeOutbox(manager: FleetManager): Outbox {
     send: async (message) => {
       const api = manager.apiFor(message.machineId);
       if (!api) return { kind: "unreachable" };
-      const reach = manager.whileConnected(message.machineId);
-      try {
-        const delivery = await deliveryOf(manager, message.machineId, message.sessionId);
-        const receipt = await api.prompt(message.sessionId, message.text, message.id, undefined, delivery, reach.signal);
-        return { kind: "sent", messageId: receipt?.messageId ?? null };
-      } catch (error) {
-        return outcomeOf(error);
-      } finally {
-        reach.done();
-      }
+      // The OS may not have said the network went (some phones tell late, or not at all): ask it now, as well.
+      manager.recheckNetwork();
+      return sendQueued({
+        reach: manager.whileConnected(message.machineId),
+        delivery: () => deliveryOf(manager, message.machineId, message.sessionId),
+        prompt: (delivery, signal) => api.prompt(message.sessionId, message.text, message.id, undefined, delivery, signal),
+      });
     },
   });
   manager.onMachineLive((machineId) => outbox.nudge(machineId));

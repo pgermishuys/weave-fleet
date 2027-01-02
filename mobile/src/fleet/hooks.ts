@@ -61,11 +61,16 @@ export function useForegroundConnections() {
   }, []);
   // The phone's own network: with none at all (airplane mode, Wi-Fi off and no data) every machine is away at once,
   // instead of when each socket notices; when it's back they connect again at once.
+  // Some phones tell of a change late, or not at all (seen on an Honor with MagicOS): the OS is asked again at each
+  // send and each time the app comes to the front. Only the type and isConnected count: isInternetReachable can sit at
+  // true or null for a while after the network has gone.
   useEffect(() => {
     let current = true;
-    void Network.getNetworkStateAsync().then((state) => { if (current) manager.setNetwork(networkOnline(state)); }).catch(() => {});
+    manager.setNetworkCheck(() => Network.getNetworkStateAsync().then((state) => (current ? networkOnline(state) : null)));
+    manager.recheckNetwork();
     const subscription = Network.addNetworkStateListener((state) => manager.setNetwork(networkOnline(state)));
-    return () => { current = false; subscription.remove(); };
+    const front = AppState.addEventListener("change", (state) => { if (state === "active") manager.recheckNetwork(); });
+    return () => { current = false; subscription.remove(); front.remove(); };
   }, []);
 }
 
